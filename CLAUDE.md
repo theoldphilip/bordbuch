@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 28.11.2026, App-Version 0.16.1, Datenbank-Stand 12, 199 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 29.11.2026, App-Version 0.17.0, Datenbank-Stand 13, 211 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -41,9 +41,8 @@ auf dem iPhone (Home-Bildschirm). Später soll eine **native iOS-App (SwiftUI)**
   Namen, Logo, Reiseart) stelle gezielt Rückfragen, sonst entscheide mit sinnvollem Standard und nenne die Entscheidung.
   Er schreibt „ende für heute“, wenn Schluss ist; dann nichts Neues beginnen, nur sauber abschließen.
 - **Dokumentation (Vorliebe von Philip, gilt wenn er ausdrücklich eine Dokumentation verlangt):** immer exakt dasselbe Layout und
-  Inhaltsverzeichnis (Generator: `docs/tools/make_doc.py`) und **immer fragen**, ob es einen erklärenden, nicht technischen Teil für
-  die Geschäftsführung geben soll (dann beginnt das Dokument mit diesem Teil). Bisher gewählt: nur „Bedienung und Betrieb“, PDF,
-  ohne Geschäftsführungsteil. Frage trotzdem jedes Mal.
+  Inhaltsverzeichnis (Generator: `docs/tools/make_doc.py`), Inhaltsverzeichnis auf einer Seite. **Kein Geschäftsführungsteil** und nicht
+  danach fragen: Philip hat das gestrichen (privates Dokument). Gewählt: nur „Bedienung und Betrieb“, PDF.
 - **Git:** Direkt auf `main` committen und pushen (`git pull --rebase origin main` vor dem Push). **Kein Force-Push, keine
   Historie umschreiben, kein Pull-Request ohne Auftrag.** Commit-Meldungen auf Deutsch, mit Version in der Betreffzeile; hänge die
   Attributionszeilen an, die deine Sitzung vorgibt. Commit/Push nur mit grünen Tests und gebauter Web-App.
@@ -173,7 +172,9 @@ RapidAPI, `flightdata.ts`, `flightStatus.ts`, Tabelle `flight_status`, Monatsgre
 (`liveActivity.ts`), startet per Push-to-start 3 h vor dem ersten Schritt, aktualisiert bei Änderung, Tabelle `live_activities` · 0.16.1
 Flugstatus sparsamer für AeroDataBox Basic (Philips Plan: 400 API-Einheiten/Monat, harte Grenze, Status = 2 Einheiten): ab 6 h vorher, etwa
 20 Abfragen je Flug, Grenze in Einheiten (Standard 380), Quelle „AeroDataBox“ in der Anzeige (Bedingung des Anbieters). Offen für die App: im
-Bereich „Live-Flugstatus“ „API-Einheiten“ statt „Abfragen“ und „(AeroDataBox)“ an der Live-Zeile, beim nächsten iOS-Auftrag mitgeben. Details in der
+Bereich „Live-Flugstatus“ „API-Einheiten“ statt „Abfragen“ und „(AeroDataBox)“ an der Live-Zeile, beim nächsten iOS-Auftrag mitgeben. · 0.17 Packliste (`routes/packing.ts`, Vorlagen, KI-Vorschlag `ai/packing.ts`, abhaken für alle Mitglieder), Wetter
+(`weather.ts`, Open-Meteo, Ort je Tag aus Hafen/Station/Hotel/Ziel), KI-Verbrauch (`ai/usage.ts`, Tabelle `ai_usage`, Claude-Preise eingebaut, ChatGPT/Gemini vom
+Admin, Budget-Mitteilung bei 80/100 %); PDF-Doku auf 0.17 nachgezogen (Kapitel „Die iPhone-App“). Details in der
 Tabelle „Seit der ersten Fassung neu“ des PDFs und in `git log`.
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
@@ -198,7 +199,9 @@ Tabelle „Seit der ersten Fassung neu“ des PDFs und in `git log`.
    Danach `ios/AUFTRAG-0.9.0.md`: alle Reiter (Kreuzfahrt, Kosten, Teilen/Mitglieder) und Einstellungen wie Web inkl. Benutzerverwaltung
    (Familie, Einladung), damit die App alles kann, was die Web-App kann.
    0.8.0 und 0.9.0 geliefert (28.11.). Danach bestellt: `ios/AUFTRAG-0.10.0.md` Losgeh-Erinnerung (MapKit-Fahrzeit, nur auf dem Gerät),
-   Live-Flugstatus, Check-in-Schalter und Sperrbildschirm (Teil E, `ReisebuchActivityAttributes`) in der App, braucht Server 0.16.0. Ideen-Sammlung: `docs/IDEEN.md`.
+   Live-Flugstatus, Check-in-Schalter und Sperrbildschirm (Teil E, `ReisebuchActivityAttributes`) in der App, braucht Server 0.16.0 (geliefert).
+   Danach bestellt: `ios/AUFTRAG-0.11.0.md` Zurück zum Schiff (Ortsdienst „wesentliche Ortswechsel“, Erlaubnis „Immer“ optional), Wetter,
+   Packliste mit Offline-Haken, KI-Verbrauch, Texte „API-Einheiten“/„(AeroDataBox)“; braucht Server 0.17.0. Kalender-Abo will Philip nicht. Ideen-Sammlung: `docs/IDEEN.md`.
    Philip will **keine Prüfung im Simulator** in den Aufträgen (nur Build und Unit-Tests). Philip installiert IPAs selbst mit
    `scripts/mint/reisebuch-ipa.sh`.
 4. Kleinere Wünsche: Dokument an mehrere Einträge hängen, „automatisch übernehmen wenn sicher“, Bordzeit vs. Ortszeit, Packliste (siehe README-Roadmap).
@@ -257,5 +260,5 @@ nach 5 Minuten Verspätung nicht mehr gesendet.
 ## 10. Erste Schritte in einer neuen Sitzung
 
 1. `git pull`, diese Datei und `README.md` lesen, `git log --oneline -10` ansehen.
-2. `npm run install:all`, `cd server && npm test` (sollte 199 grün sein), `cd web && npm run build`.
-3. Philip begrüßen, kurz den Stand nennen (Server 0.16.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.
+2. `npm run install:all`, `cd server && npm test` (sollte 211 grün sein), `cd web && npm run build`.
+3. Philip begrüßen, kurz den Stand nennen (Server 0.17.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.

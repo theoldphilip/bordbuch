@@ -7,6 +7,12 @@
 import { createGenericExtractor, parseJson, type Part, type Primitives, type SearchResult } from './generic.ts';
 import { jsonSchemaOf, postJson, providerHttpError, type FetchFn } from './openai.ts';
 import { ExtractionError, type Extractor, type ResearchSource } from './types.ts';
+import { recordUsage } from './usage.ts';
+
+const usageOf = (res: any, searches = 0) => {
+  const m = res?.usageMetadata ?? {};
+  return { input: (m.promptTokenCount ?? 0) + (m.toolUsePromptTokenCount ?? 0), output: (m.candidatesTokenCount ?? 0) + (m.thoughtsTokenCount ?? 0), searches };
+};
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -82,6 +88,7 @@ export function createGeminiPrimitives(opts: { apiKey: string; model: string; fe
         if (!(err instanceof ExtractionError) || !/\(400\).*schema/i.test(err.message)) throw err;
         res = await postJson(fetchFn, label, url, headers, body(false));
       }
+      recordUsage('gemini', opts.model, usageOf(res));
       const { text, blocked, truncated } = candidateText(res);
       if (blocked) throw new ExtractionError(`${label} hat die Verarbeitung abgelehnt.`);
       if (truncated && !text) throw new ExtractionError(`${label}: Die Antwort wurde abgeschnitten (zu viele Daten). Bitte in kleinere Dateien aufteilen.`);
@@ -98,6 +105,7 @@ export function createGeminiPrimitives(opts: { apiKey: string; model: string; fe
       const { text, blocked } = candidateText(res);
       if (blocked) throw new ExtractionError(`${label} hat die Suche abgelehnt.`);
       const s = await geminiSources(fetchFn, res);
+      recordUsage('gemini', opts.model, usageOf(res, s.searches));
       const notes = text && s.sources.length ? `${text}\n\nGefundene Seiten:\n${s.sources.map((x) => `- ${x.title}: ${x.url}`).join('\n')}` : text;
       return { notes, ...s };
     },

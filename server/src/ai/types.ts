@@ -2,6 +2,7 @@ import type { CruiseDayKind, Info, ItemType, PaymentStatus } from '../schemas.ts
 import type { AiResult } from './schema.ts';
 import type { ReviewInput, ReviewModelOutput } from './review.ts';
 import type { PlaceLookupInput, PlaceLookupOutput } from './placeLookup.ts';
+import type { PackingInput, PackingModelOutput } from './packing.ts';
 
 export class ExtractionError extends Error {}
 
@@ -122,6 +123,8 @@ export interface Extractor {
   review?(input: ReviewInput): Promise<ReviewModelOutput>;
   /** Optional day-of-travel lookup of terminal, desk, gate, belt or platform for one entry (web, nothing is saved). */
   lookupPlace?(input: PlaceLookupInput): Promise<PlaceLookupOutput>;
+  /** Optional suggestions for the packing list (no web, nothing is saved). */
+  packing?(input: PackingInput): Promise<PackingModelOutput>;
   /** Cheap request to verify key, model and network. Throws ExtractionError with a readable message. */
   check(): Promise<void>;
 }

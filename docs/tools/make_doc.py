@@ -147,15 +147,17 @@ S += [Paragraph('Inhaltsverzeichnis', h1s), Spacer(1, 4), toc, PageBreak()]
 S += H1('Überblick', newpage=False)
 S += H2('Was Reisebuch ist')
 S += [P('Reisebuch ist ein Reiseplaner für die Familie. Es kennt drei Reisearten: <b>Kreuzfahrt</b> (mit An- und Abreise), <b>Städtetrip / Urlaub</b> und <b>Rundreise</b> mit mehreren Stationen. Er läuft als ein Docker-Container auf der Synology '
-        'und ist nur im Heimnetz oder über das VPN (WireGuard) erreichbar. Die Bedienung erfolgt im Browser; auf dem iPhone liegt Reisebuch als App auf dem Home-Bildschirm. Das Logo ist ein Kompass.')]
+        'und ist nur im Heimnetz oder über das VPN (WireGuard) erreichbar. Bedient wird es im Browser (Web-App, auch als Kachel auf dem Home-Bildschirm) oder mit der eigenen <b>iPhone-App</b>, die nicht im App Store ist. Das Logo ist ein Kompass.')]
 S += B(['Der Ablauf einer Kreuzfahrt gliedert sich automatisch in <b>Anreise, Kreuzfahrt und Abreise</b>; bei Rundreisen gibt es <b>Stationen</b>.',
         'Ein <b>Puffer-Check</b> warnt, wenn Zeiten zu knapp sind oder etwas fehlt (Anreise zum Schiff, Ausflüge, Hotel, Rückreise, Unterkunft und Verbindung zwischen Stationen).',
         'Dokumente (Buchungen, Tickets, Screenshots, Text) ordnet eine <b>KI</b> den Reisepunkten zu. Du bestätigst jeden Vorschlag. Optional recherchiert die KI Lücken im Internet (z. B. den Reiseverlauf) und prüft die ganze Reise (Knopf „Prüfen“).',
-        '<b>Erinnerungen</b> aufs iPhone nach Uhrzeit, mit deinem persönlichen Zeitbedarf als Vorlauf.'])
+        '<b>Erinnerungen</b> aufs iPhone nach Uhrzeit, mit deinem persönlichen Zeitbedarf als Vorlauf; in der iPhone-App auch nach Ort, als Losgeh-Erinnerung und auf dem Sperrbildschirm.',
+        '<b>Live-Flugstatus</b>, <b>Wetter</b> je Reisetag und eine gemeinsame <b>Packliste</b>.'])
 S += H2('Bestandteile')
 S += TBL([['Baustein', 'Ort', 'Aufgabe'],
           ['Server (Container „bordbuch“)', 'Synology, Ordner /volume1/docker/bordbuch', 'Logik, Datenbank, Dokumente, KI-Anbindung, Erinnerungen'],
           ['Web-App', 'Safari / Home-Bildschirm-App', 'Bedienung auf iPhone und Computer'],
+          ['iPhone-App', 'auf dem iPhone, installiert vom Linux-Rechner', 'Offline lesen, Widget, Push, Sperrbildschirm, Teilen-Menü'],
           ['Reverse-Proxy', 'DSM', 'HTTPS auf Port 8444 für die Web-App'],
           ['Datenordner „data“', 'neben der docker-compose.yml', 'Datenbank, Uploads, Backups, Zertifikat'],
           ['Quellcode', 'GitHub (privat)', 'Versionen und Updates']], [4.3, 5.4, 6.3])
@@ -169,7 +171,7 @@ S += B(['<b>Admin:</b> verwaltet Familie, KI-Verbindung und Zertifikat. Das erst
         '<b>Pro Reise</b> gibt es drei Rollen: <b>Besitzer</b> (alles, auch löschen und teilen), <b>Bearbeiten</b> und <b>Nur ansehen</b>.'])
 
 # ---------------- 2 Gerät einrichten ----------------
-S += H1('iPhone einrichten')
+S += H1('iPhone einrichten (Web-App)')
 S += H2('Erste Anmeldung')
 S += [P('Rufe im VPN die Adresse auf und melde dich mit deinem Konto an. Direkt danach erscheint einmal der Dialog <b>„Dieses Gerät einrichten“</b> mit den offenen Schritten. '
         'Du findest ihn jederzeit unter <i>Einstellungen → Dieses Gerät einrichten</i>; ein Abzeichen zeigt die Zahl der offenen Schritte.')]
@@ -193,6 +195,27 @@ S += TBL([['Voraussetzung', 'Warum'],
           ['App auf dem Home-Bildschirm', 'In Safari selbst gibt es keine Web-Benachrichtigungen.'],
           ['HTTPS-Adresse mit vertrautem Zertifikat', 'iOS erlaubt Benachrichtigungen nur auf sicheren Seiten.'],
           ['Syno hat ausgehend Internet (Port 443)', 'Die Syno sendet die Nachricht an den Push-Dienst von Apple.']], [6.0, 10.0])
+
+# ---------------- 2b iPhone-App ----------------
+S += H1('Die iPhone-App')
+S += [P('Die native App nutzt denselben Server wie die Web-App und kann alles, was die Web-App kann. Dazu kommen Funktionen, die nur eine echte App kann. Sie wird nie im App Store veröffentlicht; Claude Code auf dem Mac baut sie, die signierte Installationsdatei (IPA) liegt im Repository.')]
+S += H2('Installieren und aktualisieren')
+S += N(['Auf dem Linux-Rechner im Startmenü <b>Reisebuch-IPA</b> starten (eingerichtet mit <i>scripts/mint/reisebuch-ipa.sh --einrichten</i>).',
+        'Das Werkzeug lädt die neueste IPA aus <i>ios/Installation/</i>, prüft die SHA-256-Prüfsumme und zeigt Version und Gerät.',
+        'iPhone per Kabel anschließen und entsperren, <b>Installieren</b> tippen. Stimmt die Prüfsumme nicht, wird nichts installiert.'])
+S += CALL('Hinweis', 'Die App läuft nur auf Geräten, die im Apple-Developer-Account registriert sind. Das Ad-hoc-Profil läuft am 01.11.2027 ab; danach braucht es eine neu signierte Version.')
+S += H2('Was nur die App kann')
+S += TBL([['Funktion', 'Was passiert'],
+          ['Offline lesen', 'Laufende und kommende Reisen liegen auf dem iPhone; ohne Netz zeigt ein Band den Stand. Haken der Packliste werden später gesendet.'],
+          ['Widget', '„Nächster Termin“ auf Home- und Sperrbildschirm, mit Verspätung aus dem Live-Flugstatus.'],
+          ['Mitteilungen (APNs)', 'Erinnerungen, Gate-Änderungen, Verspätungen, „Dokument gelesen“ und Check-in kommen direkt von Apple, ohne Web-App.'],
+          ['Sperrbildschirm', '3 h vor dem ersten Termin des Tages: nächster Schritt mit Countdown, Gate, Verspätung, auch in der Dynamic Island. Startet und aktualisiert sich vom Server aus.'],
+          ['Erinnerungen am Ort', 'Am Flughafen, Bahnhof, Hafen, Mietwagen oder Hotel eine Mitteilung mit Gate, Gleis, Kabine oder Zimmer.'],
+          ['Losgeh-Erinnerung', '„In 10 min los“: Fahrzeit vom Standort zum nächsten Termin, mit persönlichem Zeitbedarf.'],
+          ['Zurück zum Schiff', 'An Hafentagen: Warnung, wann du zurück musst; mit Erlaubnis „Immer“ auch bei geschlossener App.'],
+          ['Teilen-Menü', 'Buchungsmail, PDF oder Fotos aus jeder App an eine Reise schicken; die Mitteilung meldet, wenn die Vorschläge bereit sind.'],
+          ['Scannen', 'Papierunterlagen mit der Kamera als PDF hochladen.']], [4.2, 11.8])
+S += [P('Der Standort für Erinnerungen am Ort, Losgeh-Erinnerung und Zurück zum Schiff wird nur auf dem iPhone ausgewertet und nie an den Server gesendet.')]
 
 # ---------------- 3 Reisen planen ----------------
 S += H1('Reisen planen')
@@ -251,9 +274,19 @@ S += B(['Die KI liest Preise und den Gesamtpreis der Kreuzfahrt aus der Buchungs
         '<b>Noch zu zahlen:</b> offene Beträge mit Fälligkeit, früheste zuerst. Überfällige stehen rot.',
         '<b>Ohne Währung</b> und <b>Ohne Preis</b> zeigen, was noch fehlt. Ohne Preis erscheinen nur gebuchte Leistungen wie Flug, Hotel, Parkplatz oder die Kreuzfahrt, nicht Aktivitäten oder Notizen.',
         'Ein Betrag mit Währung, aber ohne Zahlungsstand zählt als offen; die Karte weist darauf hin.'])
+S += H2('Packliste')
+S += [P('Der Reiter <b>Packliste</b> ist eine gemeinsame Liste je Reise, sortiert nach Kategorien (Dokumente, Kleidung, Hygiene, Gesundheit, Technik, Handgepäck, Sonstiges). <b>Abhaken dürfen alle</b> Mitreisenden, auch mit „Nur ansehen“ und im Ansichtsmodus; neben dem Haken steht, wer gepackt hat. Bearbeiter legen Einträge an, auch für eine bestimmte Person.')]
+S += B(['<b>Vorlagen</b>: Grundausstattung, Kreuzfahrt, Städtetrip, Rundreise, Flug/Handgepäck, Strand, Kälte. Was schon auf der Liste steht, kommt nicht doppelt.',
+        '<b>Vorschläge der KI</b>: aus Reiseart, Orten, Dauer und Wetter. Nur was du anhakst, kommt auf die Liste. An die KI gehen keine Namen oder Buchungsnummern.',
+        '<b>Haken zurücksetzen</b> für die Rückreise.'])
+S += H2('Wetter')
+S += [P('Neben jedem Reisetag steht ab 16 Tagen vorher die Vorhersage: Symbol, Höchst- und Tiefsttemperatur, ab 30 % Regenwahrscheinlichkeit „☔“, und der Ort. Der Ort ergibt sich aus der Reise (Hafen, Station, Stadt des Hotels, Ziel eines Flugs). Quelle ist Open-Meteo; nur Ortsnamen werden dorthin gesendet.')]
+S += H2('Live-Flugstatus')
+S += [P('Für Flüge mit Flugnummer fragt der Server ab 6 h vor Abflug bei <b>AeroDataBox</b> Verspätung, Terminal, Schalter, Gate und Kofferband ab. Unter dem Flug steht „Live: +45 min, Abflug 10:25 · Stand 07:42 (AeroDataBox)“, rot ab 15 Minuten Verspätung. Neue Angaben trägt der Server in den Flug ein; alle Mitreisenden bekommen dann die Mitteilung „… Laut Live-Flugstatus“. Verspätungen ab 15 min, Annullierung und Umleitung kommen als eigene Mitteilung. Die geplanten Zeiten bleiben stehen.')]
+S += [P('Einrichten: Admin, <i>Einstellungen → Live-Flugstatus</i>, RapidAPI-Schlüssel für AeroDataBox. Eine Abfrage kostet 2 API-Einheiten, ein Flug etwa 40; der Basic-Plan (400 Einheiten) reicht für etwa 9 Flüge im Monat. Die Monatsgrenze (Standard 380) verhindert, dass der Plan überzogen wird.')]
 
 # ---------------- 4 KI ----------------
-S += H1('Dokumente mit KI zuordnen')
+S += H1('Dokumente und KI')
 S += H2('Ablauf')
 S += N(['<i>Dokumente → Mit KI zuordnen</i> öffnen. Dateien wählen, hineinziehen, Screenshots mit Strg+V einfügen oder Text einfügen.',
         'Die KI liest die Unterlagen (pro Unterlage bis zu etwa einer Minute) und erkennt Flug, Hotel, Parkplatz, Transfer, Ausflug oder die Route einer Kreuzfahrt.',
@@ -289,12 +322,15 @@ S += [P('Der Knopf <b>„Prüfen“</b> (mit Lupe) oben in einer Reise lässt di
 S += CALL('Hinweis', 'Die KI-Einschätzungen können falsch liegen. Sie ersetzen weder Blick auf die Buchungen noch den Puffer-Check, sondern ergänzen ihn.')
 S += H2('Mehrere Dokumente zusammen oder einzeln?')
 S += [P('Die Option <b>Alle zusammen als eine Unterlage auswerten</b> ist nur für Dateien derselben Buchung gedacht (z. B. mehrere Screenshots einer Seite). Verschiedene Buchungen werden einzeln gelesen und nacheinander geprüft. <b>Allgemeine Dokumente</b> wie das Bord-ABC der Reederei (für mehrere Schiffe, ohne Buchung) liest die KI so, dass nur die Nummern und Hinweise <b>deines Schiffs</b> als Zusatzinfos an die Kreuzfahrt kommen, Tagesinfos wie „Verspätete Anreise“ an den Einschiffungstag. Neue Tage oder Einträge entstehen dabei nicht. Die Reihenfolge spielt keine Rolle: Ausflüge werden auch dann dem richtigen Hafentag zugeordnet, wenn die Kreuzfahrt erst später kommt.')]
+S += H2('KI-Anbieter: Claude, ChatGPT, Gemini')
+S += [P('Unter <i>Einstellungen → KI und Dokumente</i> trägt der Admin API-Schlüssel für <b>Claude</b>, <b>ChatGPT</b> und <b>Gemini</b> ein. Der Server prüft jeden Schlüssel vor dem Speichern und zeigt danach nur die letzten vier Zeichen. Ein <b>Hauptanbieter</b> macht die Arbeit; mit <b>Ausweich</b> springen die anderen ein, wenn er einen Fehler meldet (Schlüssel, Limit, kein Guthaben). Regeln, Prompts und die Quellenprüfung der Recherche sind für alle gleich.')]
+S += [P('<b>Verbrauch und Kosten</b>: Dieselbe Seite zeigt je Monat Anfragen, Tokens, Websuchen und die geschätzten Kosten je Anbieter. Claude-Preise sind hinterlegt (Opus 5.5: 4 $ / 20 $ je Million Tokens); für ChatGPT und Gemini trägst du die Preise selbst ein. Mit einem <b>Monatsbudget</b> kommt bei 80 % und 100 % eine Mitteilung.')]
 S += H2('Datenschutz, Modell und Kosten')
-S += B(['Beim Analysieren wird der <b>Inhalt der Unterlage</b> (inklusive Namen und Buchungsnummern) über das Internet an <b>Anthropic</b> (Claude-API) gesendet. Ohne API-Schlüssel ist die Funktion aus.',
+S += B(['Beim Analysieren wird der <b>Inhalt der Unterlage</b> (inklusive Namen und Buchungsnummern) über das Internet an den eingestellten Anbieter gesendet (Anthropic, OpenAI oder Google). Ohne Schlüssel ist die Funktion aus.',
         '<b>Recherche:</b> Orte, Schiff und Reisedaten aus der Analyse (und ein angegebener Link) gehen an die Websuche von Anthropic, nicht das Dokument. <b>Reise prüfen:</b> Titel, Zeiten, Orte, Anbieter und kurze Notizen, aber keine Buchungsnummern, Preise, Telefonnummern oder Dokumente.',
         'Alles, was die KI liefert, wird vom Server wie eine normale Eingabe geprüft und nur mit deiner Bestätigung gespeichert. Text im Dokument gilt als Daten, nicht als Anweisung.',
-        'Standardmodell ist <b>claude-opus-5-5</b> (am genauesten). Günstiger sind claude-sonnet-5-5 und claude-haiku-5-5 (Einstellung AI_MODEL).',
-        'Pro Unterlage fallen nach Schätzung einige Cent an; Recherche (Websuche) und „Reise prüfen“ kosten zusätzlich. Ein Ausgabenlimit setzt du in der Anthropic-Console.'])
+        'Standardmodell ist <b>claude-opus-5-5</b> (am genauesten). Günstiger sind claude-sonnet-5-5 und claude-haiku-5-5; das Modell je Anbieter stellst du in den Einstellungen ein.',
+        'Pro Unterlage fallen nach Schätzung einige Cent an; Recherche (Websuche) und „Reise prüfen“ kosten zusätzlich. Ein Ausgabenlimit setzt du zusätzlich beim Anbieter.'])
 
 # ---------------- 5 Zeit + Erinnerungen ----------------
 S += H1('Zeitbedarf und Erinnerungen')
@@ -313,7 +349,9 @@ S += B(['<b>Gate geändert:</b> Trägt jemand aus der Reise Gate, Schalter, Koff
         'Die Abflug-Erinnerung nennt Terminal, Schalter und Gate, wenn sie bekannt sind.',
         'Jeder Vorlauf ist einstellbar. Der <b>persönliche Zeitbedarf verlängert ihn</b> automatisch; die Nachricht nennt beide Zeiten.',
         'Der Server prüft alle 30 Sekunden und sendet jede Erinnerung <b>einmal</b>. Was er um mehr als 5 Minuten verpasst hat, wird nicht verspätet gesendet.',
-        'Erinnerungen nach <b>Standort</b> im Hintergrund sind mit einer Web-App nicht möglich. Dafür ist die geplante iOS-App nötig.'])
+        '<b>Online-Check-in:</b> 24 h vor jedem Flug „🛂 Online-Check-in …“; öffnet die Airline zu einer anderen Zeit, trägst du im Flug „Online-Check-in ab (Stunden)“ ein.',
+        '<b>Live-Flugstatus</b> und <b>Sperrbildschirm</b> schaltest du hier ebenfalls ein oder aus.',
+        'Erinnerungen nach <b>Standort</b>, die Losgeh-Erinnerung und „Zurück zum Schiff“ gibt es nur in der iPhone-App (Kapitel „Die iPhone-App“).'])
 
 # ---------------- 6 Familie ----------------
 S += H1('Familie und Teilen')
@@ -353,8 +391,10 @@ S += [P('Das Skript und die dafür nötige Regel in <i>/etc/sudoers.d/bordbuch-u
 S += H2('Konfiguration')
 S += [P('Geheimes und Einstellungen stehen in der Datei <b>/volume1/docker/bordbuch/.env</b> (nicht in Git, nicht im Image).')]
 S += TBL([['Variable', 'Standard', 'Bedeutung'],
-          ['ANTHROPIC_API_KEY', 'leer', 'Schlüssel für die KI. Ohne ihn ist die Dokument-Analyse aus.'],
-          ['AI_MODEL', 'claude-opus-5-5', 'Modell der Dokument-Analyse'],
+          ['ANTHROPIC_API_KEY, AI_MODEL', 'leer, claude-opus-5-5', 'Claude (Schlüssel aus den Einstellungen gehen vor)'],
+          ['OPENAI_API_KEY, GEMINI_API_KEY', 'leer', 'ChatGPT und Gemini (lieber in den Einstellungen)'],
+          ['APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID', 'leer', 'Push für die iPhone-App und den Sperrbildschirm (.p8-Schlüssel, Umgebung Production)'],
+          ['FLIGHTDATA_API_KEY', 'leer', 'Live-Flugstatus (lieber in den Einstellungen)'],
           ['PUSH_SUBJECT', 'mailto:bordbuch@example.com', 'Kennung gegenüber den Push-Diensten (nur an Apple gesendet)'],
           ['DEFAULT_TZ', 'Europe/Zurich', 'Zeitzone für Einträge ohne eigene Zeitzone (docker-compose.yml)'],
           ['MAX_UPLOAD_MB', '25', 'Größe je Dokument (docker-compose.yml)'],
@@ -365,7 +405,7 @@ S += TBL([['Pfad', 'Inhalt'],
           ['data/uploads/', 'Hochgeladene Dokumente'],
           ['data/backups/', 'Täglich eine konsistente Kopie der Datenbank, die letzten 14'],
           ['data/certificate.pem', 'Öffentliches Zertifikat für das iPhone (Download in der App)']], [5.0, 11.0])
-S += [P('Für Hyper Backup genügt es, <b>data/backups/</b> und <b>data/uploads/</b> zu sichern. Zum Zurückspielen den Container stoppen, <i>bordbuch.db</i> durch eine Sicherung ersetzen und neu starten. '
+S += [P('Für Hyper Backup genügt es, <b>data/backups/</b> und <b>data/uploads/</b> zu sichern (Ziel außerhalb der Syno: USB-Platte oder Cloud). Die Datei <b>.env</b> und die in den Einstellungen gespeicherten Schlüssel liegen in der Datenbank bzw. neben ihr; Sicherungen deshalb verschlüsselt anlegen. Zum Zurückspielen den Container stoppen, <i>bordbuch.db</i> durch eine Sicherung ersetzen und neu starten. '
         'Vor einem größeren Update lohnt eine Kopie von data/bordbuch.db.')]
 S += H2('HTTPS, Zertifikat und Firewall')
 S += CALL('Hinweis', 'Dieser Abschnitt beschreibt den vorgesehenen Zustand. Ob Reverse-Proxy, Zertifikatszuweisung und Firewall in DSM so gesetzt sind, prüfst du dort.')
@@ -403,11 +443,15 @@ S += TBL([['Symptom', 'Wahrscheinliche Ursache', 'Lösung'],
           ['Alles gesperrt, „Bearbeiten“ mit Schloss', 'Ansichtsmodus: die Reise läuft', 'Auf „Verlassen“ tippen und die Warnung bestätigen'],
           ['Betrag ohne Währung', 'Im Dokument stand keine Währung', 'Beim Eintrag die Währung (z. B. EUR) setzen'],
           ['Reisetag-Abfrage findet nichts', 'Gate oder Gleis noch nicht veröffentlicht, Live-Seite nicht lesbar', 'Später erneut abfragen; Anzeigetafel oder App der Airline bzw. Bahn'],
+          ['iPhone-App: keine Mitteilung', 'Push in der App aus, APNs-Schlüssel ohne Production', 'Einstellungen → Erinnerungen → Auf diesem iPhone; Schlüssel mit Umgebung Production anlegen'],
+          ['Kein Live-Flugstatus', 'Kein Schlüssel, Monatsgrenze erreicht, Flug ohne Flugnummer oder mehr als 6 h entfernt', 'Einstellungen → Live-Flugstatus (Zähler); Flugnummer im Flug eintragen'],
+          ['KI-Kosten ohne Betrag', 'Preise für ChatGPT/Gemini fehlen', 'Einstellungen → KI und Dokumente → Verbrauch, Preise eintragen'],
+          ['Kein Wetter', 'Reise mehr als 16 Tage entfernt oder Ort nicht erkannt', 'Später erneut ansehen; Station oder Hafen mit Ortsnamen eintragen'],
           ['Passwort vergessen', '—', 'Admin: Einstellungen → Familie → Passwort']], [4.4, 5.0, 6.6])
 
 # ---------------- 9 Stand ----------------
 S += H1('Stand und Ausblick')
-S += [P('Aktuelle App-Version: <b>%s</b>, Datenbank-Stand 9.' % VERSION + ' Sie steht in den Einstellungen unter „Über Reisebuch“ und auf der Anmeldeseite.')]
+S += [P('Aktuelle App-Version: <b>%s</b>, Datenbank-Stand 13.' % VERSION + ' Sie steht in den Einstellungen unter „Über Reisebuch“ und auf der Anmeldeseite.')]
 S += [Paragraph('<b>Seit der ersten Fassung (0.1.0) neu</b>', body)]
 S += TBL([['Version', 'Neu'],
           ['0.2.0', 'Anzeige der App-Version, „App neu laden“'],
@@ -424,15 +468,21 @@ S += TBL([['Version', 'Neu'],
           ['0.8.1', 'Update des Servers über das Skript bordbuch-update.sh (nur Befehle update, status, logs)'],
           ['0.9.0', 'Kostenauswertung: Reiter Kosten mit Summen je Währung und Art, bezahlt und offen, Fälligkeiten; Preis und Zahlungsstand an der Kreuzfahrt und an jedem Eintrag'],
           ['0.10.0', 'KI liest Zahlungsstand (Anzahlung, Fälligkeit) aus Dokumenten; Reisetag-Abfrage für Terminal, Schalter, Gate, Kofferband und Gleis'],
-          ['0.10.1', 'Fehler behoben: Dokument-Analyse wurde von der KI abgelehnt; Zahlungsstand jetzt nur bei Einträgen, nicht bei der Kreuzfahrt']], [3.2, 12.8])
+          ['0.10.1', 'Fehler behoben: Dokument-Analyse wurde von der KI abgelehnt; Zahlungsstand jetzt nur bei Einträgen, nicht bei der Kreuzfahrt'],
+          ['0.11 – 0.13', 'Push für die iPhone-App (APNs); Dokument-Analyse im Hintergrund für das Teilen-Menü'],
+          ['0.14.0', 'KI-Anbieter Claude, ChatGPT, Gemini mit Ausweich; Schlüssel in den Einstellungen'],
+          ['0.15.0', 'Online-Check-in-Erinnerung; Live-Flugstatus (AeroDataBox)'],
+          ['0.16.0 / 0.16.1', 'Sperrbildschirm am Reisetag (Live-Aktivität); Flugstatus sparsam für den Basic-Plan'],
+          ['0.17.0', 'Packliste mit Vorlagen und KI-Vorschlag; Wetter je Reisetag; KI-Verbrauch und Budget'],
+          ['iPhone-App 0.1 – 0.10', 'Lesen und offline, Widget, Push, Erinnerungen am Ort, Bearbeiten, Dokumente und Teilen-Menü, KI-Funktionen, alle Einstellungen, Losgeh-Erinnerung, Sperrbildschirm']], [3.2, 12.8])
 S += [CondPageBreak(6 * cm), Paragraph('<b>Geplant</b>', body)]
 S += TBL([['Geplant', 'Hinweis'],
-          ['iOS-App (SwiftUI)', 'Widgets, Live-Aktivität, Erinnerungen nach Standort im Hintergrund; Bau auf dem Mac, API ist in docs/API.md beschrieben'],
+          ['Zurück zum Schiff, Packliste und Wetter in der iPhone-App', 'Auftrag 0.11.0 an den Mac'],
           ['Automatisch übernehmen, wenn die KI sicher ist', 'Heute immer mit Prüfung'],
           ['Dokument an mehrere Einträge hängen', 'Heute am ersten Eintrag'],
           ['Bordzeit gegenüber Ortszeit', 'Schiffe stellen die Uhr nicht immer um'],
           ['Kosten pro Person', 'Umrechnung in eine Währung ist bewusst nicht vorgesehen'],
-          ['Packliste', '—']], [8.0, 8.0])
+          ['Weitere Ideen', 'Sammlung in docs/IDEEN.md']], [8.0, 8.0])
 
 doc.multiBuild(S)
 print('ok', OUT)

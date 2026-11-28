@@ -9,6 +9,7 @@ import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
 import type { PlaceField } from '../place.ts';
 import type { ResearchSource } from './types.ts';
+import { anthropicUsage, recordUsage } from './usage.ts';
 
 export interface PlaceLookupInput {
   /** Today's date and time where the user is, for the model ("is this today?"). */
@@ -124,6 +125,7 @@ export async function lookupPlace(deps: Deps, input: PlaceLookupInput): Promise<
   let notes = '';
   for (let turn = 0; turn < 4; turn++) {
     const response = await client.messages.create({ model, max_tokens: 4000, system: PLACE_PROMPT, tools: tools as any, messages });
+    recordUsage('anthropic', model, anthropicUsage(response.usage));
     searches += (response.usage as any)?.server_tool_use?.web_search_requests ?? 0;
     deps.collectSources(response.content, found, trace);
     if (response.stop_reason === 'refusal') throw deps.refusal('Die KI hat die Abfrage abgelehnt.');
@@ -147,6 +149,7 @@ export async function lookupPlace(deps: Deps, input: PlaceLookupInput): Promise<
     output_config: { format: zodOutputFormat(placeSchema) },
     ...(deps.useFallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
   });
+  recordUsage('anthropic', model, anthropicUsage(response.usage));
   if (response.stop_reason === 'refusal' || !response.parsed_output) throw deps.refusal('Die Funde konnten nicht gelesen werden. Bitte erneut versuchen.');
   return { ...base, ...cleanPlaceFindings(response.parsed_output, input.fields, [...found.values()]) };
 }

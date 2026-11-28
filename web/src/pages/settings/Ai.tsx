@@ -164,10 +164,100 @@ export function AiAdmin() {
           )}
         </section>
       ))}
+      <AiUsage />
       <p className="muted small-print">
         Schlüssel werden auf dem Server in der Datenbank gespeichert (auch in den täglichen Backups) und nie wieder angezeigt. Gib sie nur über die
         verschlüsselte Verbindung ein (VPN oder https://…:8444).
       </p>
     </>
+  );
+}
+
+interface UsageRow { provider: ProviderId; label: string; model: string; calls: number; input: number; output: number; searches: number; cost: number | null }
+interface UsageMonth { month: string; rows: UsageRow[]; total: number; complete: boolean }
+interface UsageView {
+  current: UsageMonth;
+  previous: UsageMonth;
+  prices: Partial<Record<ProviderId, { input: number; output: number; search?: number } | null>>;
+  monthlyBudget: number | null;
+  missingPrices: string[];
+}
+
+const tokens = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(2).replace('.', ',')} Mio.` : n >= 1000 ? `${Math.round(n / 1000)} Tsd.` : String(n));
+const usd = (n: number) => `${n.toFixed(2).replace('.', ',')} $`;
+const monthName = (m: string) => new Date(`${m}-15`).toLocaleDateString('de-CH', { month: 'long', year: 'numeric' });
+
+/** Admin: tokens and estimated cost per month and provider, prices for ChatGPT/Gemini, monthly budget with warning. */
+function AiUsage() {
+  const [u, setU] = useState<UsageView | null>(null);
+  const [budget, setBudget] = useState('');
+  const [prices, setPrices] = useState<Record<string, { input: string; output: string }>>({});
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  useEffect(() => {
+    api.get<UsageView>('/api/ai/usage').then((v) => {
+      setU(v);
+      setBudget(v.monthlyBudget !== null ? String(v.monthlyBudget) : '');
+      setPrices(Object.fromEntries((['openai', 'gemini'] as const).map((id) => [id, { input: String(v.prices[id]?.input ?? ''), output: String(v.prices[id]?.output ?? '') }])));
+    }).catch(() => {});
+  }, []);
+  if (!u) return null;
+  const save = async () => {
+    const num = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')));
+    const p: Record<string, { input: number; output: number } | null> = {};
+    for (const [id, v] of Object.entries(prices)) {
+      const i = num(v.input);
+      const o = num(v.output);
+      p[id] = i === null || o === null || Number.isNaN(i) || Number.isNaN(o) ? null : { input: i, output: o };
+    }
+    try {
+      setU(await api.put<UsageView>('/api/ai/usage/settings', { prices: p, monthlyBudget: num(budget) }));
+      setNotice({ ok: true, text: 'Gespeichert.' });
+    } catch (err) {
+      setNotice({ ok: false, text: errorMessage(err) });
+    }
+  };
+  const table = (m: UsageMonth) => (
+    <>
+      <h4>{monthName(m.month)}: {m.rows.length ? `ca. ${usd(m.total)}${m.complete ? '' : ' (ohne Anbieter ohne Preis)'}` : 'keine Nutzung'}</h4>
+      {m.rows.length > 0 && (
+        <ul className="plain-list">
+          {m.rows.map((r) => (
+            <li key={`${r.provider}-${r.model}`}>
+              {r.label} ({r.model}): {r.calls} Anfragen, {tokens(r.input)} Tokens rein, {tokens(r.output)} raus{r.searches ? `, ${r.searches} Websuchen` : ''} · {r.cost !== null ? usd(r.cost) : 'Preis fehlt'}
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+  return (
+    <section className="card">
+      <h3>Verbrauch und Kosten</h3>
+      {table(u.current)}
+      {u.previous.rows.length > 0 && table(u.previous)}
+      <p className="muted small-print">
+        Schätzung aus den gezählten Tokens. Claude-Preise sind hinterlegt (Opus 5.5: 4 $ / 20 $ je Mio. Tokens, Websuche 10 $ je 1000). Maßgeblich ist
+        die Abrechnung des Anbieters.
+      </p>
+      {u.missingPrices.length > 0 && <div className="alert alert-error">Für {u.missingPrices.join(' und ')} fehlen die Preise; deren Kosten zählen noch nicht mit.</div>}
+      {(['openai', 'gemini'] as const).map((id) => (
+        <div className="row-buttons" key={id}>
+          <label className="field">
+            <span className="field-label">{id === 'openai' ? 'ChatGPT' : 'Gemini'}: $ je Mio. Tokens rein</span>
+            <input inputMode="decimal" value={prices[id]?.input ?? ''} onChange={(e) => setPrices({ ...prices, [id]: { ...prices[id]!, input: e.target.value } })} />
+          </label>
+          <label className="field">
+            <span className="field-label">raus</span>
+            <input inputMode="decimal" value={prices[id]?.output ?? ''} onChange={(e) => setPrices({ ...prices, [id]: { ...prices[id]!, output: e.target.value } })} />
+          </label>
+        </div>
+      ))}
+      <label className="field">
+        <span className="field-label">Monatsbudget in $ (leer = keins; Mitteilung bei 80 % und 100 %)</span>
+        <input inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} />
+      </label>
+      <div><button className="btn" onClick={save}>Speichern</button></div>
+      {notice && <div className={`alert ${notice.ok ? 'alert-ok' : 'alert-error'}`}>{notice.text}</div>}
+    </section>
   );
 }

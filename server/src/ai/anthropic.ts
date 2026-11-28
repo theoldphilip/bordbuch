@@ -5,7 +5,9 @@ import { reviewSchema } from './review.ts';
 import { aiResultSchema, type AiResult } from './schema.ts';
 import { analysisOutline, cleanResearch, researchSchema } from './research.ts';
 import { lookupPlace } from './placeLookup.ts';
+import { PACKING_PROMPT, packingPrompt, packingSchema } from './packing.ts';
 import { ExtractionError, type ExtractInput, type Extractor, type InputFile, type ResearchSource } from './types.ts';
+import { anthropicUsage, recordUsage } from './usage.ts';
 
 export const SYSTEM_PROMPT = `Du liest Reiseunterlagen (Buchungsbestätigungen, E-Tickets, Bordkarten, Hotel- und Parkplatzbuchungen, Mietwagen, Transfer-Vouchers, Kreuzfahrt-Reisepläne, Rundreise-Programme, Rechnungen, E-Mails) für einen Reiseplaner und gibst die Daten strukturiert zurück. Die Reise kann eine Kreuzfahrt, ein Städtetrip/Urlaub oder eine Rundreise mit mehreren Orten sein.
 
@@ -216,6 +218,7 @@ export function createAnthropicExtractor(opts: { apiKey: string; model: string; 
         output_config: { format: zodOutputFormat(aiResultSchema) },
         ...(useFallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
       });
+      recordUsage('anthropic', model, anthropicUsage(response.usage));
       if (response.stop_reason === 'refusal') {
         throw new ExtractionError('Die KI hat die Verarbeitung dieses Dokuments abgelehnt.');
       }
@@ -251,6 +254,7 @@ export function createAnthropicExtractor(opts: { apiKey: string; model: string; 
           tools: tools as any,
           messages,
         });
+        recordUsage('anthropic', model, anthropicUsage(response.usage));
         searches += (response.usage as any)?.server_tool_use?.web_search_requests ?? 0;
         collectSources(response.content, found, trace);
         if (response.stop_reason === 'refusal') throw new ExtractionError('Die KI hat die Recherche abgelehnt.');
@@ -277,6 +281,7 @@ export function createAnthropicExtractor(opts: { apiKey: string; model: string; 
         output_config: { format: zodOutputFormat(researchSchema) },
         ...(useFallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
       });
+      recordUsage('anthropic', model, anthropicUsage(response.usage));
       const parsed = response.parsed_output;
       if (response.stop_reason === 'refusal' || !parsed) throw new ExtractionError('Die Recherche-Ergebnisse konnten nicht gelesen werden. Bitte erneut versuchen.');
       return cleanResearch(parsed, [...found.values()], analysis, searches, { ...trace, notes });
@@ -295,9 +300,24 @@ export function createAnthropicExtractor(opts: { apiKey: string; model: string; 
         output_config: { format: zodOutputFormat(reviewSchema) },
         ...(useFallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
       });
+      recordUsage('anthropic', model, anthropicUsage(response.usage));
       if (response.stop_reason === 'refusal') throw new ExtractionError('Die KI hat die Prüfung abgelehnt.');
       if (response.stop_reason === 'max_tokens') throw new ExtractionError('Die Reise ist zu umfangreich für eine einzelne Prüfung.');
       if (!response.parsed_output) throw new ExtractionError('Die Antwort der KI konnte nicht gelesen werden. Bitte erneut versuchen.');
+      return response.parsed_output;
+    },
+
+    async packing(input) {
+      const response = await client.beta.messages.parse({
+        model,
+        max_tokens: 4000,
+        system: PACKING_PROMPT,
+        messages: [{ role: 'user', content: packingPrompt(input) }],
+        output_config: { format: zodOutputFormat(packingSchema) },
+        ...(useFallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
+      });
+      recordUsage('anthropic', model, anthropicUsage(response.usage));
+      if (response.stop_reason === 'refusal' || !response.parsed_output) throw new ExtractionError('Die Vorschläge konnten nicht gelesen werden. Bitte erneut versuchen.');
       return response.parsed_output;
     },
 

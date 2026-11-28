@@ -210,6 +210,34 @@ const migrations: string[] = [
   );
   CREATE INDEX live_activities_user ON live_activities(user_id, kind);
   `,
+  `
+  -- Packing list of a trip, shared by all members. assignee = whose item it is (NULL = everybody).
+  CREATE TABLE packing_items (
+    id          TEXT PRIMARY KEY,
+    trip_id     TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+    text        TEXT NOT NULL,
+    category    TEXT NOT NULL DEFAULT 'Sonstiges',
+    assignee    TEXT REFERENCES users(id) ON DELETE SET NULL,
+    checked     INTEGER NOT NULL DEFAULT 0,
+    checked_by  TEXT REFERENCES users(id) ON DELETE SET NULL,
+    checked_at  TEXT,
+    sort        INTEGER NOT NULL DEFAULT 0,
+    created_at  TEXT NOT NULL
+  );
+  CREATE INDEX packing_trip ON packing_items(trip_id, category, sort);
+
+  -- Tokens and web searches of the AI per month, provider and model, to estimate the cost.
+  CREATE TABLE ai_usage (
+    month    TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    model    TEXT NOT NULL,
+    input    INTEGER NOT NULL DEFAULT 0,
+    output   INTEGER NOT NULL DEFAULT 0,
+    searches INTEGER NOT NULL DEFAULT 0,
+    calls    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (month, provider, model)
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {

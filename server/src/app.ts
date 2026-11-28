@@ -25,7 +25,10 @@ import { apnsConfigFromEnv, createApnsSender, type ApnsSender } from './apns.ts'
 import { runReminderTick } from './reminderRunner.ts';
 import type { Extractor } from './ai/types.ts';
 import { buildChain, chainExtractor, defaultFactory, PROVIDER_LABEL, type ChainMember, type ExtractorFactory } from './ai/providers.ts';
-import { registerAiConfigRoutes } from './routes/aiConfig.ts';
+import { registerAiConfigRoutes, registerAiUsageRoutes } from './routes/aiConfig.ts';
+import { registerPackingRoutes, registerWeatherRoutes } from './routes/packing.ts';
+import { monthKey, monthUsage, readPriceSettings, setUsageSink, writeUsage } from './ai/usage.ts';
+import { deliverToUser } from './push.ts';
 import { createAeroDataBox, DEFAULT_HOST, readFlightConfig, type FlightDataClient, type FlightDataConfig } from './flightdata.ts';
 import { runFlightTick } from './flightStatus.ts';
 import { registerFlightStatusRoutes } from './routes/flightStatus.ts';
@@ -42,6 +45,8 @@ export interface Ctx {
   ai: AiHub;
   /** Live flight status service: client() is null when no key is set. */
   flight: FlightHub;
+  /** fetch for Open-Meteo (weather); tests pass a stand-in. */
+  weatherFetch: typeof fetch;
   sender: PushSender;
   /** Native iPhone app push; null when no APNs key is configured. */
   apns: ApnsSender | null;
@@ -68,7 +73,7 @@ export interface FlightHub {
 /** Default monthly cap in API units (AeroDataBox Basic has 400 with a hard limit; leave room for key checks). */
 export const DEFAULT_FLIGHT_LIMIT = 380;
 
-export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFile?: string; backups?: number; extractor?: Extractor | null; aiFactory?: ExtractorFactory; flightClient?: FlightDataClient | null; flightFactory?: (c: FlightDataConfig) => FlightDataClient; pushSender?: PushSender; apnsSender?: ApnsSender | null; scheduler?: boolean } = {}) {
+export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFile?: string; backups?: number; extractor?: Extractor | null; aiFactory?: ExtractorFactory; flightClient?: FlightDataClient | null; flightFactory?: (c: FlightDataConfig) => FlightDataClient; weatherFetch?: typeof fetch; pushSender?: PushSender; apnsSender?: ApnsSender | null; scheduler?: boolean } = {}) {
   fs.mkdirSync(config.dataDir, { recursive: true });
   const uploadDir = path.join(config.dataDir, 'uploads');
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -124,7 +129,30 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
       apnsProblem = `APNs-Schlüssel unbrauchbar, Push für die iPhone-App ist aus: ${(err as Error).message}`;
     }
   }
-  const ctx: Ctx = { db, config, uploadDir, ai, flight, sender, apns };
+  const ctx: Ctx = { db, config, uploadDir, ai, flight, sender, apns, weatherFetch: opts.weatherFetch ?? fetch };
+
+  // AI usage: summed per month; when the estimated cost passes 80 % and 100 % of the admin's budget, admins get a message (once each).
+  setUsageSink((provider, model, u) => {
+    writeUsage(db, provider, model, u);
+    const { monthlyBudget } = readPriceSettings(db);
+    if (!monthlyBudget) return;
+    const month = monthKey();
+    const total = monthUsage(db, month).total;
+    for (const level of [100, 80]) {
+      if (total < (monthlyBudget * level) / 100) continue;
+      for (const { id } of db.prepare('SELECT id FROM users WHERE is_admin = 1').all() as { id: string }[]) {
+        const fresh = db.prepare('INSERT OR IGNORE INTO push_log (user_id, key, sent_at) VALUES (?, ?, ?)').run(id, `ai-budget:${month}:${level}`, new Date().toISOString());
+        if (Number(fresh.changes) === 0) continue;
+        void deliverToUser(db, { sender, apns }, id, {
+          title: level === 100 ? '💸 KI-Budget erreicht' : '💸 KI-Budget zu 80 % verbraucht',
+          body: `Geschätzte KI-Kosten diesen Monat: ${total.toFixed(2)} $ von ${monthlyBudget.toFixed(2)} $.`,
+          url: '/settings/ki',
+          tag: `ai-budget:${month}`,
+        }).catch(() => {});
+      }
+      break;
+    }
+  });
 
   const app: FastifyInstance = Fastify({
     logger: opts.logger ?? false,
@@ -185,6 +213,9 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
   registerAiConfigRoutes(app, ctx);
   registerFlightStatusRoutes(app, ctx);
   registerLiveActivityRoutes(app, ctx);
+  registerAiUsageRoutes(app, ctx);
+  registerPackingRoutes(app, ctx);
+  registerWeatherRoutes(app, ctx);
 
   // Web app (PWA) with SPA fallback.
   const webDir = config.webDir;
@@ -236,6 +267,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
   app.addHook('onClose', async () => {
     if (reminderTimer) clearInterval(reminderTimer);
     if (flightTimer) clearInterval(flightTimer);
+    setUsageSink(null);
     stopBackup();
     apns?.close?.();
     db.close();

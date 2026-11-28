@@ -6,6 +6,9 @@
 import { z } from 'zod';
 import { createGenericExtractor, parseJson, type Part, type Primitives, type SearchResult } from './generic.ts';
 import { ExtractionError, type Extractor, type ResearchSource } from './types.ts';
+import { recordUsage } from './usage.ts';
+
+const usageOf = (res: any, searches = 0) => ({ input: res?.usage?.input_tokens ?? 0, output: res?.usage?.output_tokens ?? 0, searches });
 
 export type FetchFn = typeof fetch;
 const BASE = 'https://api.openai.com/v1';
@@ -119,6 +122,7 @@ export function createOpenAIPrimitives(opts: { apiKey: string; model: string; fe
         if (!(err instanceof ExtractionError) || !/\(400\).*schema/i.test(err.message)) throw err;
         res = await postJson(fetchFn, label, `${BASE}/responses`, auth, body(false));
       }
+      recordUsage('openai', opts.model, usageOf(res));
       const { text, refused } = outputText(res);
       if (refused) throw new ExtractionError(`${label} hat die Verarbeitung abgelehnt.`);
       if (res?.status === 'incomplete' && !text) throw new ExtractionError(`${label}: Die Antwort wurde abgeschnitten (zu viele Daten). Bitte in kleinere Dateien aufteilen.`);
@@ -138,6 +142,7 @@ export function createOpenAIPrimitives(opts: { apiKey: string; model: string; fe
       const { text, refused } = outputText(res);
       if (refused) throw new ExtractionError(`${label} hat die Suche abgelehnt.`);
       const s = openaiSources(res);
+      recordUsage('openai', opts.model, usageOf(res, s.searches));
       // The structuring step may only cite these pages; list them with their exact URLs.
       const notes = text && s.sources.length ? `${text}\n\nGefundene Seiten:\n${s.sources.map((x) => `- ${x.title}: ${x.url}`).join('\n')}` : text;
       return { notes, ...s };

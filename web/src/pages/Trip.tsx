@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, Fragment } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AiImportDialog } from '../components/AiImportDialog.tsx';
+import { PackingTab } from '../components/PackingTab.tsx';
 import { api, errorMessage } from '../api.ts';
 import { useAuth } from '../App.tsx';
 import {
@@ -24,6 +25,10 @@ import type { Attachment, Cruise, CruiseDay, FlightLive, Item, ItemType, Role, T
 
 /** Live flight status by item id, shown in the flight entries of the timeline. */
 const FlightLiveContext = createContext<Record<string, FlightLive>>({});
+
+/** Weather by date (Open-Meteo), shown next to the day header. */
+interface DayWeather { date: string; place: string; icon: string; text: string; tMax: number | null; tMin: number | null; rain: number | null; wind: number | null }
+const WeatherContext = createContext<Record<string, DayWeather>>({});
 import { Empty, ErrorBox, Field, Modal, Spinner } from '../components/ui.tsx';
 import { ItemForm } from '../components/ItemForm.tsx';
 import { KindPicker } from '../components/KindPicker.tsx';
@@ -33,7 +38,7 @@ import { DocReview } from '../components/DocReview.tsx';
 import { CruiseDayForm, CruiseForm } from '../components/CruiseForms.tsx';
 import { CostsTab } from '../components/CostsTab.tsx';
 
-type Tab = 'timeline' | 'cruise' | 'costs' | 'docs' | 'share';
+type Tab = 'timeline' | 'cruise' | 'costs' | 'packing' | 'docs' | 'share';
 
 type Dialog =
   | { kind: 'item'; item?: Item; type?: ItemType; date?: string; cruiseDayId?: string }
@@ -49,6 +54,7 @@ export function TripPage() {
   const [detail, setDetail] = useState<TripDetail | null>(null);
   const [timeline, setTimeline] = useState<Timeline | null>(null);
   const [flightLive, setFlightLive] = useState<Record<string, FlightLive>>({});
+  const [weather, setWeather] = useState<Record<string, DayWeather>>({});
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('timeline');
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -103,6 +109,7 @@ export function TripPage() {
       setDetail(d);
       setTimeline(t);
       setError(null);
+      api.get<{ days: DayWeather[] }>(`/api/trips/${tripId}/weather`).then((r) => setWeather(Object.fromEntries(r.days.map((w) => [w.date, w])))).catch(() => {});
       if (d.items.some((i) => i.type === 'flight')) {
         api.get<{ flights: Record<string, FlightLive> }>(`/api/trips/${tripId}/flight-status`).then((r) => setFlightLive(r.flights)).catch(() => {});
       }
@@ -194,6 +201,7 @@ export function TripPage() {
 
   return (
     <FlightLiveContext.Provider value={flightLive}>
+    <WeatherContext.Provider value={weather}>
     <div className="page">
       <div className="trip-hero" style={{ ['--trip-color' as string]: detail.trip.color ?? '#14385c' }}>
         <div>
@@ -212,6 +220,7 @@ export function TripPage() {
             ['timeline', 'Ablauf'],
             ...((detail.trip.kind === 'cruise' || detail.cruises.length > 0 ? [['cruise', 'Kreuzfahrt']] : []) as [Tab, string][]),
             ['costs', 'Kosten'],
+            ['packing', 'Packliste'],
             ['docs', `Dokumente${detail.attachments.length ? ` (${detail.attachments.length})` : ''}${canEdit && detail.attachments.some((a) => a.analysisStatus === 'done') ? ' 📥' : ''}`],
             ['share', 'Teilen'],
           ] as [Tab, string][]
@@ -262,6 +271,7 @@ export function TripPage() {
       )}
       {tab === 'costs' && <CostsTab detail={detail} onOpenItem={(item) => setDialog({ kind: 'item', item })} onOpenCruise={(cruise) => (canEdit ? setDialog({ kind: 'cruise', cruise }) : setTab('cruise'))} />}
       {tab === 'docs' && <DocsTab detail={detail} canEdit={canEdit} onChanged={load} onReview={(id) => openReview([id])} onReviewMany={openReview} />}
+      {tab === 'packing' && <PackingTab detail={detail} canEdit={canEdit} />}
       {tab === 'share' && <ShareTab detail={detail} onChanged={load} />}
 
       {isEditor && tab === 'timeline' && (
@@ -316,6 +326,7 @@ export function TripPage() {
       {dialog?.kind === 'trip' && <TripSettings detail={detail} onClose={close} onSaved={saved} />}
       {dialog?.kind === 'review' && <DocReview key={dialog.attachmentId} attachmentId={dialog.attachmentId} tripId={detail.trip.id} tripKind={detail.trip.kind} cruises={detail.cruises} position={{ index: queueTotal - queue.length + 1, total: queueTotal }} onClose={saved} onApplied={reviewDone} />}
     </div>
+    </WeatherContext.Provider>
     </FlightLiveContext.Provider>
   );
 }
@@ -624,6 +635,7 @@ function PhaseSection({
             {keys[0] && marker(keys[0], false)}
             <div className="day-head">
               <span className="day-date">{fmtDayHeader(day.date)}</span>
+              <DayWeatherLabel date={day.date} />
               {canEdit && (
                 <button className="icon-btn small" onClick={() => onAdd(day.date, cd && cd.kind !== 'sea' ? cd.id : undefined, cd?.kind === 'port' ? 'excursion' : undefined)} aria-label="Eintrag an diesem Tag hinzufügen">+</button>
               )}
@@ -679,6 +691,16 @@ function PortCard({ day, past, defaultTz, warnings, onClick }: { day: CruiseDay;
         </span>
       )}
     </button>
+  );
+}
+
+function DayWeatherLabel({ date }: { date: string }) {
+  const w = useContext(WeatherContext)[date];
+  if (!w) return null;
+  return (
+    <span className="day-weather" title={`${w.text}${w.wind !== null ? `, Wind bis ${w.wind} km/h` : ''} (Open-Meteo)`}>
+      {w.icon} {w.tMax ?? '?'}°/{w.tMin ?? '?'}°{w.rain !== null && w.rain >= 30 ? ` · ☔ ${w.rain} %` : ''} · {w.place}
+    </span>
   );
 }
 

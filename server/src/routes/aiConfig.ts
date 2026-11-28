@@ -8,6 +8,7 @@ import type { Ctx } from '../app.ts';
 import { describeAiError } from '../ai/anthropic.ts';
 import { effective, PROVIDER_LABEL, PROVIDERS, providerStates, readAiConfig, writeAiConfig, type ProviderId } from '../ai/providers.ts';
 import { requireAdmin } from '../auth.ts';
+import { monthKey, monthUsage, readPriceSettings, writePriceSettings } from '../ai/usage.ts';
 import { HttpError } from '../util.ts';
 
 const providerInput = z.object({
@@ -113,5 +114,41 @@ export function registerAiConfigRoutes(app: FastifyInstance, ctx: Ctx) {
     const firstOk = results.find((r) => r.ok);
     if (!firstOk) throw new HttpError(502, results.map((r) => `${r.label}: ${r.error}`).join(' · '));
     return { ok: true, model: `${firstOk.label} (${firstOk.model})`, results };
+  });
+}
+
+const priceInput = z.object({ input: z.number().min(0).max(1000), output: z.number().min(0).max(1000), search: z.number().min(0).max(1000).optional() }).nullable();
+
+/** AI usage and estimated cost (admin). */
+export function registerAiUsageRoutes(app: FastifyInstance, { db, config }: Ctx) {
+  const view = () => {
+    const settings = readPriceSettings(db);
+    const label = (rows: ReturnType<typeof monthUsage>) => ({ ...rows, rows: rows.rows.map((r) => ({ ...r, label: PROVIDER_LABEL[r.provider] })) });
+    return {
+      current: label(monthUsage(db, monthKey())),
+      previous: label(monthUsage(db, monthKey(Date.now(), 1))),
+      prices: settings.prices,
+      monthlyBudget: settings.monthlyBudget,
+      /** Providers with a key whose prices are not known yet (ChatGPT, Gemini): their cost is not counted until set. */
+      missingPrices: providerStates(db, config).filter((p) => p.configured && p.id !== 'anthropic' && !settings.prices[p.id]).map((p) => p.label),
+    };
+  };
+  app.get('/api/ai/usage', async (req) => {
+    requireAdmin(req);
+    return view();
+  });
+  app.put('/api/ai/usage/settings', async (req) => {
+    requireAdmin(req);
+    const input = z
+      .object({
+        prices: z.object({ anthropic: priceInput.optional(), openai: priceInput.optional(), gemini: priceInput.optional() }).optional(),
+        monthlyBudget: z.number().min(0).max(100_000).nullable().optional(),
+      })
+      .parse(req.body ?? {});
+    const settings = readPriceSettings(db);
+    for (const [k, v] of Object.entries(input.prices ?? {})) settings.prices[k as ProviderId] = v ?? null;
+    if (input.monthlyBudget !== undefined) settings.monthlyBudget = input.monthlyBudget;
+    writePriceSettings(db, settings);
+    return view();
   });
 }

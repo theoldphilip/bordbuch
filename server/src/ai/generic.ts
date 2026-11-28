@@ -11,6 +11,7 @@ import { aiResultSchema } from './schema.ts';
 import { analysisOutline, cleanResearch, researchSchema } from './research.ts';
 import { reviewSchema } from './review.ts';
 import { cleanPlaceFindings, describeForLookup, PLACE_PROMPT, PLACE_STRUCTURE_PROMPT, placeSchema } from './placeLookup.ts';
+import { PACKING_PROMPT, packingPrompt, packingSchema } from './packing.ts';
 import { ExtractionError, type Extractor, type InputFile, type ResearchSource } from './types.ts';
 
 export type Part =
@@ -134,6 +135,8 @@ export function createGenericExtractor(p: Primitives): Extractor {
       });
       return { ...base, ...cleanPlaceFindings(out, input.fields, s.sources) };
     },
+
+    packing: (input) => p.structured({ system: PACKING_PROMPT, parts: [{ type: 'text', text: packingPrompt(input) }], schema: packingSchema, name: 'packliste', maxTokens: 4000 }),
 
     check: () => p.check(),
   };

@@ -347,6 +347,45 @@ APNs: `apns-push-type: liveactivity`, Topic `de.theoldphilip.Reisebuch.push-type
 `aps.content-state`, `aps.stale-date` (Ziel + 2 h), bei `end` `dismissal-date` (+15 min). Priorität 10 nur bei neuem Schritt, neuem Ort,
 Verspätung/Annullierung oder Zeitänderung über 5 min, sonst 5.
 
+### Packliste (seit 0.17.0)
+
+Gemeinsame Liste je Reise. **Abhaken dürfen alle Mitglieder** (auch Betrachter), Anlegen, Ändern und Löschen nur Bearbeiter. Jede Änderung
+setzt `trip.updatedAt` (Sync wie bei Einträgen).
+
+| Methode | Pfad | Rolle | Beschreibung |
+|---|---|---|---|
+| GET | `/trips/:id/packing` | viewer | `{items: PackingItem[], categories[], templates: [{id, label, count}], suggest}`; `suggest` = KI-Vorschlag möglich |
+| POST | `/trips/:id/packing` | editor | `{text, category?, assignee?}` → `{items}`; 409 wenn derselbe Text (für dieselbe Person) schon da ist |
+| POST | `/trips/:id/packing/bulk` | editor | `{items: [{text, category, assignee?}]}` → `{added, items}`; Doppelte werden übersprungen |
+| POST | `/trips/:id/packing/template` | editor | `{template}` (`basis`, `cruise`, `city`, `roundtrip`, `flight`, `beach`, `cold`) → `{added, items}` |
+| POST | `/trips/:id/packing/suggest` | editor | KI-Vorschläge aus Reiseart, Orten, Zeitraum und Wetter: `{suggestions: [{text, category}], model}`. Nichts wird gespeichert; Übernehmen über `/bulk`. 409 ohne KI |
+| POST | `/trips/:id/packing/reset` | editor | alle Haken entfernen → `{items}` |
+| PATCH | `/packing/:id` | viewer/editor | `{checked}` (alle Mitglieder) oder `{text?, category?, assignee?}` (Bearbeiter) → `PackingItem` |
+| DELETE | `/packing/:id` | editor | 204 |
+
+`PackingItem`: `{id, text, category, assignee (userId oder null = für alle), checked, checkedBy, checkedAt, sort}`. Kategorien:
+`Dokumente`, `Kleidung`, `Hygiene`, `Gesundheit`, `Technik`, `Handgepäck`, `Sonstiges`. An die KI gehen nur Reiseart, Zeitraum, Ortsnamen,
+Wetter und die vorhandenen Einträge.
+
+### Wetter (seit 0.17.0)
+
+| Methode | Pfad | Rolle | Beschreibung |
+|---|---|---|---|
+| GET | `/trips/:id/weather` | viewer | `{days: [{date, place, icon, text, tMax, tMin, rain, wind}], source: "Open-Meteo"}` für Reisetage von heute bis 15 Tage voraus |
+
+Ort je Tag: Hafen eines Kreuzfahrt-Tags (nicht Seetag), Station einer Rundreise, Stadt aus der Hotel-Adresse, Ziel eines Flugs/Zugs; Tage ohne
+neuen Ort behalten den letzten. Nur Ortsnamen gehen an Open-Meteo (kein Schlüssel). `rain` = höchste Regenwahrscheinlichkeit in %, `wind` = km/h.
+Zwischenspeicher 3 h.
+
+### KI-Verbrauch (seit 0.17.0, Admin)
+
+| Methode | Pfad | Beschreibung |
+|---|---|---|
+| GET | `/ai/usage` | `{current, previous, prices, monthlyBudget, missingPrices[]}`; Monat = `{month, rows: [{provider, label, model, calls, input, output, searches, cost}], total, complete}`. `cost` in US-Dollar geschätzt, `null` ohne Preis |
+| PUT | `/ai/usage/settings` | `{prices?: {anthropic?\|openai?\|gemini?: {input, output, search?} \| null}, monthlyBudget?: number \| null}`. Preise in $ je Mio. Tokens bzw. je 1000 Websuchen. Claude hat eingebaute Listenpreise |
+
+Bei 80 % und 100 % des Monatsbudgets bekommen Admins je einmal eine Mitteilung („💸 KI-Budget …“, `url` `/settings/ki`).
+
 ### Kosten
 
 Preis und Zahlung gibt es an Einträgen und an der Kreuzfahrt (Gesamtpreis der Buchung), mit denselben Feldern:
