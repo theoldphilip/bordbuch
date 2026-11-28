@@ -13,7 +13,7 @@ import Foundation
 // MARK: - Reiter der Reise
 
 enum TripTab: String, CaseIterable, Identifiable {
-    case timeline, cruise, costs, docs, share
+    case timeline, cruise, costs, packing, docs, share
     var id: String { rawValue }
 
     var label: String {
@@ -21,6 +21,7 @@ enum TripTab: String, CaseIterable, Identifiable {
         case .timeline: return "Ablauf"
         case .cruise: return "Kreuzfahrt"
         case .costs: return "Kosten"
+        case .packing: return "Packliste"
         case .docs: return "Dokumente"
         case .share: return "Teilen"
         }

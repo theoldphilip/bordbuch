@@ -12,6 +12,7 @@ import SwiftUI
 struct TripTimelineView: View {
     @Environment(AppSession.self) private var session
     @Environment(LiveActivityController.self) private var live
+    @Environment(ShipReminderController.self) private var ship
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     let trip: TripSummary
@@ -29,6 +30,7 @@ struct TripTimelineView: View {
     @State private var showTripReview = false
     @State private var tab: TripTab = .timeline
     @State private var flightLive: [String: FlightLive] = [:]
+    @State private var weather: [String: DayWeather] = [:]
     /// Inhalt für den Sperrbildschirm laut Server (nil = nichts in den nächsten 12 h).
     @State private var lockState: ReisebuchActivityAttributes.ContentState?
     @State private var errorText: String?
@@ -125,6 +127,8 @@ struct TripTimelineView: View {
             case .costs:
                 CostsTabView(edit: edit, items: itemMap(timeline), onOpenCruise: { tab = .cruise },
                              version: timeline.updatedAt ?? "")
+            case .packing:
+                PackingTabView(tripId: trip.id, members: detail?.members ?? [], canEdit: edit.canEdit)
             case .docs:
                 DocumentsView(edit: edit, itemTitles: itemTitles(timeline), initial: detail?.attachments ?? [])
                     .id(detail?.attachments?.map(\.id).joined() ?? "")
@@ -178,7 +182,8 @@ struct TripTimelineView: View {
     private func timelineContent(_ timeline: Timeline) -> some View {
         let context = TimelineContext(timeline: timeline, now: now, tripRole: role,
                                       warningsByItem: openWarningsByItem(timeline.warnings),
-                                      reload: { await load() }, edit: editContext(timeline), live: flightLive)
+                                      reload: { await load() }, edit: editContext(timeline), live: flightLive,
+                                      weather: weather, shipLines: ship.lines)
         if isEditor && started(timeline) {
             ViewModeRow(locked: locked(timeline), onUnlock: { confirmUnlock = true },
                         onLock: { session.unlockedTrips.remove(trip.id) })
@@ -377,6 +382,10 @@ struct TripTimelineView: View {
 
     private func load() async {
         Task { lockState = await live.serverState(tripId: trip.id) }
+        Task {
+            if weather.isEmpty { weather = WeatherLogic.byDate(session.cachedWeather(tripId: trip.id)) }
+            if let w = try? await session.fetchWeather(tripId: trip.id) { weather = WeatherLogic.byDate(w) }
+        }
         if detail == nil { detail = session.cachedTripDetail(tripId: trip.id) }
         if let fresh = try? await session.fetchTripDetail(tripId: trip.id) { detail = fresh }
         defer { openPendingDocument() }
@@ -414,6 +423,10 @@ struct TimelineContext {
     let edit: EditContext
     /// Live-Flugstatus je Eintrag (aus GET /trips/:id/flight-status).
     var live: [String: FlightLive] = [:]
+    /// Wetter je Datum (GET /trips/:id/weather).
+    var weather: [String: DayWeather] = [:]
+    /// „Zurück zum Schiff: los um 16:40 (35 min Fahrt)“ je Kreuzfahrt-Tag.
+    var shipLines: [String: String] = [:]
 
     var defaultTz: String { timeline.defaultTimezone ?? "Europe/Zurich" }
     var nowElement: NowLogic.Element? { NowLogic.nowElement(timeline, now: now) }
@@ -666,21 +679,38 @@ private struct DayHeaderRow: View {
     var body: some View {
         if let cd = day.cruiseDay {
             NavigationLink {
-                CruiseDayDetailView(day: cd, edit: context.edit)
+                CruiseDayDetailView(day: cd, edit: context.edit, weather: context.weather[day.date])
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(Fmt.dayHeader(day.date)).font(.headline)
                         .opacity(allPast ? 0.45 : 1)
+                    weatherLine
                     CruiseDaySummary(day: cd)
                         .opacity(context.isPast(cd) ? 0.45 : 1)
+                    if let line = context.shipLines[cd.id] {
+                        Text(line).font(.subheadline.bold()).foregroundStyle(.orange)
+                    }
                 }
                 .padding(.vertical, 2)
             }
         } else {
-            Text(Fmt.dayHeader(day.date))
-                .font(.headline)
-                .padding(.top, 4)
-                .opacity(allPast ? 0.45 : 1)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Fmt.dayHeader(day.date))
+                    .font(.headline)
+                    .opacity(allPast ? 0.45 : 1)
+                weatherLine
+                if let w = context.weather[day.date], !WeatherLogic.detail(w).isEmpty {
+                    Text("\(WeatherLogic.detail(w)) (Open-Meteo)").font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    @ViewBuilder
+    private var weatherLine: some View {
+        if let w = context.weather[day.date] {
+            Text(WeatherLogic.label(w)).font(.caption).foregroundStyle(.secondary)
         }
     }
 }

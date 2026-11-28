@@ -110,6 +110,10 @@ struct TripListView: View {
                     path = [summary]
                 }
             }
+            .onChange(of: session.openSettingsRequest) { _, _ in
+                path = []
+                showSettings = true
+            }
             .onChange(of: session.tripsVersion) { _, _ in
                 if let cached = session.cachedTrips() { trips = cached.value }
             }

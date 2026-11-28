@@ -25,9 +25,9 @@ struct LiveTests {
 
     @Test func liveLineStates() {
         let at = "2027-05-08T05:42:00.000Z"
-        #expect(FlightLiveLogic.line(FlightLive(status: "Expected", delayMinutes: 0, checkedAt: at), tz: utc) == "Live: planmäßig · Stand 05:42")
+        #expect(FlightLiveLogic.line(FlightLive(status: "Expected", delayMinutes: 0, checkedAt: at), tz: utc) == "Live: planmäßig · Stand 05:42 (AeroDataBox)")
         let late = FlightLive(status: "Delayed", depRevised: "2027-05-08T10:25", delayMinutes: 45, checkedAt: at)
-        #expect(FlightLiveLogic.line(late, tz: utc) == "Live: +45 min, Abflug 10:25 · Stand 05:42")
+        #expect(FlightLiveLogic.line(late, tz: utc) == "Live: +45 min, Abflug 10:25 · Stand 05:42 (AeroDataBox)")
         #expect(FlightLiveLogic.isAlert(late))
         #expect(!FlightLiveLogic.isAlert(FlightLive(delayMinutes: 14)))
         #expect(FlightLiveLogic.isAlert(FlightLive(delayMinutes: 15)))

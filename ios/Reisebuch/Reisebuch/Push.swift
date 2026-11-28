@@ -201,6 +201,12 @@ final class PushController {
     /// Antippen einer Nachricht: "/trips/<id>" öffnet die Reise wie das Widget, sonst nur die App. Mit `documentId`
     /// (Dokument gelesen) zeigt die Reise danach die Vorschläge dieses Dokuments.
     func open(path: String?, documentId: String? = nil) {
+        let settings = SettingsLink.parse(path)
+        if settings.open {
+            session.pendingSettingsSection = settings.section
+            session.openSettingsRequest += 1
+            return
+        }
         guard let id = PushLogic.tripId(fromPath: path), let url = PushLogic.appURL(forTripId: id) else { return }
         session.pendingDocumentId = documentId
         session.handle(url: url)
@@ -217,6 +223,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     lazy var places = PlaceReminderController(session: session)
     lazy var live = LiveActivityController(session: session)
     lazy var losgeh = LosgehController(session: session)
+    lazy var ship = ShipReminderController(session: session, losgeh: losgeh)
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
@@ -226,10 +233,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             self?.places.reset()
             self?.live.reset()
             self?.losgeh.reset()
+            self?.ship.reset()
         }
         session.onCacheChanged = { [weak self] in
             self?.places.schedulePlan()
             self?.losgeh.schedulePlan()
+            self?.ship.schedulePlan()
         }
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTaskId, using: .main) { [weak self] task in
             MainActor.assumeIsolated { self?.handleRefresh(task) }
@@ -238,6 +247,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         live.startObserving(pushOn: push.isOn)
         places.schedulePlan()
         losgeh.schedulePlan()
+        // Früh anlegen: Nach einem wesentlichen Ortswechsel startet iOS die App im Hintergrund und liefert ihn an den Delegate.
+        ship.schedulePlan()
         return true
     }
 
@@ -255,6 +266,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             await session.refreshAll()
             await places.plan()
             await losgeh.plan(fresh: false)
+            await ship.plan(location: nil)
             task.setTaskCompleted(success: !Task.isCancelled)
         }
         task.expirationHandler = { work.cancel() }
@@ -263,6 +275,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     /// Beim Wechsel in den Vordergrund: Fahrzeiten neu rechnen.
     func didBecomeActive() {
         losgeh.schedulePlan()
+        ship.schedulePlan()
     }
 
     /// Beim Wechsel in den Hintergrund.

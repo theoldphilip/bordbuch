@@ -21,6 +21,7 @@ struct ReisebuchApp: App {
                 .environment(delegate.places)
                 .environment(delegate.live)
                 .environment(delegate.losgeh)
+                .environment(delegate.ship)
                 .onOpenURL { delegate.session.handle(url: $0) }
         }
         .onChange(of: scenePhase) { _, phase in

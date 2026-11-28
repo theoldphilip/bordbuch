@@ -17,9 +17,10 @@ import UserNotifications
 struct SettingsView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
+    @State private var path: [SettingsSection] = []
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 if case .missingEntitlement = session.keychainMigration {
                     Section {
@@ -34,9 +35,7 @@ struct SettingsView: View {
                 }
                 Section {
                     ForEach(SettingsSection.visible(isAdmin: session.isAdmin)) { s in
-                        NavigationLink {
-                            page(s)
-                        } label: {
+                        NavigationLink(value: s) {
                             HStack(spacing: 12) {
                                 Text(s.icon).font(.title3)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -56,8 +55,18 @@ struct SettingsView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
+            .navigationDestination(for: SettingsSection.self) { page($0) }
             .task { await session.refreshAIStatus() }
+            .onAppear { openPending() }
+            .onChange(of: session.openSettingsRequest) { _, _ in openPending() }
         }
+    }
+
+    /// Bereich aus einer Mitteilung (z. B. „💸 KI-Budget …“ → KI und Dokumente).
+    private func openPending() {
+        guard let s = session.pendingSettingsSection else { return }
+        session.pendingSettingsSection = nil
+        path = [s]
     }
 
     @ViewBuilder
@@ -229,6 +238,7 @@ struct ReminderSettingsView: View {
     @Environment(PlaceReminderController.self) private var places
     @Environment(LiveActivityController.self) private var live
     @Environment(LosgehController.self) private var losgeh
+    @Environment(ShipReminderController.self) private var ship
 
     @State private var settings: UserSettings?
     @State private var devices: [PushDevice] = []
@@ -245,6 +255,7 @@ struct ReminderSettingsView: View {
             if let s = settings, s.notifications.enabled { rulesSection(s) }
             placesSection
             losgehSection
+            if losgeh.isOn { shipSection }
             if !devices.isEmpty {
                 Section("Angemeldete Geräte") {
                     ForEach(Array(devices.enumerated()), id: \.offset) { _, d in
@@ -416,6 +427,33 @@ struct ReminderSettingsView: View {
             Text("Losgehen (auf diesem iPhone)")
         } footer: {
             Text("Die Fahrzeit wird beim Öffnen der App und bei Hintergrundaktualisierungen neu berechnet. Verkehr nach dem letzten Öffnen kennt die Erinnerung nicht. Dein Standort verlässt das iPhone nicht.")
+        }
+    }
+
+    @ViewBuilder
+    private var shipSection: some View {
+        Section {
+            Toggle("Zurück zum Schiff", isOn: Binding(get: { ship.isOn }, set: { ship.setOn($0) }))
+            if ship.isOn {
+                @Bindable var s = ship
+                Picker("Puffer vor Alle an Bord", selection: $s.puffer) {
+                    ForEach(ShipReminderController.buffers, id: \.self) { Text("\($0) min").tag($0) }
+                }
+                if ship.always {
+                    Label("Auch bei geschlossener App (Standort „Immer“ erlaubt)", systemImage: "checkmark.circle").font(.footnote)
+                } else {
+                    Button("Auch bei geschlossener App (Standort „Immer“)") { ship.requestAlways() }
+                }
+                if !ship.lines.isEmpty {
+                    ForEach(ship.lines.sorted(by: { $0.key < $1.key }), id: \.key) { _, line in
+                        Text(line).font(.footnote)
+                    }
+                }
+            }
+        } header: {
+            Text("Zurück zum Schiff")
+        } footer: {
+            Text("An Hafentagen: rechtzeitig vor „Alle an Bord“ mit Fahrzeit vom Standort (Verkehrsmittel und Vorlauf wie bei der Losgeh-Erinnerung, Tender 30 min mehr). Ohne „Immer“ rechnet die App nur, wenn sie offen war oder im Hintergrund aktualisiert wurde.")
         }
     }
 
@@ -844,13 +882,13 @@ struct FlightStatusSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Text("Für Flüge mit Flugnummer fragt der Server ab 24 h vor Abflug bei AeroDataBox Verspätung, Terminal, Schalter, Gate und Kofferband ab: weit vorher stündlich, in den letzten 6 h alle 15 min, rund um den Abflug alle 5 min. Neue Angaben landen im Eintrag; Verspätungen ab 15 min und Annullierungen kommen als Mitteilung. Gesendet werden nur Flugnummer und Datum.")
+                Text("Für Flüge mit Flugnummer fragt der Server ab 6 h vor Abflug bei AeroDataBox Verspätung, Terminal, Schalter, Gate und Kofferband ab: bis 3 h vorher stündlich, dann alle 30 min, rund um den Abflug alle 10 min, danach alle 30 min fürs Kofferband. Neue Angaben landen im Eintrag; Verspätungen ab 15 min und Annullierungen kommen als Mitteilung. Gesendet werden nur Flugnummer und Datum.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             if let c = config {
                 Section {
                     if c.configured {
-                        Text("Eingerichtet (Schlüssel endet auf \(String((c.keyHint ?? "").drop { $0 == "…" }))\(c.source == "env" ? ", aus der .env" : "")). Diesen Monat \(c.usedThisMonth ?? 0) von höchstens \(c.monthlyLimit ?? 0) Abfragen.")
+                        Text("Eingerichtet (Schlüssel endet auf \(String((c.keyHint ?? "").drop { $0 == "…" }))\(c.source == "env" ? ", aus der .env" : "")). Diesen Monat \(c.usedThisMonth ?? 0) von höchstens \(c.monthlyLimit ?? 0) API-Einheiten verbraucht.")
                     } else {
                         Text("Nicht eingerichtet. Einen Schlüssel bekommst du auf rapidapi.com: Konto anlegen, die API „AeroDataBox“ abonnieren (es gibt ein kleines Gratis-Kontingent), dann den „X-RapidAPI-Key“ kopieren.")
                     }
@@ -868,7 +906,7 @@ struct FlightStatusSettingsView: View {
                         }
                     }
                     Section {
-                        TextField("Höchstens Abfragen pro Monat (Standard 500)", text: Binding(get: { limit.isEmpty ? String(c.monthlyLimit ?? 500) : limit },
+                        TextField("Höchstens API-Einheiten pro Monat (Standard 380)", text: Binding(get: { limit.isEmpty ? String(c.monthlyLimit ?? 380) : limit },
                                                                                              set: { limit = $0.filter(\.isNumber) }))
                             .keyboardType(.numberPad)
                         Button("Grenze speichern") {
@@ -876,7 +914,7 @@ struct FlightStatusSettingsView: View {
                         }
                         .disabled(busy || FlightConfigBody.limit(limit) == nil)
                     } footer: {
-                        Text("Ein Flug braucht etwa 50 bis 70 Abfragen. Ist die Grenze erreicht, fragt der Server bis Monatsende nichts mehr ab.")
+                        Text("Eine Abfrage kostet 2 Einheiten, ein Flug etwa 40 (rund 20 Abfragen). Mit dem Basic-Plan (400 Einheiten) reicht das für etwa 9 Flüge im Monat. Ist die Grenze erreicht, fragt der Server bis Monatsende nichts mehr ab. Flugdaten: AeroDataBox.")
                     }
                 }
             } else if notice == nil {

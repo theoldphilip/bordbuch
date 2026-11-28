@@ -14,8 +14,8 @@ import Testing
 struct SettingsLogicTests {
 
     @Test func tabsVisibility() {
-        #expect(TripTab.visible(kind: "cruise", hasCruises: false) == [.timeline, .cruise, .costs, .docs, .share])
-        #expect(TripTab.visible(kind: "city", hasCruises: false) == [.timeline, .costs, .docs, .share])
+        #expect(TripTab.visible(kind: "cruise", hasCruises: false) == [.timeline, .cruise, .costs, .packing, .docs, .share])
+        #expect(TripTab.visible(kind: "city", hasCruises: false) == [.timeline, .costs, .packing, .docs, .share])
         #expect(TripTab.visible(kind: "roundtrip", hasCruises: true).contains(.cruise))
     }
 

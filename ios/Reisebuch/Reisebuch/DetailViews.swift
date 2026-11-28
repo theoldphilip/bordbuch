@@ -232,7 +232,7 @@ private struct LiveFlightSection: View {
                 row("Kofferband", live.baggageBelt)
                 row("Ankunftsterminal", live.arrTerminal)
                 if let e = live.error { Text(e).font(.caption).foregroundStyle(.secondary) }
-                Text("Stand \(FlightLiveLogic.checkedClock(live.checkedAt))").font(.caption).foregroundStyle(.secondary)
+                Text("Stand \(FlightLiveLogic.checkedClock(live.checkedAt)) · Flugdaten: AeroDataBox").font(.caption).foregroundStyle(.secondary)
             }
         }
     }
@@ -249,6 +249,7 @@ struct CruiseDayDetailView: View {
     @Environment(\.dismiss) private var dismiss
     let day: CruiseDay
     var edit: EditContext? = nil
+    var weather: DayWeather? = nil
     @State private var showForm = false
 
     /// Kreuzfahrt, zu der der Tag gehört (zum Bearbeiten nötig).
@@ -282,6 +283,14 @@ struct CruiseDayDetailView: View {
                 if day.tender == true { LabeledContent("Hafen", value: "Tenderhafen") }
                 if let zone = Fmt.zoneLabel(day.timezone, on: day.date) {
                     LabeledContent("Zeitzone", value: zone)
+                }
+            }
+
+            if let w = weather {
+                Section("Wetter") {
+                    Text(WeatherLogic.label(w))
+                    if !WeatherLogic.detail(w).isEmpty { Text(WeatherLogic.detail(w)).foregroundStyle(.secondary) }
+                    Text("Quelle: Open-Meteo").font(.caption2).foregroundStyle(.secondary)
                 }
             }
 

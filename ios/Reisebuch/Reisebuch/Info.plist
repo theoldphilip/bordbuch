@@ -21,6 +21,8 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Zum Scannen von Reiseunterlagen.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Damit Reisebuch dich am Hafentag auch bei geschlossener App rechtzeitig zum Schiff zurückruft. Dein Standort verlässt das iPhone nicht.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Reisebuch erinnert dich am Flughafen, Bahnhof oder Hafen an Gate, Gleis und Zeiten. Dein Standort verlässt das iPhone nicht.</string>
 	<key>NSSupportsLiveActivities</key>

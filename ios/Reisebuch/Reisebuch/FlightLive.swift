@@ -67,7 +67,7 @@ enum FlightLiveLogic {
 
     /// „Live: +45 min, Abflug 10:25 · Stand 07:42“
     static func line(_ l: FlightLive, tz: TimeZone = .current) -> String {
-        "Live: \(state(l)) · Stand \(checkedClock(l.checkedAt, tz: tz))"
+        "Live: \(state(l)) · Stand \(checkedClock(l.checkedAt, tz: tz)) (AeroDataBox)"
     }
 
     /// Rot: Annullierung oder ab 15 min Verspätung.

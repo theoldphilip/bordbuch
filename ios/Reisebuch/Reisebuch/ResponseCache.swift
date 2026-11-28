@@ -23,6 +23,16 @@ enum ResponseCache {
         return "timeline-\(String(safe)).json"
     }
 
+    /// Dateien je Reise: <präfix><id>.json; beim Aufräumen der Liste mit berücksichtigt.
+    static let perTripPrefixes = ["timeline-", "trip-", "costs-", "flight-status-", "weather-", "packing-"]
+
+    static func file(_ prefix: String, _ tripId: String) -> String {
+        prefix + String(timelineFile(tripId).dropFirst("timeline-".count))
+    }
+
+    static func weatherFile(_ tripId: String) -> String { file("weather-", tripId) }
+    static func packingFile(_ tripId: String) -> String { file("packing-", tripId) }
+
     static func flightStatusFile(_ tripId: String) -> String {
         "flight-status-" + String(timelineFile(tripId).dropFirst("timeline-".count))
     }
@@ -74,10 +84,9 @@ enum ResponseCache {
 
     /// Entfernt Abläufe und Reise-Details von Reisen, die nicht mehr in der Liste stehen.
     static func pruneTimelines(keeping tripIds: [String]) {
-        let keep = Set(tripIds.map { timelineFile($0) } + tripIds.map { tripFile($0) } + tripIds.map { costsFile($0) }
-                       + tripIds.map { flightStatusFile($0) })
+        let keep = Set(perTripPrefixes.flatMap { p in tripIds.map { file(p, $0) } })
         let files = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
-        for file in files where (file.hasPrefix("timeline-") || file.hasPrefix("trip-") || file.hasPrefix("costs-") || file.hasPrefix("flight-status-")) && !keep.contains(file) {
+        for file in files where perTripPrefixes.contains(where: { file.hasPrefix($0) }) && !keep.contains(file) {
             try? FileManager.default.removeItem(at: directory.appendingPathComponent(file))
         }
     }

@@ -67,6 +67,9 @@ final class AppSession {
 
     /// Ergebnis des Umzugs ins Schlüsselbund der App Group (Einstellungen zeigen einen Fehler an).
     private(set) var keychainMigration: Keychain.Migration = .nothing
+    /// Einstellungen öffnen (Mitteilung mit `url` /settings…), optional gleich einen Bereich.
+    var openSettingsRequest = 0
+    var pendingSettingsSection: SettingsSection?
     /// Dokument, dessen Vorschläge geöffnet werden sollen (Antippen der Mitteilung „Dokument gelesen“).
     var pendingDocumentId: String?
 
@@ -217,6 +220,17 @@ final class AppSession {
         ResponseCache.save(result.data, as: ResponseCache.flightStatusFile(tripId))
         refreshWidget()
         return result.status
+    }
+
+    func cachedWeather(tripId: String) -> TripWeather? {
+        guard let entry = ResponseCache.load(ResponseCache.weatherFile(tripId)) else { return nil }
+        return try? APIClient.decode(TripWeather.self, from: entry.data)
+    }
+
+    func fetchWeather(tripId: String) async throws -> TripWeather {
+        let result = try await call { try await $0.weatherRaw(tripId: tripId) }
+        ResponseCache.save(result.data, as: ResponseCache.weatherFile(tripId))
+        return result.weather
     }
 
     func cachedTripDetail(tripId: String) -> TripDetail? {

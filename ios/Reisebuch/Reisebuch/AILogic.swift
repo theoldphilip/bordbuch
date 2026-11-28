@@ -268,9 +268,111 @@ enum AIConfigBody {
     ]
 }
 
+// MARK: - KI-Verbrauch (Admin)
+
+nonisolated struct UsageRow: Decodable, Hashable {
+    let provider: String
+    let label: String
+    let model: String
+    let calls: Int
+    let input: Int
+    let output: Int
+    let searches: Int?
+    /// US-Dollar geschätzt, nil ohne Preis
+    let cost: Double?
+}
+
+nonisolated struct UsageMonth: Decodable {
+    let month: String
+    let rows: [UsageRow]
+    let total: Double
+    let complete: Bool
+}
+
+nonisolated struct UsagePrice: Decodable { let input: Double; let output: Double; let search: Double? }
+
+nonisolated struct UsageView: Decodable {
+    let current: UsageMonth
+    let previous: UsageMonth
+    let prices: [String: UsagePrice?]?
+    let monthlyBudget: Double?
+    let missingPrices: [String]?
+}
+
+enum UsageLogic {
+    /// Wie die Web-App: „1,23 $“
+    static func usd(_ n: Double) -> String { String(format: "%.2f", n).replacingOccurrences(of: ".", with: ",") + " $" }
+
+    /// „1,23 Mio.“, „45 Tsd.“, „812“
+    static func tokens(_ n: Int) -> String {
+        if n >= 1_000_000 { return String(format: "%.2f", Double(n) / 1e6).replacingOccurrences(of: ".", with: ",") + " Mio." }
+        if n >= 1000 { return "\(Int((Double(n) / 1000).rounded())) Tsd." }
+        return String(n)
+    }
+
+    /// „2027-05“ → „Mai 2027“
+    static func monthName(_ m: String) -> String {
+        guard let d = LocalTime.date(from: m + "-15") else { return m }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "de_DE")
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "LLLL yyyy"
+        return f.string(from: d)
+    }
+
+    /// Kopf je Monat: „Mai 2027: ca. 3,40 $ (ohne Anbieter ohne Preis)“ bzw. „keine Nutzung“.
+    static func head(_ m: UsageMonth) -> String {
+        "\(monthName(m.month)): " + (m.rows.isEmpty ? "keine Nutzung" : "ca. \(usd(m.total))\(m.complete ? "" : " (ohne Anbieter ohne Preis)")")
+    }
+
+    static func row(_ r: UsageRow) -> String {
+        "\(r.label) (\(r.model)): \(r.calls) Anfragen, \(tokens(r.input)) Tokens rein, \(tokens(r.output)) raus"
+            + ((r.searches ?? 0) > 0 ? ", \(r.searches!) Websuchen" : "") + " · " + (r.cost.map { usd($0) } ?? "Preis fehlt")
+    }
+
+    static func number(_ s: String) -> Double? {
+        let t = s.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        return t.isEmpty ? nil : Double(t)
+    }
+
+    /// PUT /ai/usage/settings: Preise je Anbieter (beide Felder nötig, sonst null), Budget (leer = null).
+    static func settingsBody(prices: [String: (input: String, output: String)], budget: String) -> [String: JSONValue] {
+        var p: [String: JSONValue] = [:]
+        for (id, v) in prices {
+            if let i = number(v.input), let o = number(v.output) {
+                p[id] = .object(["input": .number(i), "output": .number(o)])
+            } else {
+                p[id] = .null
+            }
+        }
+        return ["prices": .object(p), "monthlyBudget": number(budget).map { .number($0) } ?? .null]
+    }
+}
+
+/// Einstellungen aus einer Mitteilung öffnen: `url` "/settings" bzw. "/settings/ki".
+enum SettingsLink {
+    /// nil = keine Einstellungs-URL; sonst der Bereich (oder nil-Bereich = nur die Liste).
+    static func parse(_ path: String?) -> (open: Bool, section: SettingsSection?) {
+        guard let p = path, p == "/settings" || p.hasPrefix("/settings/") else { return (false, nil) }
+        let rest = p.dropFirst("/settings".count).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        let map: [String: SettingsSection] = ["konto": .account, "zeit": .pace, "erinnerungen": .reminders, "geraet": .device,
+                                              "familie": .family, "ki": .ai, "flugstatus": .flightStatus, "ueber": .about]
+        return (true, map[rest])
+    }
+}
+
 // MARK: - Aufrufe (nur App)
 
 extension APIClient {
+    func aiUsage() async throws -> UsageView {
+        try await send("GET", "/api/ai/usage")
+    }
+
+    func putAIUsageSettings(_ body: JSONBody) async throws -> UsageView {
+        let data = try await perform("PUT", "/api/ai/usage/settings", body: try JSONEncoder().encode(body))
+        return try Self.decode(UsageView.self, from: data)
+    }
+
     func tripReview(tripId: String) async throws -> TripReviewState {
         try await send("GET", "/api/trips/\(Self.pathID(tripId))/review")
     }

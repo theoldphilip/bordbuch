@@ -30,6 +30,7 @@ struct AISettingsView: View {
                     Section { Label(errorText, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
                 }
                 if let config { adminSections(config) } else if errorText == nil { Section { ProgressView() } }
+                AIUsageSection()
             }
         }
         .navigationTitle("KI und Dokumente")
@@ -181,6 +182,76 @@ struct AISettingsView: View {
         defer { busy = nil }
         do {
             check = try await session.call { try await $0.aiCheck() }
+        } catch {
+            notice = (false, SaveError.text(error))
+        }
+    }
+}
+
+/// Verbrauch und Kosten (Admin), wie AiUsage in Ai.tsx.
+private struct AIUsageSection: View {
+    @Environment(AppSession.self) private var session
+    @State private var usage: UsageView?
+    @State private var prices: [String: (input: String, output: String)] = [:]
+    @State private var budget = ""
+    @State private var notice: (ok: Bool, text: String)?
+
+    var body: some View {
+        if let u = usage {
+            Section {
+                month(u.current)
+                if !u.previous.rows.isEmpty { month(u.previous) }
+                Text("Schätzung aus den gezählten Tokens. Claude-Preise sind hinterlegt (Opus 5.5: 4 $ / 20 $ je Mio. Tokens, Websuche 10 $ je 1000). Maßgeblich ist die Abrechnung des Anbieters.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if let missing = u.missingPrices, !missing.isEmpty {
+                    Text("Für \(missing.joined(separator: " und ")) fehlen die Preise; deren Kosten zählen noch nicht mit.").foregroundStyle(.red)
+                }
+                ForEach(["openai", "gemini"], id: \.self) { id in
+                    HStack {
+                        Text(id == "openai" ? "ChatGPT" : "Gemini").frame(width: 70, alignment: .leading)
+                        TextField("$ rein", text: Binding(get: { prices[id]?.input ?? "" }, set: { prices[id] = ($0, prices[id]?.output ?? "") }))
+                            .keyboardType(.decimalPad)
+                        TextField("$ raus", text: Binding(get: { prices[id]?.output ?? "" }, set: { prices[id] = (prices[id]?.input ?? "", $0) }))
+                            .keyboardType(.decimalPad)
+                    }
+                }
+                TextField("Monatsbudget in $ (leer = keins)", text: $budget).keyboardType(.decimalPad)
+                Button("Speichern") { Task { await save() } }
+                if let notice { Text(notice.text).foregroundStyle(notice.ok ? Color.green : Color.red) }
+            } header: {
+                Text("Verbrauch und Kosten")
+            } footer: {
+                Text("Preise in $ je Mio. Tokens (rein/raus). Mitteilung bei 80 % und 100 % des Budgets.")
+            }
+        } else {
+            Color.clear.frame(height: 0).task { await load() }
+        }
+    }
+
+    @ViewBuilder
+    private func month(_ m: UsageMonth) -> some View {
+        Text(UsageLogic.head(m)).bold()
+        ForEach(m.rows, id: \.self) { r in Text(UsageLogic.row(r)).font(.footnote) }
+    }
+
+    private func apply(_ v: UsageView) {
+        usage = v
+        budget = v.monthlyBudget.map { String($0) } ?? ""
+        for id in ["openai", "gemini"] {
+            let p = v.prices?[id] ?? nil
+            prices[id] = (p.map { String($0.input) } ?? "", p.map { String($0.output) } ?? "")
+        }
+    }
+
+    private func load() async {
+        if let v = try? await session.call({ try await $0.aiUsage() }) { apply(v) }
+    }
+
+    private func save() async {
+        do {
+            let v = try await session.call { try await $0.putAIUsageSettings(UsageLogic.settingsBody(prices: prices, budget: budget)) }
+            apply(v)
+            notice = (true, "Gespeichert.")
         } catch {
             notice = (false, SaveError.text(error))
         }
