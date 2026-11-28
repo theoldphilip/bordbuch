@@ -210,3 +210,9 @@ Gerät mit Zertifikat, Familie nur Admin mit Einladung, KI, Über). Reine Logik 
 `LosgehRechnung` rein; Fahrzeit `MKDirections`, Mitteilungen `los-*`). Sperrbildschirm: `ReisebuchActivityAttributes.swift` (App und Widget,
 Typname fest), `ReisebuchWidget/ReisebuchLiveActivity.swift`, `LiveActivities.swift` (Push-to-start- und Update-Tokens, lokal starten).
 Info.plist `NSSupportsLiveActivities`. Tests `LiveTests.swift`.
+
+**Neu in 0.11.0** (Build 11, Auftrag in `ios/Auftraege/AUFTRAG-0.11.0.md`): Zurück zum Schiff (`ShipReminders.swift`: `SchiffAuswahl`,
+`SchiffRechnung` rein; Ortsdienst für wesentliche Ortswechsel nur mit „Immer“ und nur zwischen Ankunft und Alle an Bord; Info.plist
+`NSLocationAlwaysAndWhenInUseUsageDescription`). Wetter (`Weather.swift`, Cache `weather-<id>.json`). Reiter Packliste (`Packing.swift`, Cache
+`packing-<id>.json`, Offline-Haken in `queue-packing.json`). KI-Verbrauch in `AISettingsView.swift`, `SettingsLink` (Mitteilung `/settings/ki`).
+Dateien je Reise im Cache: `ResponseCache.perTripPrefixes`. Tests `ShipPackingTests.swift`.
