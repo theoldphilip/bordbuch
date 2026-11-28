@@ -1,6 +1,6 @@
 # STAND (iOS), 28.11.2026
 
-Auftrag: `ios/AUFTRAG-0.9.0.md` (0.9.0, Build 9), erledigt und nach `ios/Auftraege/` verschoben. Rückgabe zu 0.8.0 steht in der
+Auftrag: `ios/AUFTRAG-0.10.0.md` (0.10.0, Build 10), erledigt und nach `ios/Auftraege/` verschoben. Rückgabe zu 0.9.0 steht in der
 Git-Historie dieser Datei.
 
 ## Trennungsprüfung (Ausgabe der Befehle, gekürzt)
@@ -13,117 +13,102 @@ git ls-files | grep -ci gym    -> 0
 ```
 Ergebnis: bestanden. `git config user.email` → `noreply@anthropic.com`. Keine neue Capability, Entitlements unverändert.
 
-## Teil 0: Vorher-Liste (Stand nach 0.8.0, verglichen mit `Trip.tsx` und `Settings.tsx`)
-| Web-App | App nach 0.8.0 | jetzt (0.9.0) |
-|---|---|---|
-| Reiter Ablauf | da | da |
-| Reiter Kreuzfahrt (Übersicht, anlegen) | nur Bearbeiten über das Menü „…“, keine Übersicht, kein Anlegen | Reiter mit Übersicht, Anlegen mit Route |
-| Reiter Kosten | fehlte | Reiter |
-| Reiter Dokumente | Knopf oben im Ablauf | Reiter |
-| Reiter Teilen (Mitglieder, Rollen, verlassen) | fehlte | Reiter |
-| Einstellungen Konto (Name, Passwort, Abmelden) | nur Anzeige und Abmelden | Name und Passwort ändern, Server, Abmelden |
-| Zeitbedarf | fehlte | da |
-| Erinnerungen (Vorlauf, Arten, Gate-Änderungen, Geräte) | nur Push-Schalter und Test, Hinweis „in der Web-App einstellen“ | alle Felder, Geräte, Push, Erinnerungen am Ort |
-| Dieses Gerät / Zertifikat | fehlte | Erlaubnisse, Offline-Daten, Zertifikat (Admin: hochladen, entfernen) |
-| Familie (Benutzerverwaltung, Einladung) | fehlte | da (nur Admin) |
-| KI und Dokumente | da (0.8.0) | eingeordnet |
-| Über Reisebuch | nur App- und Server-Version | App, Server, Build-Zeit, Datenbank-Stand, Adresse |
-
 ## Was ich getan habe
-- **Reiter in der Reise** (`TripTimelineView.swift`, `TripTabs.swift`): Leiste unter dem Titel (waagrecht scrollbar, auf schmalen Geräten
-  lesbar): Ablauf, Kreuzfahrt (nur bei Reiseart Kreuzfahrt oder vorhandener Kreuzfahrt), Kosten, Dokumente (mit Zahl und 📥, wenn
-  Vorschläge warten), Teilen. „+“ (neuer Eintrag) nur im Ablauf; „🔍 Prüfen“ und „…“ überall.
-  - **Kreuzfahrt:** je Kreuzfahrt Schiff, Kabine, Reederei, Buchung, Preis/Zahlung/Fälligkeit, Notizen, Zusatzinfos, Route mit Datum,
-    Art, Hafen/Land, An/Ab („Von Bord bis“ bei Ausschiffung), An Bord, Tender, 📌 Zahl der Einträge am Tag. Tag antippen → Detail (mit
-    Bearbeiten). „Bearbeiten“, „+ Reisetag“, ohne Kreuzfahrt „Kreuzfahrt anlegen“, sonst „+ Weitere Kreuzfahrt (Back-to-Back)“. Anlegen wie
-    `CruiseForms.tsx` mit Route (Einschiffung/Ausschiffung mit Hafen und Zeitzone, Seetage dazwischen, höchstens 120 Nächte) →
-    `POST /trips/:id/cruises`.
-  - **Kosten** aus `GET /trips/:id/costs`: je Währung Summe, bezahlt, offen, „ohne Angabe zählt als offen“, Gruppen nach Art
-    (aufklappbar mit Einträgen), „Noch zu zahlen“ mit „überfällig seit …“ (rot) bzw. „bis …“, „Ohne Währung“, „Ohne Preis“. Nichts wird
-    umgerechnet. Antippen öffnet den Eintrag bzw. wechselt zum Reiter Kreuzfahrt. Offline aus dem Zwischenspeicher (`cache/costs-<id>.json`,
-    mit Band „Offline · Stand …“).
-  - **Dokumente:** die Liste aus 0.7.0/0.8.0 als Reiter.
-  - **Teilen:** Mitreisende mit Rolle (Besitzer, Bearbeiten, Nur ansehen; „(du)“). Besitzer: Rolle ändern (Auswahl), entfernen (wischen,
-    Bestätigung), hinzufügen aus `GET /users` (wer noch nicht dabei ist, Rolle Bearbeiten/Nur ansehen). „Reise verlassen“ für jeden außer
-    dem letzten Besitzer (Bestätigung, danach zurück zur Liste). Satz zu den Rollen.
-- **Einstellungen** (`SettingsView.swift` neu aufgebaut): Liste mit Symbol, Titel, Untertitel wie `Settings.tsx`.
-  1. **Konto:** Anzeigename, aktuelles Passwort, neues Passwort zweimal → `PATCH /me` (Passwort nur, wenn ein neues eingegeben ist;
-     vorher geprüft: gleich, mindestens 8 Zeichen); „Gespeichert. Andere Geräte wurden abgemeldet.“; Server-Adresse; Abmelden.
-  2. **Persönlicher Zeitbedarf:** Schalter, Faktor (× 1,25 … × 3), Zusatzzeit (keine … + 60 min) → `PATCH /me/settings {pace}`,
-     Beispiel „Aus einer empfohlenen Zeit von 30 min werden 45 min“ (wie Web, aufgerundet auf 5 min). Danach Abläufe neu laden.
-     Kein Name, keine Begründung im Text.
-  3. **Erinnerungen:** Push „Auf diesem iPhone“ und Testnachricht; die Regeln aus `notifications` wie die Web-App (Alle an Bord, Ausflug,
-     Abfahrt mit Vorlauf, Gate/Schalter/Kofferband/Gleis geändert, Abflug-Vorlauf; „Mit deinem persönlichen Zeitbedarf: … min vorher“),
-     nur sichtbar, wenn Benachrichtigungen fürs Konto an sind (wie Web); „Erinnerungen am Ort“ mit „Geplant“; angemeldete Geräte aus
-     `GET /push/status` (lesend). Der Satz „… in der Web-App einstellen“ ist weg.
-  4. **Dieses Gerät:** Stand der Erlaubnisse (Mitteilungen, Standort, Kamera, Hintergrundaktualisierung) mit „In iOS-Einstellungen
-     öffnen“; Offline-Stand (gespeicherte Reisen, Größe, „Offline-Daten neu laden“); Zertifikat aus `GET /certificate/info` (für wen, gültig
-     bis, Warnung unter 60 Tagen); Admin: hochladen (`.pem`/`.crt`/`.cer` → `PUT /certificate`), entfernen mit Bestätigung.
-  5. **Familie** (nur Admin): Konten mit Benutzername und Admin-Zeichen; „Neues Konto“ (Benutzername, Anzeigename, Startpasswort mit
-     „Vorschlagen“, „Ist Admin“) → `POST /users`, danach **Einladung**: Text wie `inviteText` mit Server-Adresse der App, Benutzername,
-     wahlweise Passwort, Adresse und Text bearbeitbar, „Teilen …“ (iOS-Teilen-Menü) und „Kopieren“. „Passwort“ je Konto (Vorschlag,
-     `POST /users/:id/password`, danach dieselbe Einladung). Löschen durch Wischen, Bestätigung mit dem Satz der Web-App; das eigene Konto ist
-     nicht löschbar. Passwörter stehen nur im Formular und im Einladungstext.
-  6. **KI und Dokumente:** aus 0.8.0 eingeordnet.
-  7. **Über Reisebuch:** App-Version und Build, Server-Version, Build-Zeit, Datenbank-Stand, Adresse.
-- Benutzer-ID kommt aus Anmeldung bzw. `GET /me` (`AppSession.userId`, für „du“ und „Reise verlassen“); `TripDetail` liest jetzt
-  `members`.
-- **Tests** (`ReisebuchTests/SettingsLogicTests.swift`, neu, 9): Reiter (Kreuzfahrt nur bei Kreuzfahrt), Kosten je Währung ohne
-  Zusammenzählen und „überfällig“, Rechte im Reiter Teilen (ändern, entfernen, hinzufügen, verlassen, letzter Besitzer, Kandidaten),
-  Admin-Bereiche, Zeitbedarf (wie Web inkl. Aufrunden, aus), Passwort-Vorschlag (3 × 4 Zeichen aus dem Alphabet von `invite.ts`),
-  Einladungstext mit und ohne Passwort, PATCH-Bodies für `/me` (Passwort nur bei neuem) und `/me/settings`, Route der Kreuzfahrt.
-  **59/59 grün.** Gegenprobe: letzter Besitzer darf verlassen und Zeitbedarf ohne Aufrunden → 2 Tests rot, danach zurückgestellt.
+- **Teil A, Live-Flugstatus** (`FlightLive.swift`): Beim Öffnen einer Reise mit Flügen `GET /trips/:id/flight-status` (erst aus dem Cache
+  `cache/flight-status-<id>.json`, dann alle 2 min neu, solange die Reise offen ist); auch beim Vorladen und in der Hintergrund-
+  Aktualisierung. Im Ablauf bei nicht vergangenen Flügen mit `checkedAt` die Zeile wie `liveLine` („Live: +45 min, Abflug 10:25 · Stand
+  07:42“, planmäßig, annulliert, umgeleitet, gestartet, gelandet 11:20), rot bei Annullierung oder ab 15 min. Im Detail des Flugs Abschnitt
+  „Live-Flugstatus“ (Status, Abflug/Ankunft geplant und neu, Terminal, Schalter, Gate, Kofferband, Ankunftsterminal, Stand; nur `error` →
+  Text grau). **Widget:** Der Widget-Stand bekommt ein optionales Feld `live` (älterer Stand bleibt lesbar); der nächste Termin zeigt bei einem
+  Flug „+45 min“ bzw. „annulliert“ rot (klein/mittel) bzw. „· +45 min“ (Sperrbildschirm rechteckig), aus dem Cache. Mitteilungen `live:`/`info:`
+  öffnen wie bisher über `url`.
+- **Teil B, Einstellungen:** Erinnerungen → „Online-Check-in ist offen“ (`checkin`), „Live-Flugstatus: Verspätung, Annullierung“
+  (`flightStatus`), „Sperrbildschirm am Reisetag“ (`lockScreen`) mit den Sätzen der Web-App; sind Live-Aktivitäten in iOS aus, Hinweis mit „In
+  iOS-Einstellungen öffnen“. Neuer Bereich **„Live-Flugstatus“** (nur Admin, wie `FlightStatus.tsx`): Stand (eingerichtet, endet auf …, Abfragen
+  diesen Monat von höchstens …), `SecureField` RapidAPI-Schlüssel, „Prüfen und speichern“ (400 → Grund), „Schlüssel entfernen“ (nur Quelle
+  `settings`, Bestätigung), Monatsgrenze. Schlüssel wird nie gespeichert. Flug-Formular: Feld **„Online-Check-in ab (Stunden vor Abflug)“** →
+  `details.checkinHours` (leer entfernt den Schlüssel).
+- **Teil C, Losgeh-Erinnerung** (`LosgehReminders.swift`): Erinnerungen → „Losgehen (auf diesem iPhone)“: Schalter (Standard aus, fragt
+  Mitteilungen und Standort „Beim Verwenden“), Auto/ÖV/zu Fuß, Mitteilung 5/10/15/20 min vor dem Losgehen, „Am Flughafen sein“ 1/1,5/2/3 h.
+  `LosgehAuswahl` (rein): Ziele der nächsten 12 h – Flug (Abflughafen wie 0.5.0, Abflug minus Einstellung), Zug (Bahnhof, minus 10 min),
+  Einschiffung (Hafen; Ankunft des Tages, sonst „Alle an Bord“ minus 60 min), Ausflug/Aktivität (`meetingPoint`, sonst `location`, minus 15 min),
+  Mietwagen (`location`, Beginn). Persönlicher Zeitbedarf auf die Vorläufe (wie `personalLead`). Fahrzeit `MKDirections.calculateETA` vom
+  Standort (Vordergrund: frisch bestimmt, höchstens 10 s; Hintergrund: letzter bekannter), bei ÖV ohne Ergebnis Auto mit Hinweis im Text.
+  Näher als 1 km oder Mitteilungszeit vorbei: keine Mitteilung. Mitteilung zur Uhrzeit, Kennung `los-<id>`/`los-day-<id>`, Text z. B.
+  „🚶 In 10 min los: Flughafen Zürich, 32 min mit dem Auto.“ / „LX 1726 um 09:40, am Flughafen sein bis 07:40.“, `url` öffnet die Reise. Neu
+  berechnet beim Start, beim Wechsel in den Vordergrund, nach jedem Laden und in der Hintergrund-Aktualisierung. Liste „Geplant“ mit Ziel, Ort,
+  Fahrzeit, „los um …“, „Mitteilung um …“ bzw. Hinweis („Standort unbekannt“, „Ort nicht gefunden“, „näher als 1 km“, „schon vorbei“).
+  Abmelden und Ausschalten entfernen alle `los-*`.
+- **Teil E, Sperrbildschirm** (`ReisebuchActivityAttributes.swift` in App und Widget, `ReisebuchWidget/ReisebuchLiveActivity.swift`,
+  `LiveActivities.swift`): `Info.plist` `NSSupportsLiveActivities` und `…FrequentUpdates` = YES. Typ `ReisebuchActivityAttributes` mit `tripId`,
+  `tripTitle`, `ContentState` = `LockState` (Felder unverändert). Anzeige: Reisename klein, Symbol und Titel groß, `place` fett, rechts
+  `targetLabel time` und Countdown (`Text(timerInterval:)`), `live` (rot bei `alert`), „Danach: next“; veraltet: grau und „Stand unklar“.
+  Dynamic Island: kompakt Symbol + Countdown, minimal Symbol, erweitert kurz. Antippen → `reisebuch://trip/<tripId>`.
+  Push-to-start: beim Start (angemeldet, Push an) und beim Einschalten von Push `pushToStartTokenUpdates` → `POST /live-activity/tokens`
+  (`kind: start`, `replaces`); für jede Aktivität (auch vom Server gestartete) `pushTokenUpdates` → `kind: update, tripId`. In der Reise oben ein
+  Knopf (Schloss-Symbol) mit „Auf den Sperrbildschirm“, wenn `GET /trips/:id/live-activity` einen `state` liefert (startet mit `pushType: .token`,
+  beendet vorher jede andere Reisebuch-Aktivität), bzw. „Vom Sperrbildschirm nehmen“ (beendet, `DELETE` des Tokens). Abmelden: alle gemerkten
+  Tokens `DELETE`, laufende Aktivitäten beenden.
+- **Tests** (`ReisebuchTests/LiveTests.swift`, neu, 10): alle Zustände der Live-Zeile und „rot ab 15 min“, Widget-Kurztext, Lesen von
+  `/flight-status` mit fehlenden Feldern und nur `error`; Losgeh-Ziele je Art, „Am Flughafen sein“, Zeitbedarf (inkl. Aufrunden), 12-h-Fenster,
+  Einschiffung mit Ankunft und ohne (Zeitzone Lissabon), Rechnung (planen, näher als 1 km, vorbei), Texte, Kennungen; `LockState` aus einem
+  Push-Beispiel und aus `GET …/live-activity` mit `null`-Feldern; Token als Hex und Token-Bodies; `checkinHours` (leer entfernt, andere
+  `details` bleiben, Zahl bleibt Zahl); Bodies für `/flight-status/config`. **69/69 grün.** Gegenprobe: „näher als 1 km“ entfernt und rot erst
+  über 15 min → 2 Tests rot, danach zurückgestellt.
 
 ## Entscheidungen / Abweichungen
-- „KI und Dokumente“ ist für alle sichtbar (Stand), die Einrichtung nur für Admins. In der Web-App ist der ganze Bereich nur für Admins.
-- „Reise verlassen“ auch für Besitzer, solange es einen weiteren Besitzer gibt (Auftrag); die Web-App zeigt es nur Nicht-Besitzern.
-- Der Satz zu den Rollen ist neu formuliert; die Web-App hat dafür keinen Text.
-- „Über Reisebuch“ zeigt keinen Hinweis „App veraltet“: Die iPhone-App hat eine eigene Versionsnummer, ein Vergleich mit dem Server
-  ergibt keinen Sinn (die Web-App vergleicht ihr eigenes Bündel mit dem Server).
-- Server-Adresse unter „Konto“ nur angezeigt; eine andere gibt man nach dem Abmelden bei der Anmeldung ein.
-- Der Einladungstext ist der der Web-App (Anleitung für Safari/Web-App), auch aus der iPhone-App.
+- „Dort sein“-Text je Art: „am Flughafen sein“, „am Bahnhof sein“, „am Hafen sein“, „am Treffpunkt sein“, „bei der Abholung sein“. Bei Flug/Zug
+  steht in der Mitteilung die Flug-/Zugnummer, sonst der Titel.
+- Einschiffung mit `arrival`: „dort sein“ = Ankunft ohne Zeitbedarf (feste Uhrzeit, kein Vorlauf); ohne `arrival` „Alle an Bord“ minus 60 min mit
+  Zeitbedarf. Mietwagen: Vorlauf 0 min, mit Zeitbedarf nur die Zusatzminuten (wie `personalLead(0)` der Web-App).
+- Losgeh-Ziele nur für Einträge mit Uhrzeit (nur Datum → kein Ziel).
+- Zeitbedarf für die Hintergrund-Aktualisierung: der zuletzt geladene Wert aus `/me/settings` (in `UserDefaults`).
+- Widget zeigt auch „annulliert“ (nicht nur Verspätung).
+- Der Sperrbildschirm-Knopf ist ein Schloss-Symbol in der Leiste (Menü mit „Auf den Sperrbildschirm“/„Vom Sperrbildschirm nehmen“), sichtbar nur,
+  wenn der Server einen Inhalt liefert oder eine Aktivität läuft. Auch für Betrachter (es ist das eigene iPhone).
 
 ## Build-Ergebnis
 Grün für App, Widget, Erweiterung und Tests (Debug Simulator, Release-Archiv), keine Compiler-Warnungen, auch nicht im Archiv-Log.
 Verbleibend nur `appintentsmetadataprocessor … No AppIntents.framework dependency found` (Build-Werkzeug).
-**Keine Prüfung im Simulator** (Philips Entscheidung), nur Build und Unit-Tests. Keine der neuen Ansichten ist gesehen.
+**Keine Prüfung im Simulator** (Philips Entscheidung), nur Build und Unit-Tests. Nicht geprüft sind damit u. a.: Darstellung der
+Live-Aktivität und Dynamic Island, Push-to-start und Updates über APNs, echte Fahrzeiten und Standort, die neuen Einstellungen.
 
 ## IPA
-- `ios/Installation/0.9.0-b9/Reisebuch-0.9.0-b9.ipa`, 1 393 891 Bytes, App, Widget und Erweiterung je 0.9.0 (9).
-- SHA256: `ca3149d4c935f1f9ab4436a4cf12b5ba8bb3d3a7a213c4d1821dd52b25049acb`
+- `ios/Installation/0.10.0-b10/Reisebuch-0.10.0-b10.ipa`, 1 536 938 Bytes, App, Widget und Erweiterung je 0.10.0 (10);
+  `NSSupportsLiveActivities` = true in der App geprüft.
+- SHA256: `06e2c4c79de5981fd560a3cb0c7c56db00f8b751fe3ce7c8325a35f923bffcc6`
 - Profile unverändert: App 22d2bb98… (`aps-environment` = `production`), Widget a8497ea0…, Erweiterung c018dd7d…, alle 2 Geräte, gültig
   bis 01.11.2027, App Group nur `group.de.theoldphilip.Reisebuch`. `project.pbxproj` nach Archiv und Export unverändert.
-- Im Ordner 0.7.0-b7, 0.8.0-b8, 0.9.0-b9; 0.6.0-b6 entfernt.
+- Im Ordner 0.8.0-b8, 0.9.0-b9, 0.10.0-b10; 0.7.0-b7 entfernt.
 
 ## Geänderte Dateien
-- `ios/Reisebuch/Reisebuch.xcodeproj/project.pbxproj` (nur Version 0.9.0 / 9, 10 Vorkommen je Schlüssel)
-- `ios/Reisebuch/Reisebuch/`: neu `SettingsLogic.swift`, `TripTabs.swift`; neu aufgebaut `SettingsView.swift`; geändert
-  `TripTimelineView.swift`, `DocumentsView.swift`, `EditForms.swift` (Kreuzfahrt anlegen), `Models.swift`, `AppSession.swift`,
-  `ResponseCache.swift`
-- `ios/Reisebuch/ReisebuchTests/SettingsLogicTests.swift` (neu)
+- `ios/Reisebuch/Reisebuch.xcodeproj/project.pbxproj` (Version 0.10.0 / 10, 10 Vorkommen je Schlüssel; `ReisebuchActivityAttributes.swift`
+  zusätzlich im Widget-Target, wie `WidgetStand.swift`)
+- `ios/Reisebuch/Reisebuch/`: neu `FlightLive.swift`, `LosgehReminders.swift`, `LiveActivities.swift`, `ReisebuchActivityAttributes.swift`;
+  geändert `Info.plist`, `AppSession.swift`, `ResponseCache.swift`, `WidgetFeed.swift`, `WidgetStand.swift`, `TripTimelineView.swift`,
+  `DetailViews.swift`, `SettingsView.swift`, `SettingsLogic.swift`, `EditLogic.swift`, `Push.swift`, `ReisebuchApp.swift`
+- `ios/Reisebuch/ReisebuchWidget/`: neu `ReisebuchLiveActivity.swift`; geändert `ReisebuchWidget.swift`, `ReisebuchWidgetBundle.swift`
+- `ios/Reisebuch/ReisebuchTests/LiveTests.swift` (neu)
 - `ios/Installation/`, `ios/STAND.md`, `ios/CLAUDE.md`, Auftrag verschoben
 
 ## Commits (Hashes)
-- e9ba941 iOS 0.9.0: Alle Reiter und Einstellungen wie in der Web-App
-- folgende: STAND 0.9.0, IPA 0.9.0
+- b64a47d iOS 0.10.0: Live-Flugstatus, Check-in, Losgeh-Erinnerung, Sperrbildschirm
+- folgende: STAND 0.10.0, IPA 0.10.0
 
 ## Offene Fragen an den Architekten
-- Keine zwingenden. Zur Kenntnis: die Abweichungen oben.
+- Keine zwingenden. Zur Kenntnis: die Entscheidungen oben, besonders Einschiffung ohne Zeitbedarf auf die Ankunft.
 
 ## Was Philip auf dem iPhone testen soll
-Vorher: IPA 0.9.0-b9 installieren. Für Familie ein Testkonto verwenden und danach löschen.
-1. **Reiter:** In einer Kreuzfahrt-Reise oben Ablauf · Kreuzfahrt · Kosten · Dokumente · Teilen; in einem Städtetrip ohne „Kreuzfahrt“.
-2. **Kreuzfahrt:** Übersicht prüfen (Kabine, Preis, Route mit An/Ab/An Bord, Tender). Tag antippen → Detail → „Bearbeiten“. In einer
-   Test-Reise ohne Kreuzfahrt (Art Kreuzfahrt) „Kreuzfahrt anlegen“ mit Einschiffung/Ausschiffung → die Tage erscheinen, dazwischen Seetage.
-3. **Kosten:** Summen je Währung wie in der Web-App, „Noch zu zahlen“ mit „überfällig“ (rot), „Ohne Preis“. Einen Eintrag antippen.
-   VPN aus → Kosten erscheinen mit Band „Offline · Stand …“.
-4. **Teilen:** Als Besitzer das Testkonto hinzufügen (Rolle „Nur ansehen“), Rolle ändern, entfernen (nach links wischen). Als Mitglied
-   einer fremden Reise „Reise verlassen“ → zurück zur Liste.
-5. **Konto:** Anzeigename ändern → Liste/Fußzeile zeigt ihn. Passwort ändern (aktuelles + neues zweimal).
-6. **Zeitbedarf:** Schalter an, Faktor × 1,5 → Beispiel „45 min“; im Ablauf zeigen Hinweise beide Zeiten.
-7. **Erinnerungen:** Vorlauf „Alle an Bord“ ändern; in der Web-App dieselbe Einstellung sehen. Geräteliste zeigt Browser und iPhone-App.
-8. **Dieses Gerät:** Erlaubnisse stimmen mit den iOS-Einstellungen überein; „Offline-Daten neu laden“; Zertifikat-Stand.
-9. **Familie** (Admin): Neues Konto „test“ mit „Vorschlagen“ → Einladung erscheint → „Teilen …“ (z. B. an dich selbst per Nachricht),
-   Schalter „Startpasswort“ aus → Text ändert sich. „Passwort“ beim Testkonto → neue Einladung. Testkonto löschen (wischen, Bestätigung
-   nennt die Übergabe der Reisen). Das eigene Konto hat keinen Löschen-Knopf.
-10. **Über Reisebuch:** App 0.9.0 (Build 9), Server-Version, Build-Zeit, Datenbank-Stand.
+Vorher: IPA 0.10.0-b10 installieren, Server 0.16.0.
+1. **Live-Flugstatus:** Als Admin Einstellungen → „Live-Flugstatus“ → RapidAPI-Schlüssel → „Prüfen und speichern“ (Feld danach leer, Stand
+   „endet auf …“). Bei einem Flug in den nächsten 24 h erscheint im Ablauf „Live: … · Stand …“, im Detail der Abschnitt „Live-Flugstatus“. Bei
+   Verspätung ab 15 min ist die Zeile rot, das Widget zeigt „+… min“.
+2. **Check-in:** Einstellungen → Erinnerungen → „Online-Check-in ist offen“ an. Im Flug-Formular „Online-Check-in ab“ z. B. 30 eintragen.
+3. **Losgeh-Erinnerung:** Testeintrag „Aktivität“ heute in 2 h an einem Ort etwa 10 km entfernt (Ort eintragen). Einstellungen → Erinnerungen →
+   „Losgeh-Erinnerung“ an (Standort erlauben), „Auto“, 10 min. Unter „Geplant“: Ziel, Fahrzeit, „los um …“, „Mitteilung um …“. Zur Mitteilungszeit
+   kommt „🚶 In 10 min los: …“; Antippen öffnet die Reise. Am Ziel selbst (näher als 1 km) steht „näher als 1 km“.
+4. **Sperrbildschirm:** Testeintrag „Flug“ heute in 2 h mit Gate. In der Reise oben das Schloss-Symbol → „Auf den Sperrbildschirm“ → iPhone
+   sperren: Titel, Gate fett, Countdown bis Abflug, Dynamic Island mit Symbol und Countdown. Gate im Eintrag ändern → die Anzeige folgt innerhalb von
+   etwa 1 min. Antippen öffnet die Reise. „Vom Sperrbildschirm nehmen“ beendet sie.
+5. **Ohne Knopf:** Bei einem Termin in etwa 3 h startet der Server die Anzeige von selbst (Push an, „Sperrbildschirm am Reisetag“ an).
+6. Abmelden → Sperrbildschirm-Anzeige verschwindet, keine Losgeh-Mitteilungen mehr.

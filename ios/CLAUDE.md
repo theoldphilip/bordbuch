@@ -203,3 +203,10 @@ APIClient` für die KI-Aufrufe, nur App; Tests `AILogicTests.swift`): `AIFeature
 `costs-<id>.json`, Teilen). Einstellungen als Liste wie `Settings.tsx` (`SettingsView.swift`: Konto, Zeitbedarf, Erinnerungen, Dieses
 Gerät mit Zertifikat, Familie nur Admin mit Einladung, KI, Über). Reine Logik in `SettingsLogic.swift` (Tests `SettingsLogicTests.swift`):
 `ShareRights`, `CostLogic`, `PaceLogic`, `ReminderLogic`, `ProfileBody`, `Invite` (wie `invite.ts`), `CruiseRoute`. `AppSession.userId`.
+
+**Neu in 0.10.0** (Build 10, Auftrag in `ios/Auftraege/AUFTRAG-0.10.0.md`): Live-Flugstatus (`FlightLive.swift`, Cache
+`flight-status-<id>.json`, Zeile wie `liveLine`, Widget-Feld `live`), Einstellungen Check-in/Flugstatus/Sperrbildschirm und Bereich
+„Live-Flugstatus“ (Admin), `details.checkinHours` im Flug-Formular. Losgeh-Erinnerung (`LosgehReminders.swift`: `LosgehAuswahl`,
+`LosgehRechnung` rein; Fahrzeit `MKDirections`, Mitteilungen `los-*`). Sperrbildschirm: `ReisebuchActivityAttributes.swift` (App und Widget,
+Typname fest), `ReisebuchWidget/ReisebuchLiveActivity.swift`, `LiveActivities.swift` (Push-to-start- und Update-Tokens, lokal starten).
+Info.plist `NSSupportsLiveActivities`. Tests `LiveTests.swift`.
