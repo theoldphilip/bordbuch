@@ -39,6 +39,7 @@ enum ItemKinds {
             DetailField(key: "gate", label: "Gate", placeholder: "B12"),
             DetailField(key: "baggageBelt", label: "Kofferband (Ankunft)"),
             DetailField(key: "seat", label: "Sitzplatz"),
+            DetailField(key: "checkinHours", label: "Online-Check-in ab (Stunden vor Abflug)", placeholder: "24"),
         ],
         "train": [
             DetailField(key: "trainNumber", label: "Zugnummer", placeholder: "EC 15"),

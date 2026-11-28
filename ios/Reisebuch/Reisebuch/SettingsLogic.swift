@@ -142,7 +142,7 @@ enum ShareRights {
 // MARK: - Einstellungen
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case account, pace, reminders, device, family, ai, about
+    case account, pace, reminders, device, family, ai, flightStatus, about
     var id: String { rawValue }
 
     var icon: String {
@@ -153,6 +153,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .device: return "📱"
         case .family: return "👪"
         case .ai: return "✨"
+        case .flightStatus: return "🛫"
         case .about: return "ℹ️"
         }
     }
@@ -165,6 +166,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .device: return "Dieses Gerät"
         case .family: return "Familie"
         case .ai: return "KI und Dokumente"
+        case .flightStatus: return "Live-Flugstatus"
         case .about: return "Über Reisebuch"
         }
     }
@@ -177,12 +179,13 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .device: return "Erlaubnisse, Offline-Daten, Zertifikat"
         case .family: return "Konten verwalten"
         case .ai: return "Claude, ChatGPT, Gemini"
+        case .flightStatus: return "Schlüssel und Abfragen"
         case .about: return "Version und Stand"
         }
     }
 
     /// Nur für Admins (wie Settings.tsx: Familie). „KI und Dokumente“ zeigt allen den Stand, Admins zusätzlich die Einrichtung.
-    var adminOnly: Bool { self == .family }
+    var adminOnly: Bool { self == .family || self == .flightStatus }
 
     static func visible(isAdmin: Bool) -> [SettingsSection] {
         allCases.filter { !$0.adminOnly || isAdmin }
@@ -205,6 +208,10 @@ nonisolated struct NotificationPrefs: Codable, Equatable {
     var transportLead: Int
     var flightLead: Int
     var infoChange: Bool
+    /// Seit Server 0.15.0 / 0.16.0 (fehlen bei älteren Servern).
+    var checkin: Bool? = nil
+    var flightStatus: Bool? = nil
+    var lockScreen: Bool? = nil
 }
 
 nonisolated struct UserSettings: Decodable {

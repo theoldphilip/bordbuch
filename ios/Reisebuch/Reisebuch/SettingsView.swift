@@ -69,6 +69,7 @@ struct SettingsView: View {
         case .device: DeviceSettingsView()
         case .family: FamilySettingsView()
         case .ai: AISettingsView()
+        case .flightStatus: FlightStatusSettingsView()
         case .about: AboutSettingsView()
         }
     }
@@ -86,6 +87,7 @@ private struct NoticeRow: View {
 struct AccountSettingsView: View {
     @Environment(AppSession.self) private var session
     @Environment(PushController.self) private var push
+    @Environment(LiveActivityController.self) private var live
     let onLoggedOut: () -> Void
 
     @State private var displayName = ""
@@ -115,6 +117,7 @@ struct AccountSettingsView: View {
                 Button(role: .destructive) {
                     Task {
                         loggingOut = true
+                        await live.logout()
                         await push.logout()
                         await session.logout()
                         loggingOut = false
@@ -208,6 +211,7 @@ struct PaceSettingsView: View {
         notice = nil
         do {
             pace = try await session.call { try await $0.patchSettings(PaceLogic.body(next)) }.pace
+            if let pace { LosgehController.rememberPace(pace) }
             notice = (true, "Gespeichert.")
             // Die Puffer-Hinweise der Abläufe hängen davon ab: neu laden.
             Task { await session.refreshAll() }
@@ -223,6 +227,8 @@ struct ReminderSettingsView: View {
     @Environment(AppSession.self) private var session
     @Environment(PushController.self) private var push
     @Environment(PlaceReminderController.self) private var places
+    @Environment(LiveActivityController.self) private var live
+    @Environment(LosgehController.self) private var losgeh
 
     @State private var settings: UserSettings?
     @State private var devices: [PushDevice] = []
@@ -238,6 +244,7 @@ struct ReminderSettingsView: View {
             if let errorText { Section { Text(errorText).foregroundStyle(.red) } }
             if let s = settings, s.notifications.enabled { rulesSection(s) }
             placesSection
+            losgehSection
             if !devices.isEmpty {
                 Section("Angemeldete Geräte") {
                     ForEach(Array(devices.enumerated()), id: \.offset) { _, d in
@@ -251,12 +258,16 @@ struct ReminderSettingsView: View {
         .task { await load() }
         .task { await push.loadServerStatus() }
         .task { if places.isOn { await places.plan() } }
-        .onChange(of: push.isOn) { _, _ in Task { await load() } }
+        .onChange(of: push.isOn) { _, on in
+            Task { await load() }
+            live.startObserving(pushOn: on)
+        }
     }
 
     private func load() async {
         do {
             settings = try await session.call { try await $0.settings() }
+            if let p = settings?.pace { LosgehController.rememberPace(p) }
             devices = (try? await session.call { try await $0.pushDevices() })?.devices ?? []
             errorText = nil
         } catch {
@@ -316,6 +327,21 @@ struct ReminderSettingsView: View {
                 Text("Wenn jemand anderes aus der Reise eine dieser Angaben einträgt oder ändert, kurz vor oder nach dem Termin.")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            toggle("Online-Check-in ist offen", n.checkin ?? true, key: "checkin",
+                   hint: "Bei Flügen 24 h vor Abflug (oder wann der Check-in laut Buchung öffnet, Angabe „Online-Check-in ab“ im Flug).")
+            toggle("Live-Flugstatus: Verspätung, Annullierung", n.flightStatus ?? true, key: "flightStatus",
+                   hint: "Ab 15 Minuten Verspätung und bei jeder Änderung um 15 Minuten. Nur wenn der Admin den Flugstatus eingerichtet hat.")
+            toggle("Sperrbildschirm am Reisetag", n.lockScreen ?? true, key: "lockScreen",
+                   hint: "Nächster Schritt mit Countdown, Gate und Verspätung auf dem Sperrbildschirm und in der Dynamic Island. Startet 3 h vor dem ersten Termin.")
+            if (n.lockScreen ?? true) && !LiveActivityController.activitiesEnabled {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Live-Aktivitäten sind für Reisebuch in den iOS-Einstellungen ausgeschaltet.").font(.caption).foregroundStyle(.orange)
+                    Button("In iOS-Einstellungen öffnen") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                    }
+                    .font(.caption)
+                }
+            }
             VStack(alignment: .leading, spacing: 2) {
                 Picker("Abflug", selection: Binding(get: { n.flightLead }, set: { v in Task { await patch("flightLead", .number(Double(v))) } })) {
                     ForEach(ReminderLogic.choices(n.flightLead), id: \.self) { Text(ReminderLogic.leadText($0)).tag($0) }
@@ -325,6 +351,13 @@ struct ReminderSettingsView: View {
                     Text("Mit deinem persönlichen Zeitbedarf: \(personal) min vorher.").font(.caption).foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+
+    private func toggle(_ label: String, _ on: Bool, key: String, hint: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Toggle(label, isOn: Binding(get: { on }, set: { v in Task { await patch(key, .bool(v)) } }))
+            Text(hint).font(.caption).foregroundStyle(.secondary)
         }
     }
 
@@ -339,6 +372,50 @@ struct ReminderSettingsView: View {
             if on && personal != lead {
                 Text("Mit deinem persönlichen Zeitbedarf: \(personal) min vorher.").font(.caption).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var losgehSection: some View {
+        Section {
+            Toggle("Losgeh-Erinnerung", isOn: Binding(
+                get: { losgeh.isOn },
+                set: { on in Task { if on { await losgeh.turnOn() } else { await losgeh.turnOff() } } }
+            ))
+            .disabled(losgeh.busy)
+            if let message = losgeh.message { Text(message).font(.footnote).foregroundStyle(.red) }
+            if losgeh.isOn {
+                @Bindable var l = losgeh
+                Picker("Unterwegs", selection: $l.einstellung.mode) {
+                    ForEach(LosgehEinstellung.modes, id: \.id) { Text($0.label).tag($0.id) }
+                }
+                .pickerStyle(.segmented)
+                Picker("Mitteilung vor dem Losgehen", selection: $l.einstellung.lead) {
+                    ForEach(LosgehEinstellung.leads, id: \.self) { Text("\($0) min").tag($0) }
+                }
+                Picker("Am Flughafen sein", selection: $l.einstellung.airportHours) {
+                    ForEach(LosgehEinstellung.airportChoices, id: \.self) { Text("\(LosgehEinstellung.hoursText($0)) vor Abflug").tag($0) }
+                }
+                if losgeh.geplant.isEmpty {
+                    Text("Geplant: nichts in den nächsten 12 Stunden.").font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    Text("Geplant").font(.footnote.bold()).foregroundStyle(.secondary)
+                    ForEach(losgeh.geplant) { g in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(g.ziel.symbol) \(g.ziel.titel)\(g.ortName.map { " · \($0)" } ?? "")").font(.subheadline)
+                            Text([g.fahrzeitMin.map { "\($0) min" },
+                                  g.losgehen.map { "los um \(NowLogic.clock($0, tz: TimeZone.current.identifier))" },
+                                  g.mitteilung.map { "Mitteilung um \(NowLogic.clock($0, tz: TimeZone.current.identifier))" },
+                                  g.hinweis].compactMap { $0 }.joined(separator: " · "))
+                                .font(.footnote).foregroundStyle(g.mitteilung == nil ? Color.orange : Color.secondary)
+                        }
+                    }
+                }
+            }
+        } header: {
+            Text("Losgehen (auf diesem iPhone)")
+        } footer: {
+            Text("Die Fahrzeit wird beim Öffnen der App und bei Hintergrundaktualisierungen neu berechnet. Verkehr nach dem letzten Öffnen kennt die Erinnerung nicht. Dein Standort verlässt das iPhone nicht.")
         }
     }
 
@@ -748,6 +825,87 @@ struct InviteView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
             .onAppear { if address.isEmpty { address = session.serverAddress } }
+        }
+    }
+}
+
+// MARK: - Live-Flugstatus (nur Admin)
+
+struct FlightStatusSettingsView: View {
+    @Environment(AppSession.self) private var session
+    @State private var config: FlightStatusConfig?
+    /// Nur im Speicher dieser Ansicht, nach Erfolg geleert; nie gespeichert.
+    @State private var key = ""
+    @State private var limit = ""
+    @State private var busy = false
+    @State private var notice: (ok: Bool, text: String)?
+    @State private var confirmRemove = false
+
+    var body: some View {
+        Form {
+            Section {
+                Text("Für Flüge mit Flugnummer fragt der Server ab 24 h vor Abflug bei AeroDataBox Verspätung, Terminal, Schalter, Gate und Kofferband ab: weit vorher stündlich, in den letzten 6 h alle 15 min, rund um den Abflug alle 5 min. Neue Angaben landen im Eintrag; Verspätungen ab 15 min und Annullierungen kommen als Mitteilung. Gesendet werden nur Flugnummer und Datum.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            if let c = config {
+                Section {
+                    if c.configured {
+                        Text("Eingerichtet (Schlüssel endet auf \(String((c.keyHint ?? "").drop { $0 == "…" }))\(c.source == "env" ? ", aus der .env" : "")). Diesen Monat \(c.usedThisMonth ?? 0) von höchstens \(c.monthlyLimit ?? 0) Abfragen.")
+                    } else {
+                        Text("Nicht eingerichtet. Einen Schlüssel bekommst du auf rapidapi.com: Konto anlegen, die API „AeroDataBox“ abonnieren (es gibt ein kleines Gratis-Kontingent), dann den „X-RapidAPI-Key“ kopieren.")
+                    }
+                }
+                if c.configurable != false {
+                    Section {
+                        SecureField(c.configured ? "Neuer Schlüssel" : "RapidAPI-Schlüssel", text: $key)
+                            .textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Button(busy ? "Prüft …" : "Prüfen und speichern") {
+                            Task { if await put(FlightConfigBody.key(key), "Schlüssel geprüft und gespeichert.") { key = "" } }
+                        }
+                        .disabled(busy || key.trimmingCharacters(in: .whitespaces).isEmpty)
+                        if c.source == "settings" {
+                            Button("Schlüssel entfernen", role: .destructive) { confirmRemove = true }.disabled(busy)
+                        }
+                    }
+                    Section {
+                        TextField("Höchstens Abfragen pro Monat (Standard 500)", text: Binding(get: { limit.isEmpty ? String(c.monthlyLimit ?? 500) : limit },
+                                                                                             set: { limit = $0.filter(\.isNumber) }))
+                            .keyboardType(.numberPad)
+                        Button("Grenze speichern") {
+                            if let body = FlightConfigBody.limit(limit) { Task { await put(body, "Grenze gespeichert.") } }
+                        }
+                        .disabled(busy || FlightConfigBody.limit(limit) == nil)
+                    } footer: {
+                        Text("Ein Flug braucht etwa 50 bis 70 Abfragen. Ist die Grenze erreicht, fragt der Server bis Monatsende nichts mehr ab.")
+                    }
+                }
+            } else if notice == nil {
+                Section { ProgressView() }
+            }
+            if let notice { Section { NoticeRow(ok: notice.ok, text: notice.text) } }
+        }
+        .navigationTitle("Live-Flugstatus")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            do { config = try await session.call { try await $0.flightStatusConfig() } } catch { notice = (false, SaveError.text(error)) }
+        }
+        .confirmationDialog("Schlüssel für den Flugstatus entfernen?", isPresented: $confirmRemove, titleVisibility: .visible) {
+            Button("Entfernen", role: .destructive) { Task { await put(FlightConfigBody.key(nil), "Schlüssel entfernt.") } }
+        }
+    }
+
+    @discardableResult
+    private func put(_ body: [String: JSONValue], _ done: String) async -> Bool {
+        busy = true
+        notice = nil
+        defer { busy = false }
+        do {
+            config = try await session.call { try await $0.putFlightStatusConfig(body) }
+            notice = (true, done)
+            return true
+        } catch {
+            notice = (false, SaveError.text(error))
+            return false
         }
     }
 }

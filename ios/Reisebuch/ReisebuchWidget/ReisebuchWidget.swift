@@ -101,7 +101,7 @@ struct TerminWidgetView: View {
     @ViewBuilder private var rectangular: some View {
         if let t = auswahl.termin {
             VStack(alignment: .leading, spacing: 0) {
-                Text("\(t.symbol) \(WidgetAuswahl.zeitText(t, now: entry.date))")
+                Text("\(t.symbol) \(WidgetAuswahl.zeitText(t, now: entry.date))\(t.live.map { " · \($0)" } ?? "")")
                     .font(.headline)
                     .widgetAccentable()
                 Text(t.titel).lineLimit(1)
@@ -183,8 +183,13 @@ private struct TerminBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(WidgetAuswahl.zeitText(termin, now: now))
-                .font(.headline.monospacedDigit())
+            HStack(spacing: 4) {
+                Text(WidgetAuswahl.zeitText(termin, now: now))
+                    .font(.headline.monospacedDigit())
+                if let live = termin.live {
+                    Text(live).font(.caption.bold()).foregroundStyle(.red)
+                }
+            }
             Text("\(termin.symbol) \(termin.titel)")
                 .font(.subheadline)
                 .lineLimit(titelZeilen)

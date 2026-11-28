@@ -23,6 +23,10 @@
 	<string>Zum Scannen von Reiseunterlagen.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Reisebuch erinnert dich am Flughafen, Bahnhof oder Hafen an Gate, Gleis und Zeiten. Dein Standort verlässt das iPhone nicht.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
+	<key>NSSupportsLiveActivitiesFrequentUpdates</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

@@ -21,6 +21,8 @@ nonisolated struct WidgetTermin: Codable, Equatable, Sendable {
     let ort: String?
     let reise: String
     let reiseId: String
+    /// Live-Flugstatus kurz, z. B. „+45 min“ (seit 0.10.0, fehlt in älteren Ständen).
+    var live: String? = nil
 
     /// Wie gesynthetisiert, aber `ort` steht ohne Wert als null da (Format laut Auftrag).
     func encode(to encoder: Encoder) throws {
@@ -33,6 +35,7 @@ nonisolated struct WidgetTermin: Codable, Equatable, Sendable {
         try c.encode(ort, forKey: .ort)
         try c.encode(reise, forKey: .reise)
         try c.encode(reiseId, forKey: .reiseId)
+        try c.encodeIfPresent(live, forKey: .live)
     }
 
     var startDate: Date { Date(timeIntervalSince1970: TimeInterval(start) / 1000) }

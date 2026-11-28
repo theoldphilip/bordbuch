@@ -19,13 +19,15 @@ struct ItemDetailView: View {
     let tripRole: String?
     let onChanged: () async -> Void
     let edit: EditContext?
+    let live: FlightLive?
     @State private var showForm = false
     @State private var confirmDelete = false
     @State private var deleteError: String?
     @State private var deleting = false
 
     init(item: Item, warnings: [TimelineWarning], tripRole: String? = nil, onChanged: @escaping () async -> Void = {},
-         edit: EditContext? = nil) {
+         edit: EditContext? = nil, live: FlightLive? = nil) {
+        self.live = live
         _item = State(initialValue: item)
         self.warnings = warnings
         self.tripRole = tripRole
@@ -56,6 +58,8 @@ struct ItemDetailView: View {
                 }
                 .padding(.vertical, 2)
             }
+
+            if item.type == "flight", let live { LiveFlightSection(live: live) }
 
             if showsPlaceLookup {
                 PlaceLookupSection(item: $item, onChanged: onChanged)
@@ -203,6 +207,39 @@ private struct TimeRow: View {
                 }
             }
         }
+    }
+}
+
+/// Abschnitt „Live-Flugstatus“ im Detail eines Flugs.
+private struct LiveFlightSection: View {
+    let live: FlightLive
+
+    var body: some View {
+        Section("Live-Flugstatus") {
+            if live.checkedAt == nil, let e = live.error {
+                Text(e).foregroundStyle(.secondary)
+            } else {
+                LabeledContent("Status") {
+                    Text(FlightLiveLogic.state(live)).bold().foregroundStyle(FlightLiveLogic.isAlert(live) ? Color.red : Color.primary)
+                }
+                row("Abflug geplant", FlightLiveLogic.clock(live.depScheduled))
+                row("Abflug neu", FlightLiveLogic.clock(live.depRevised).flatMap { $0 == FlightLiveLogic.clock(live.depScheduled) ? nil : $0 })
+                row("Ankunft geplant", FlightLiveLogic.clock(live.arrScheduled))
+                row("Ankunft neu", FlightLiveLogic.clock(live.arrRevised).flatMap { $0 == FlightLiveLogic.clock(live.arrScheduled) ? nil : $0 })
+                row("Terminal", live.terminal)
+                row("Schalter", live.checkinDesk)
+                row("Gate", live.gate)
+                row("Kofferband", live.baggageBelt)
+                row("Ankunftsterminal", live.arrTerminal)
+                if let e = live.error { Text(e).font(.caption).foregroundStyle(.secondary) }
+                Text("Stand \(FlightLiveLogic.checkedClock(live.checkedAt))").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ label: String, _ value: String?) -> some View {
+        if let v = value, !v.isEmpty { LabeledContent(label, value: v) }
     }
 }
 

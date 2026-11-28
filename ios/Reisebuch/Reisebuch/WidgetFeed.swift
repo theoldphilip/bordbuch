@@ -14,7 +14,8 @@ enum WidgetFeed {
     static let maxCount = 30
 
     /// Alle Elemente, deren Ende nach jetzt liegt und deren Beginn höchstens 7 Tage voraus ist, nach Beginn sortiert, höchstens 30.
-    static func termine(_ trips: [(trip: TripSummary, timeline: Timeline)], now: Date) -> [WidgetTermin] {
+    static func termine(_ trips: [(trip: TripSummary, timeline: Timeline)], now: Date,
+                        live: [String: FlightLive] = [:]) -> [WidgetTermin] {
         var found: [(order: Int, termin: WidgetTermin)] = []
         let limit = now.addingTimeInterval(horizon)
         for (trip, timeline) in trips {
@@ -29,7 +30,9 @@ enum WidgetFeed {
                         let start = NowLogic.entryStart(e, defaultTz: defaultTz)
                         let end = NowLogic.entryEnd(e, defaultTz: defaultTz)
                         guard end > now, start <= limit, end != .distantFuture, start != .distantFuture else { continue }
-                        found.append((found.count, termin(e, start: start, end: end, trip: trip, defaultTz: defaultTz)))
+                        var t = termin(e, start: start, end: end, trip: trip, defaultTz: defaultTz)
+                        if e.role != "end", e.item.type == "flight" { t.live = FlightLiveLogic.widgetText(live[e.itemId]) }
+                        found.append((found.count, t))
                     }
                 }
             }

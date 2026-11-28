@@ -215,6 +215,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     let session = AppSession()
     lazy var push = PushController(session: session)
     lazy var places = PlaceReminderController(session: session)
+    lazy var live = LiveActivityController(session: session)
+    lazy var losgeh = LosgehController(session: session)
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
@@ -222,13 +224,20 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         session.onLocalLogout = { [weak self] in
             self?.push.reset()
             self?.places.reset()
+            self?.live.reset()
+            self?.losgeh.reset()
         }
-        session.onCacheChanged = { [weak self] in self?.places.schedulePlan() }
+        session.onCacheChanged = { [weak self] in
+            self?.places.schedulePlan()
+            self?.losgeh.schedulePlan()
+        }
         BGTaskScheduler.shared.register(forTaskWithIdentifier: Self.refreshTaskId, using: .main) { [weak self] task in
             MainActor.assumeIsolated { self?.handleRefresh(task) }
         }
         Task { await push.registerOnLaunch() }
+        live.startObserving(pushOn: push.isOn)
         places.schedulePlan()
+        losgeh.schedulePlan()
         return true
     }
 
@@ -245,9 +254,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         let work = Task {
             await session.refreshAll()
             await places.plan()
+            await losgeh.plan(fresh: false)
             task.setTaskCompleted(success: !Task.isCancelled)
         }
         task.expirationHandler = { work.cancel() }
+    }
+
+    /// Beim Wechsel in den Vordergrund: Fahrzeiten neu rechnen.
+    func didBecomeActive() {
+        losgeh.schedulePlan()
     }
 
     /// Beim Wechsel in den Hintergrund.

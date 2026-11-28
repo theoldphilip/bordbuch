@@ -19,10 +19,13 @@ struct ReisebuchApp: App {
                 .environment(delegate.session)
                 .environment(delegate.push)
                 .environment(delegate.places)
+                .environment(delegate.live)
+                .environment(delegate.losgeh)
                 .onOpenURL { delegate.session.handle(url: $0) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { delegate.didEnterBackground() }
+            if phase == .active { delegate.didBecomeActive() }
         }
     }
 }

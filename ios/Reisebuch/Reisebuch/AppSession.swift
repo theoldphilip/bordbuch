@@ -197,8 +197,26 @@ final class AppSession {
         let pairs = trips.filter { !TripDates.isPast($0, today: today) }.compactMap { trip in
             cachedTimeline(tripId: trip.id).map { (trip: trip, timeline: $0.value) }
         }
-        WidgetFeed.publish(WidgetFeed.termine(pairs, now: now), now: now)
+        var live: [String: FlightLive] = [:]
+        for (trip, _) in pairs {
+            for (id, l) in cachedFlightStatus(tripId: trip.id)?.flights ?? [:] { live[id] = l }
+        }
+        WidgetFeed.publish(WidgetFeed.termine(pairs, now: now, live: live), now: now)
         onCacheChanged?()
+    }
+
+    func cachedFlightStatus(tripId: String) -> FlightStatusResponse? {
+        guard let entry = ResponseCache.load(ResponseCache.flightStatusFile(tripId)) else { return nil }
+        return try? APIClient.decode(FlightStatusResponse.self, from: entry.data)
+    }
+
+    /// Live-Flugstatus laden und speichern; danach Widget aktualisieren.
+    @discardableResult
+    func fetchFlightStatus(tripId: String) async throws -> FlightStatusResponse {
+        let result = try await call { try await $0.flightStatusRaw(tripId: tripId) }
+        ResponseCache.save(result.data, as: ResponseCache.flightStatusFile(tripId))
+        refreshWidget()
+        return result.status
     }
 
     func cachedTripDetail(tripId: String) -> TripDetail? {
@@ -248,13 +266,21 @@ final class AppSession {
                 let id = ids[next]
                 next += 1
                 group.addTask { [self] in
-                    _ = try? await self.fetchTimeline(tripId: id)
+                    let timeline = try? await self.fetchTimeline(tripId: id)
                     _ = try? await self.fetchTripDetail(tripId: id)
+                    if let timeline, TimelineFlights.has(timeline) { _ = try? await self.fetchFlightStatus(tripId: id) }
                 }
             }
             for _ in 0..<min(5, ids.count) { addNext() }
             while await group.next() != nil { addNext() }
         }
+    }
+}
+
+nonisolated enum TimelineFlights {
+    /// Enthält der Ablauf einen Flug?
+    static func has(_ t: Timeline) -> Bool {
+        t.phases.contains { $0.days.contains { $0.entries.contains { $0.item.type == "flight" } } }
     }
 }
 

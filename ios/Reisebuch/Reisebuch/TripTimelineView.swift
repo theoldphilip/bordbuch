@@ -11,6 +11,7 @@ import SwiftUI
 
 struct TripTimelineView: View {
     @Environment(AppSession.self) private var session
+    @Environment(LiveActivityController.self) private var live
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     let trip: TripSummary
@@ -27,6 +28,9 @@ struct TripTimelineView: View {
     @State private var reviewDoc: DocumentsView.ReviewTarget?
     @State private var showTripReview = false
     @State private var tab: TripTab = .timeline
+    @State private var flightLive: [String: FlightLive] = [:]
+    /// Inhalt für den Sperrbildschirm laut Server (nil = nichts in den nächsten 12 h).
+    @State private var lockState: ReisebuchActivityAttributes.ContentState?
     @State private var errorText: String?
     /// Gesetzt, solange der gespeicherte Ablauf gezeigt wird, weil der Server nicht erreichbar ist.
     @State private var offlineSince: Date?
@@ -58,6 +62,15 @@ struct TripTimelineView: View {
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { now = Date() }
+                }
+                .task(id: timeline.map(TimelineFlights.has) ?? false) {
+                    // Live-Flugstatus: zuerst aus dem Zwischenspeicher, dann alle 2 min neu, solange die Reise offen ist.
+                    guard let timeline, TimelineFlights.has(timeline) else { return }
+                    if flightLive.isEmpty { flightLive = session.cachedFlightStatus(tripId: trip.id)?.flights ?? [:] }
+                    while !Task.isCancelled {
+                        if let fresh = try? await session.fetchFlightStatus(tripId: trip.id) { flightLive = fresh.flights ?? [:] }
+                        try? await Task.sleep(for: .seconds(120))
+                    }
                 }
         }
     }
@@ -165,7 +178,7 @@ struct TripTimelineView: View {
     private func timelineContent(_ timeline: Timeline) -> some View {
         let context = TimelineContext(timeline: timeline, now: now, tripRole: role,
                                       warningsByItem: openWarningsByItem(timeline.warnings),
-                                      reload: { await load() }, edit: editContext(timeline))
+                                      reload: { await load() }, edit: editContext(timeline), live: flightLive)
         if isEditor && started(timeline) {
             ViewModeRow(locked: locked(timeline), onUnlock: { confirmUnlock = true },
                         onLock: { session.unlockedTrips.remove(trip.id) })
@@ -259,6 +272,30 @@ struct TripTimelineView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        if live.runningTrips.contains(trip.id) || lockState != nil {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    if live.runningTrips.contains(trip.id) {
+                        Button("Vom Sperrbildschirm nehmen", systemImage: "xmark.rectangle") { Task { await live.stopLocal(tripId: trip.id) } }
+                    } else if let state = lockState {
+                        Button("Auf den Sperrbildschirm", systemImage: "lock.rectangle") {
+                            Task {
+                                do {
+                                    try await live.startLocal(tripId: trip.id, tripTitle: detail?.trip?.title ?? trip.title, state: state)
+                                } catch {
+                                    actionError = LiveActivityController.activitiesEnabled
+                                        ? "Sperrbildschirm: \(error.localizedDescription)"
+                                        : "Live-Aktivitäten sind für Reisebuch in den iOS-Einstellungen ausgeschaltet."
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: live.runningTrips.contains(trip.id) ? "lock.rectangle.fill" : "lock.rectangle")
+                }
+                .accessibilityLabel("Sperrbildschirm")
+            }
+        }
         // KI-Prüfung: auch im Ansichtsmodus und für Betrachter (gespeichertes Ergebnis).
         if AIFeatures(status: session.aiStatus, role: role).showReview, timeline != nil {
             ToolbarItem(placement: .topBarTrailing) {
@@ -339,6 +376,7 @@ struct TripTimelineView: View {
     }
 
     private func load() async {
+        Task { lockState = await live.serverState(tripId: trip.id) }
         if detail == nil { detail = session.cachedTripDetail(tripId: trip.id) }
         if let fresh = try? await session.fetchTripDetail(tripId: trip.id) { detail = fresh }
         defer { openPendingDocument() }
@@ -374,6 +412,8 @@ struct TimelineContext {
     let warningsByItem: [String: [TimelineWarning]]
     let reload: () async -> Void
     let edit: EditContext
+    /// Live-Flugstatus je Eintrag (aus GET /trips/:id/flight-status).
+    var live: [String: FlightLive] = [:]
 
     var defaultTz: String { timeline.defaultTimezone ?? "Europe/Zurich" }
     var nowElement: NowLogic.Element? { NowLogic.nowElement(timeline, now: now) }
@@ -595,9 +635,12 @@ private struct PhaseSection: View {
                     }
                     NavigationLink {
                         ItemDetailView(item: entry.item, warnings: context.warningsByItem[entry.itemId] ?? [],
-                                       tripRole: context.tripRole, onChanged: context.reload, edit: context.edit)
+                                       tripRole: context.tripRole, onChanged: context.reload, edit: context.edit,
+                                       live: context.live[entry.itemId])
                     } label: {
-                        EntryRow(entry: entry, warnings: context.warningsByItem[entry.itemId] ?? [])
+                        EntryRow(entry: entry, warnings: context.warningsByItem[entry.itemId] ?? [],
+                                 live: entry.item.type == "flight" && entry.role != "end" && FlightLiveLogic.shows(context.live[entry.itemId], past: context.isPast(entry))
+                                    ? context.live[entry.itemId] : nil)
                             .opacity(context.isPast(entry) ? 0.45 : 1)
                     }
                 }
@@ -687,6 +730,7 @@ struct CruiseDaySummary: View {
 private struct EntryRow: View {
     let entry: TimelineEntry
     let warnings: [TimelineWarning]
+    var live: FlightLive? = nil
 
     private var item: Item { entry.item }
 
@@ -704,6 +748,10 @@ private struct EntryRow: View {
                 Text(titleText).font(.body)
                 if !place.isEmpty {
                     Text(place).font(.subheadline.bold())
+                }
+                if let live {
+                    Text(FlightLiveLogic.line(live)).font(.caption.bold())
+                        .foregroundStyle(FlightLiveLogic.isAlert(live) ? Color.red : Color.secondary)
                 }
                 if !subtitle.isEmpty {
                     Text(subtitle).font(.caption).foregroundStyle(.secondary)
