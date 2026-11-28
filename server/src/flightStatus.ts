@@ -25,21 +25,28 @@ export interface StoredFlightStatus extends FlightLive {
   notifiedDiverted: boolean;
 }
 
-/** When to ask next: hourly far ahead, every 15 min in the last 6 h, every 5 min around departure, then every 20 min for the belt. */
+/**
+ * When to ask next. Sparing, because small plans have few units (AeroDataBox Basic: 400 units, 2 per status request):
+ * hourly 6 to 3 h ahead, every 30 min until 1 h ahead, every 10 min around departure, then every 30 min for the belt.
+ * About 20 requests (40 units) per flight.
+ */
 export function nextInterval(depAt: number, now: number, live: FlightLive | null): number {
   const ahead = depAt - now;
   if (live?.cancelled) return 6 * HOUR;
-  if (ahead > 6 * HOUR) return 60 * MIN;
-  if (ahead > HOUR) return 15 * MIN;
-  if (ahead > -30 * MIN) return 5 * MIN;
-  return 20 * MIN;
+  if (ahead > 3 * HOUR) return 60 * MIN;
+  if (ahead > HOUR) return 30 * MIN;
+  if (ahead > -20 * MIN) return 10 * MIN;
+  return 30 * MIN;
 }
 
-/** Window in which a flight is watched: from 24 h before departure until 1 h after (revised) arrival, at most 30 h after departure. */
+/** API units of one status request (AeroDataBox "Flight status" is a Tier 2 endpoint). */
+export const UNITS_PER_STATUS = 2;
+
+/** Window in which a flight is watched: from 6 h before departure until 45 min after arrival, at most 30 h after departure. */
 export function watchWindow(item: Pick<Item, 'startLocal' | 'startTz' | 'endLocal' | 'endTz'>, defaultTz: string): { depAt: number; from: number; until: number } {
   const depAt = toInstant(item.startLocal, item.startTz ?? defaultTz);
   const arrAt = item.endLocal && /T\d{2}:\d{2}/.test(item.endLocal) ? toInstant(item.endLocal, item.endTz ?? item.startTz ?? defaultTz) : depAt + 12 * HOUR;
-  return { depAt, from: depAt - 24 * HOUR, until: Math.min(Math.max(arrAt, depAt) + HOUR, depAt + 30 * HOUR) };
+  return { depAt, from: depAt - 6 * HOUR, until: Math.min(Math.max(arrAt, depAt) + 45 * MIN, depAt + 30 * HOUR) };
 }
 
 const hhmm = (local: string | null) => (local ? local.slice(11, 16) : '?');
@@ -88,8 +95,8 @@ export async function runFlightTick(
     if (now < w.from || now > w.until) continue;
     const state = db.prepare('SELECT next_check_at FROM flight_status WHERE item_id = ?').get(item.id) as Row | undefined;
     if (state && Number(state.next_check_at) > now) continue;
-    if (usage(db, now).count >= monthlyLimit) {
-      log?.(`Live-Flugstatus: Monatsgrenze von ${monthlyLimit} Abfragen erreicht, keine weiteren Abfragen bis Monatsende.`);
+    if (usage(db, now).count + UNITS_PER_STATUS > monthlyLimit) {
+      log?.(`Live-Flugstatus: Monatsgrenze von ${monthlyLimit} API-Einheiten erreicht, keine weiteren Abfragen bis Monatsende.`);
       return requests;
     }
 
@@ -97,7 +104,7 @@ export async function runFlightTick(
     let live: FlightLive | null = null;
     try {
       requests++;
-      countRequest(db, now);
+      countRequest(db, now, UNITS_PER_STATUS);
       live = await client.status(flightNumber, item.startLocal.slice(0, 10), typeof item.details.from === 'string' ? item.details.from : null);
     } catch (err) {
       db.prepare(

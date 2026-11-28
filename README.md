@@ -275,9 +275,9 @@ Danach im Startmenü „Reisebuch-IPA“ starten, iPhone per Kabel anschließen 
   Abschaltbar unter *Einstellungen → Erinnerungen*.
 - **Live-Flugstatus:** Als Admin unter *Einstellungen → Live-Flugstatus* einen Schlüssel von **AeroDataBox** eintragen: auf rapidapi.com ein
   Konto anlegen, die API „AeroDataBox“ abonnieren (es gibt ein Gratis-Kontingent; Preise dort prüfen), den „X-RapidAPI-Key“ kopieren. Der
-  Server prüft ihn vor dem Speichern. Danach fragt er für Flüge mit Flugnummer ab 24 h vor Abflug Verspätung, Terminal, Schalter, Gate und
-  Kofferband ab, trägt neue Angaben ein und meldet Verspätungen ab 15 min und Annullierungen. Ein Flug braucht etwa 50 bis 70 Abfragen; die
-  Grenze pro Monat (Standard 500) ist einstellbar. Alternativ `FLIGHTDATA_API_KEY` in der `.env`.
+  Server prüft ihn vor dem Speichern. Danach fragt er für Flüge mit Flugnummer ab 6 h vor Abflug Verspätung, Terminal, Schalter, Gate und
+  Kofferband ab, trägt neue Angaben ein und meldet Verspätungen ab 15 min und Annullierungen. Ein Flug braucht etwa 20 Abfragen à 2 API-Einheiten;
+  der Basic-Plan (400 Einheiten, harte Grenze) reicht für etwa 9 Flüge im Monat. Die Grenze (Standard 380 Einheiten) ist einstellbar. Alternativ `FLIGHTDATA_API_KEY` in der `.env`.
 
 ### Sperrbildschirm am Reisetag (iPhone-App)
 

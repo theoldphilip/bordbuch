@@ -47,13 +47,13 @@ export function FlightStatusAdmin() {
     <section className="card">
       <h3>Live-Flugstatus</h3>
       <p className="muted">
-        Für Flüge mit Flugnummer fragt der Server ab 24 h vor Abflug bei <strong>AeroDataBox</strong> Verspätung, Terminal, Schalter, Gate und
-        Kofferband ab: weit vorher stündlich, in den letzten 6 h alle 15 min, rund um den Abflug alle 5 min. Neue Angaben landen im Eintrag;
+        Für Flüge mit Flugnummer fragt der Server ab 6 h vor Abflug bei <strong>AeroDataBox</strong> Verspätung, Terminal, Schalter, Gate und
+        Kofferband ab: bis 3 h vorher stündlich, dann alle 30 min, rund um den Abflug alle 10 min, danach alle 30 min fürs Kofferband. Neue Angaben landen im Eintrag;
         Verspätungen ab 15 min und Annullierungen kommen als Mitteilung. Gesendet werden nur Flugnummer und Datum.
       </p>
       <p className="muted">
         {cfg.configured
-          ? `Eingerichtet (Schlüssel endet auf ${cfg.keyHint?.slice(1)}${cfg.source === 'env' ? ', aus der .env' : ''}). Diesen Monat ${cfg.usedThisMonth} von höchstens ${cfg.monthlyLimit} Abfragen.`
+          ? `Eingerichtet (Schlüssel endet auf ${cfg.keyHint?.slice(1)}${cfg.source === 'env' ? ', aus der .env' : ''}). Diesen Monat ${cfg.usedThisMonth} von höchstens ${cfg.monthlyLimit} API-Einheiten verbraucht.`
           : 'Nicht eingerichtet. Einen Schlüssel bekommst du auf rapidapi.com: Konto anlegen, die API „AeroDataBox“ abonnieren (es gibt ein kleines Gratis-Kontingent), dann den „X-RapidAPI-Key“ kopieren.'}
       </p>
       {cfg.configurable && (
@@ -73,13 +73,13 @@ export function FlightStatusAdmin() {
             )}
           </div>
           <label className="field">
-            <span className="field-label">Höchstens Abfragen pro Monat (Standard 500)</span>
+            <span className="field-label">Höchstens API-Einheiten pro Monat (Standard 380)</span>
             <input inputMode="numeric" value={limit || String(cfg.monthlyLimit)} onChange={(e) => setLimit(e.target.value.replace(/\D/g, ''))} />
           </label>
           <div>
             <button className="btn btn-ghost" disabled={busy || !limit} onClick={() => put({ monthlyLimit: Number(limit) }, 'Grenze gespeichert.')}>Grenze speichern</button>
           </div>
-          <p className="muted small-print">Ein Flug braucht etwa 50 bis 70 Abfragen. Ist die Grenze erreicht, fragt der Server bis Monatsende nichts mehr ab.</p>
+          <p className="muted small-print">Eine Abfrage kostet 2 Einheiten, ein Flug etwa 40 (rund 20 Abfragen). Mit dem Basic-Plan (400 Einheiten) reicht das für etwa 9 Flüge im Monat. Ist die Grenze erreicht, fragt der Server bis Monatsende nichts mehr ab. Flugdaten: AeroDataBox.</p>
         </>
       )}
       {notice && <div className={`alert ${notice.ok ? 'alert-ok' : 'alert-error'}`}>{notice.text}</div>}

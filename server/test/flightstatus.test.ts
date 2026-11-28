@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setup } from './helpers.ts';
 import { buildReminders, checkinHours } from '../src/reminders.ts';
 import { userSettingsInput } from '../src/schemas.ts';
-import { normalizeFlightNumber, parseFlight, type FlightDataClient, type FlightLive } from '../src/flightdata.ts';
+import { normalizeFlightNumber, parseFlight, usage, type FlightDataClient, type FlightLive } from '../src/flightdata.ts';
 import { nextInterval, runFlightTick, statusNotice, watchWindow } from '../src/flightStatus.ts';
 import { toInstant } from '../src/timeline.ts';
 import type { ApnsSender } from '../src/apns.ts';
@@ -77,13 +77,17 @@ describe('flight data (AeroDataBox answers)', () => {
 
 describe('when to ask and what to tell', () => {
   test('rarely far ahead, often close to departure, then for the belt', () => {
-    assert.equal(nextInterval(dep, dep - 20 * HOUR, null), 60 * MIN);
-    assert.equal(nextInterval(dep, dep - 3 * HOUR, null), 15 * MIN);
-    assert.equal(nextInterval(dep, dep - 30 * MIN, null), 5 * MIN);
-    assert.equal(nextInterval(dep, dep + 2 * HOUR, null), 20 * MIN);
+    assert.equal(nextInterval(dep, dep - 5 * HOUR, null), 60 * MIN);
+    assert.equal(nextInterval(dep, dep - 2 * HOUR, null), 30 * MIN);
+    assert.equal(nextInterval(dep, dep - 30 * MIN, null), 10 * MIN);
+    assert.equal(nextInterval(dep, dep + 2 * HOUR, null), 30 * MIN);
     const w = watchWindow(flight({}), 'Europe/Zurich');
-    assert.equal(w.from, dep - 24 * HOUR);
-    assert.equal(w.until, toInstant('2027-05-09T11:15', 'Europe/Rome') + HOUR);
+    assert.equal(w.from, dep - 6 * HOUR);
+    assert.equal(w.until, toInstant('2027-05-09T11:15', 'Europe/Rome') + 45 * MIN);
+    // A whole flight stays around 20 requests (40 units of the Basic plan's 400).
+    let n = 0;
+    for (let t = w.from; t <= w.until; t += nextInterval(dep, t, null)) n++;
+    assert.ok(n >= 15 && n <= 25, `Abfragen je Flug: ${n}`);
   });
 
   const live = (p: Partial<FlightLive>): FlightLive => ({ status: 'Expected', cancelled: false, diverted: false, depScheduled: '2027-05-09T09:40', depRevised: '2027-05-09T09:40', arrScheduled: null, arrRevised: null, delayMinutes: 0, terminal: null, checkinDesk: null, gate: null, baggageBelt: null, arrTerminal: null, arrGate: null, depAirport: null, arrAirport: null, ...p });
@@ -144,14 +148,14 @@ describe('live flight status (runner and API)', () => {
     await ctx.cleanup();
   });
 
-  test('nothing is asked before the 24 h window', async () => {
-    assert.equal(await tick(dep - 25 * HOUR), 0);
+  test('nothing is asked before the 6 h window', async () => {
+    assert.equal(await tick(dep - 7 * HOUR), 0);
     assert.deepEqual(asked, []);
   });
 
   test('a new gate goes into the entry and to every member, "laut Live-Flugstatus"; next question in an hour', async () => {
     answer = { gate: 'B12', terminal: '2' };
-    assert.equal(await tick(dep - 23 * HOUR), 1);
+    assert.equal(await tick(dep - 5 * HOUR), 1);
     assert.deepEqual(asked, ['LX1726 2027-05-09 ZRH']);
     const item = (await ctx.call('GET', `/api/trips/${tripId}`, admin)).body.items.find((i: any) => i.id === itemId);
     assert.equal(item.details.gate, 'B12');
@@ -160,8 +164,9 @@ describe('live flight status (runner and API)', () => {
     const gateMsgs = sent.filter((s) => s.message.tag === `info:${itemId}`);
     assert.equal(gateMsgs.length, 2, 'beide Mitglieder');
     assert.match(gateMsgs[0]!.message.body, /Gate B12 \(vorher A1\).*Laut Live-Flugstatus\./);
-    assert.equal(await tick(dep - 23 * HOUR + 30 * MIN), 0, 'erst nach einer Stunde wieder');
-    assert.equal(await tick(dep - 22 * HOUR + MIN), 1);
+    assert.equal(await tick(dep - 5 * HOUR + 30 * MIN), 0, 'erst nach einer Stunde wieder');
+    assert.equal(await tick(dep - 4 * HOUR + MIN), 1);
+    assert.equal(usage(db as any, dep).count, 4, '2 Einheiten je Abfrage');
   });
 
   test('a delay is announced once; the API shows the live data without internal fields', async () => {
@@ -190,9 +195,9 @@ describe('live flight status (runner and API)', () => {
     assert.deepEqual(sent.filter((s) => s.message.tag === `live:${itemId}`).map((s) => s.token), ['aa'.repeat(32)]);
   });
 
-  test('the monthly limit stops all questions', async () => {
+  test('the monthly limit (in units) stops all questions', async () => {
     asked.length = 0;
-    assert.equal(await tick(dep + 3 * HOUR, 1), 0);
+    assert.equal(await tick(dep + HOUR, 1), 0, 'eine Abfrage kostet 2 Einheiten'); 
     assert.deepEqual(asked, []);
   });
 

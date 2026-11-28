@@ -696,7 +696,7 @@ function liveLine(l: FlightLive): string {
           : /departed|enroute/i.test(l.status)
             ? 'gestartet'
             : 'planmäßig';
-  return `Live: ${state} · Stand ${at}`;
+  return `Live: ${state} · Stand ${at} (AeroDataBox)`;
 }
 
 function EntryRow({ entry, past, defaultTz, attachments, warnings, onClick }: { entry: TimelineEntry; past?: boolean; defaultTz: string; attachments: number; warnings: Timeline['warnings']; onClick: () => void }) {

@@ -65,8 +65,8 @@ export interface FlightHub {
   readonly factory: (c: FlightDataConfig) => FlightDataClient;
 }
 
-/** Default monthly cap of requests to the flight data service (free plans are small). */
-export const DEFAULT_FLIGHT_LIMIT = 500;
+/** Default monthly cap in API units (AeroDataBox Basic has 400 with a hard limit; leave room for key checks). */
+export const DEFAULT_FLIGHT_LIMIT = 380;
 
 export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFile?: string; backups?: number; extractor?: Extractor | null; aiFactory?: ExtractorFactory; flightClient?: FlightDataClient | null; flightFactory?: (c: FlightDataConfig) => FlightDataClient; pushSender?: PushSender; apnsSender?: ApnsSender | null; scheduler?: boolean } = {}) {
   fs.mkdirSync(config.dataDir, { recursive: true });

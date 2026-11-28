@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 28.11.2026, App-Version 0.16.0, Datenbank-Stand 12, 199 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 28.11.2026, App-Version 0.16.1, Datenbank-Stand 12, 199 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -170,7 +170,10 @@ mit `documentId` an den Hochladenden) für die Teilen-Erweiterung der iPhone-App
 (`documents/group?background=1`) · 0.14 KI-Anbieter Claude, ChatGPT, Gemini mit Hauptanbieter und Ausweich, Schlüssel in den
 Einstellungen (Admin) · 0.15 Online-Check-in-Erinnerung (`details.checkinHours`, Standard 24 h) und Live-Flugstatus (AeroDataBox über
 RapidAPI, `flightdata.ts`, `flightStatus.ts`, Tabelle `flight_status`, Monatsgrenze, Push bei Verspätung/Annullierung, Gate ins Eintrag) · 0.16 Sperrbildschirm (Live Activity): Server berechnet `LockState`
-(`liveActivity.ts`), startet per Push-to-start 3 h vor dem ersten Schritt, aktualisiert bei Änderung, Tabelle `live_activities`. Details in der
+(`liveActivity.ts`), startet per Push-to-start 3 h vor dem ersten Schritt, aktualisiert bei Änderung, Tabelle `live_activities` · 0.16.1
+Flugstatus sparsamer für AeroDataBox Basic (Philips Plan: 400 API-Einheiten/Monat, harte Grenze, Status = 2 Einheiten): ab 6 h vorher, etwa
+20 Abfragen je Flug, Grenze in Einheiten (Standard 380), Quelle „AeroDataBox“ in der Anzeige (Bedingung des Anbieters). Offen für die App: im
+Bereich „Live-Flugstatus“ „API-Einheiten“ statt „Abfragen“ und „(AeroDataBox)“ an der Live-Zeile, beim nächsten iOS-Auftrag mitgeben. Details in der
 Tabelle „Seit der ersten Fassung neu“ des PDFs und in `git log`.
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)

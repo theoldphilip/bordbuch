@@ -158,7 +158,7 @@ export function writeFlightConfig(db: DB, v: { key: string | null; host: string 
   db.prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(META_KEY, JSON.stringify(v));
 }
 
-/** Requests used this calendar month (UTC), kept in meta so the limit survives restarts. */
+/** API units used this calendar month (UTC), kept in meta so the limit survives restarts. */
 export function usage(db: DB, now = Date.now()): { month: string; count: number } {
   const month = new Date(now).toISOString().slice(0, 7);
   const row = db.prepare("SELECT value FROM meta WHERE key = 'flightdata_usage'").get() as { value: string } | undefined;
@@ -170,9 +170,9 @@ export function usage(db: DB, now = Date.now()): { month: string; count: number 
   }
 }
 
-export function countRequest(db: DB, now = Date.now()): number {
+export function countRequest(db: DB, now = Date.now(), units = 1): number {
   const u = usage(db, now);
-  const next = { month: u.month, count: u.count + 1 };
+  const next = { month: u.month, count: u.count + units };
   db.prepare("INSERT INTO meta (key, value) VALUES ('flightdata_usage', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(next));
   return next.count;
 }
