@@ -216,3 +216,5 @@ Info.plist `NSSupportsLiveActivities`. Tests `LiveTests.swift`.
 `NSLocationAlwaysAndWhenInUseUsageDescription`). Wetter (`Weather.swift`, Cache `weather-<id>.json`). Reiter Packliste (`Packing.swift`, Cache
 `packing-<id>.json`, Offline-Haken in `queue-packing.json`). KI-Verbrauch in `AISettingsView.swift`, `SettingsLink` (Mitteilung `/settings/ki`).
 Dateien je Reise im Cache: `ResponseCache.perTripPrefixes`. Tests `ShipPackingTests.swift`.
+
+**Neu in 0.11.1** (Build 12, Auftrag in `ios/Auftraege/AUFTRAG-0.11.1.md`): nur neu signiert, alle drei Ad-hoc-Profile mit 3 Geräten, kein Code geändert.
