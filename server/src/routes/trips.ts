@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
 import type { Ctx } from '../app.ts';
 import { requireTripRole, requireUser } from '../auth.ts';
 import { computeCosts } from '../costs.ts';
@@ -24,7 +25,7 @@ export function registerTripRoutes(app: FastifyInstance, { db, config, uploadDir
            UNION ALL
            SELECT c.trip_id, d.date, d.date FROM cruise_days d JOIN cruises c ON c.id = d.cruise_id
          )
-         SELECT t.*, m.role,
+         SELECT t.*, m.role, m.archived_at,
                 (SELECT min(s) FROM spans WHERE spans.trip_id = t.id) AS auto_start,
                 (SELECT max(e) FROM spans WHERE spans.trip_id = t.id) AS auto_end,
                 (SELECT json_group_array(ship_name) FROM cruises WHERE trip_id = t.id) AS ships,
@@ -40,8 +41,35 @@ export function registerTripRoutes(app: FastifyInstance, { db, config, uploadDir
         effectiveEndDate: r.end_date ?? r.auto_end ?? null,
         ships: JSON.parse(r.ships) as string[],
         memberCount: r.member_count,
+        archived: !!r.archived_at,
+        archivedAt: (r.archived_at as string | null) ?? null,
       }))
       .sort((a, b) => (a.effectiveStartDate ?? '9999').localeCompare(b.effectiveStartDate ?? '9999'));
+  });
+
+  /**
+   * Archive for the calling member only (the others keep seeing the trip). Archived trips are left out of reminders,
+   * the lock screen and the app's offline data; nothing is deleted. Body {tripIds} archives several at once.
+   */
+  const setArchived = (userId: string, tripIds: string[], archived: boolean) => {
+    for (const id of tripIds) requireTripRole(db, id, userId, 'viewer');
+    tx(db, () => {
+      for (const id of tripIds) db.prepare('UPDATE trip_members SET archived_at = ? WHERE trip_id = ? AND user_id = ?').run(archived ? nowIso() : null, id, userId);
+    });
+  };
+  app.post('/api/trips/archive', async (req) => {
+    const user = requireUser(req);
+    const { tripIds, archived } = z.object({ tripIds: z.array(z.string()).min(1).max(200), archived: z.boolean().default(true) }).parse(req.body);
+    setArchived(user.id, [...new Set(tripIds)], archived);
+    return { ok: true };
+  });
+  app.put<P>('/api/trips/:tripId/archive', async (req) => {
+    setArchived(requireUser(req).id, [req.params.tripId], true);
+    return { archived: true };
+  });
+  app.delete<P>('/api/trips/:tripId/archive', async (req) => {
+    setArchived(requireUser(req).id, [req.params.tripId], false);
+    return { archived: false };
   });
 
   app.post('/api/trips', async (req, reply) => {
@@ -62,7 +90,8 @@ export function registerTripRoutes(app: FastifyInstance, { db, config, uploadDir
   app.get<P>('/api/trips/:tripId', async (req) => {
     const user = requireUser(req);
     const role = requireTripRole(db, req.params.tripId, user.id, 'viewer');
-    return loadTripDetail(db, req.params.tripId, role);
+    const m = db.prepare('SELECT archived_at FROM trip_members WHERE trip_id = ? AND user_id = ?').get(req.params.tripId, user.id) as { archived_at: string | null };
+    return { ...loadTripDetail(db, req.params.tripId, role), archived: !!m.archived_at };
   });
 
   /** Cost overview (sums per currency and kind, paid/open, due dates, gaps). Read-only, for every member. */

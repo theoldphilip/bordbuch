@@ -6,6 +6,7 @@ import { api, errorMessage } from '../api.ts';
 import { useAuth } from '../App.tsx';
 import {
   ROLE_LABELS,
+  todayIso,
   addDays,
   dayKindInfo,
   endLabel,
@@ -210,6 +211,22 @@ export function TripPage() {
         </div>
         <div className="hero-actions">
           {canReview && (detail.items.length > 0 || detail.cruises.length > 0) && <button className="btn btn-on-color" onClick={() => setDialog({ kind: 'tripreview' })}>🔍 Prüfen</button>}
+          {(detail.archived || (allDates.at(-1) ?? '9999') < todayIso()) && (
+            <button
+              className="btn btn-on-color"
+              onClick={async () => {
+                try {
+                  if (detail.archived) await api.del(`/api/trips/${detail.trip.id}/archive`);
+                  else await api.put(`/api/trips/${detail.trip.id}/archive`);
+                  await load();
+                } catch (err) {
+                  setError(errorMessage(err));
+                }
+              }}
+            >
+              {detail.archived ? '📤 Aus dem Archiv' : '🗄️ Archivieren'}
+            </button>
+          )}
           {isEditor && <button className="btn btn-on-color" onClick={() => (locked ? askUnlock() : setDialog({ kind: 'trip' }))}>{locked ? '🔒 Bearbeiten' : 'Bearbeiten'}</button>}
         </div>
       </div>

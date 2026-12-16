@@ -58,8 +58,21 @@ export function TripsPage() {
   if (!trips) return error ? <ErrorBox error={error} /> : <Spinner />;
 
   const today = todayIso();
-  const upcoming = trips.filter((t) => !t.effectiveEndDate || t.effectiveEndDate >= today);
-  const past = trips.filter((t) => t.effectiveEndDate && t.effectiveEndDate < today).reverse();
+  const active = trips.filter((t) => !t.archived);
+  const archived = trips.filter((t) => t.archived).sort((a, b) => (b.effectiveEndDate ?? '').localeCompare(a.effectiveEndDate ?? ''));
+  const upcoming = active.filter((t) => !t.effectiveEndDate || t.effectiveEndDate >= today);
+  const past = active.filter((t) => t.effectiveEndDate && t.effectiveEndDate < today).reverse();
+  // Trips over for more than 30 days are offered for the archive.
+  const monthAgo = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10);
+  const old = past.filter((t) => t.effectiveEndDate! < monthAgo);
+  const archive = async (ids: string[], value: boolean) => {
+    try {
+      await api.post('/api/trips/archive', { tripIds: ids, archived: value });
+      load();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
 
   return (
     <div className="page">
@@ -80,8 +93,28 @@ export function TripsPage() {
       {past.length > 0 && (
         <>
           <h2 className="section-title">Vergangene Reisen</h2>
+          {old.length > 0 && (
+            <div className="archive-hint">
+              <span>{old.length === 1 ? '1 Reise ist' : `${old.length} Reisen sind`} seit über einem Monat vorbei.</span>
+              <button className="btn btn-ghost small" onClick={() => archive(old.map((t) => t.id), true)}>Ins Archiv</button>
+            </div>
+          )}
           <section className="trip-grid past">{past.map((t) => <TripCard key={t.id} trip={t} />)}</section>
         </>
+      )}
+      {archived.length > 0 && (
+        <details className="archive">
+          <summary className="section-title">Archiv ({archived.length})</summary>
+          <p className="muted small-print">Nur für dich ausgeblendet; Mitreisende sehen die Reisen weiter. Keine Erinnerungen, nicht offline auf dem iPhone. Nichts ist gelöscht.</p>
+          <section className="trip-grid past">
+            {archived.map((t) => (
+              <div key={t.id} className="archive-item">
+                <TripCard trip={t} />
+                <button className="btn btn-ghost small" onClick={() => archive([t.id], false)}>Zurückholen</button>
+              </div>
+            ))}
+          </section>
+        </details>
       )}
       {creating && <NewTripModal onClose={() => setCreating(false)} />}
     </div>

@@ -540,3 +540,8 @@ a.btn { text-decoration: none; }
 .chip { appearance: none; border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }
 .chip.active { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
 .packing h4, .packing h3 { margin: 0 0 6px; }
+
+/* Archiv */
+.archive-hint { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; color: var(--muted); font-size: 0.9rem; }
+.archive summary { cursor: pointer; }
+.archive-item { display: grid; gap: 4px; min-width: 0; }

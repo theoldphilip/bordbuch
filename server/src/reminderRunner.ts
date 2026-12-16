@@ -20,7 +20,7 @@ export async function runReminderTick(
     const settings = readSettings(db, userId);
     if (!settings.notifications.enabled) continue;
     const trips = db
-      .prepare('SELECT t.id FROM trips t JOIN trip_members m ON m.trip_id = t.id WHERE m.user_id = ?')
+      .prepare('SELECT t.id FROM trips t JOIN trip_members m ON m.trip_id = t.id WHERE m.user_id = ? AND m.archived_at IS NULL')
       .all(userId) as Row[];
     for (const { id: tripId } of trips) {
       const reminders = dueReminders(

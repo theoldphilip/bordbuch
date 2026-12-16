@@ -29,6 +29,9 @@ export interface TripSummary extends Trip {
   effectiveEndDate: string | null;
   ships: string[];
   memberCount: number;
+  /** Archived for the current user (others may still see it). */
+  archived?: boolean;
+  archivedAt?: string | null;
 }
 
 export interface Member {
@@ -142,6 +145,8 @@ export interface Attachment {
 export interface TripDetail {
   trip: Trip;
   role: Role;
+  /** Archived for the current user. */
+  archived?: boolean;
   members: Member[];
   cruises: Cruise[];
   items: Item[];

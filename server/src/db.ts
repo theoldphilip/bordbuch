@@ -238,6 +238,10 @@ const migrations: string[] = [
     PRIMARY KEY (month, provider, model)
   );
   `,
+  `
+  -- Archive per member: an archived trip is hidden from this person's list, widget and reminders; the others still see it.
+  ALTER TABLE trip_members ADD COLUMN archived_at TEXT;
+  `,
 ];
 
 export function openDb(file: string): DB {

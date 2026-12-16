@@ -89,15 +89,19 @@ in der Zukunft. Der Vorlauf ist der eingestellte, verlängert um den persönlich
 ### Reisen
 | Methode | Pfad | Rolle | Beschreibung |
 |---|---|---|---|
-| GET | `/trips` | – | eigene Reisen inkl. `role`, `effectiveStartDate/EndDate`, `ships[]`, `memberCount`, `updatedAt` |
+| GET | `/trips` | – | eigene Reisen inkl. `role`, `effectiveStartDate/EndDate`, `ships[]`, `memberCount`, `updatedAt`, `archived`, `archivedAt` (alle Reisen, auch archivierte; Clients blenden archivierte aus) |
 | POST | `/trips` | – | `{title, kind?, startDate?, endDate?, notes?, color?}` → `TripDetail`. `kind`: `cruise` (Standard), `city` (Städtetrip/Urlaub) oder `roundtrip` (Rundreise). Mit `PATCH /trips/:id` änderbar. Das Anlegen einer Kreuzfahrt setzt `kind` auf `cruise`; zwei Stationen aus einem Dokument machen aus `city` eine `roundtrip` |
-| GET | `/trips/:id` | viewer | `TripDetail` = `{trip, role, members[], cruises[] (inkl. days[]), items[], attachments[]}` |
+| GET | `/trips/:id` | viewer | `TripDetail` = `{trip, role, archived, members[], cruises[] (inkl. days[]), items[], attachments[]}` |
+| PUT / DELETE | `/trips/:id/archive` | viewer | Reise **für mich** archivieren bzw. zurückholen (seit 0.18.0). Andere Mitglieder sehen sie weiter |
+| POST | `/trips/archive` | viewer | `{tripIds: [...], archived?: true}` mehrere auf einmal (alle müssen eigene Reisen sein, sonst 404) |
 | PATCH | `/trips/:id` | editor | Teil-Update |
 | DELETE | `/trips/:id` | owner | inkl. Dokumente |
 | GET | `/trips/:id/timeline` | viewer | Phasen + Puffer-Warnungen (siehe unten) |
 | GET | `/trips/:id/costs` | viewer | Kostenübersicht (siehe „Kosten“ unten) |
 | PUT | `/trips/:id/members/:userId` | owner | `{role: owner\|editor\|viewer}`, fügt hinzu oder ändert |
 | DELETE | `/trips/:id/members/:userId` | owner / selbst | entfernen bzw. Reise verlassen |
+
+**Archiv:** je Mitglied. Eine archivierte Reise erscheint in der Liste mit `archived: true`, löst für diese Person keine Erinnerungen und keinen Sperrbildschirm aus und soll in der App nicht offline vorgehalten werden. Gelöscht wird nichts.
 
 **Sync:** `trip.updatedAt` ändert sich bei jeder Änderung an der Reise, ihren Einträgen,
 Kreuzfahrten, Dokumenten oder Mitgliedern. Clients vergleichen `GET /trips` mit ihrem Cache und

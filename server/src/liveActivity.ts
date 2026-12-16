@@ -181,7 +181,7 @@ export async function runLiveActivityTick({ db, apns, defaultTz }: { db: DB; apn
     const prefs = readSettings(db, row.user_id).notifications;
     if (!prefs.enabled || !prefs.lockScreen) continue;
     const running = new Set((db.prepare("SELECT trip_id FROM live_activities WHERE kind = 'update' AND user_id = ?").all(row.user_id) as Row[]).map((r) => r.trip_id));
-    const trips = db.prepare('SELECT trip_id FROM trip_members WHERE user_id = ?').all(row.user_id) as Row[];
+    const trips = db.prepare('SELECT trip_id FROM trip_members WHERE user_id = ? AND archived_at IS NULL').all(row.user_id) as Row[];
     for (const { trip_id: tripId } of trips) {
       if (running.has(tripId)) continue;
       const steps = tripSteps(db, tripId, defaultTz);
