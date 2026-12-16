@@ -156,7 +156,7 @@ enum OrtAuswahl {
             suche.append(OrtSuchtext(art: .ort, text: "Cruise Terminal \(port)\(land)"))
             suche.append(OrtSuchtext(art: .ort, text: "Hafen \(port)\(land)"))
         }
-        let text = ["Einschiffung", feld("Kabine", cruise?.cabin), allAboard.map { "Alle an Bord \($0)" }]
+        let text = ["Einschiffung", feld("Kabine", cruise?.cabin), allAboard.map { "Alle an Bord \(ShipClock.both($0, offset: cd.shipOffset))" }]
         return OrtKandidat(id: "\(prefix)day-\(cd.id)", tripId: trip.id, titel: "🚢 \(schiff)",
                            text: text.compactMap { $0 }.joined(separator: " · "), suche: suche, radius: 1500,
                            zeit: bis, tz: tz, ab: tagBeginn, bis: bis)

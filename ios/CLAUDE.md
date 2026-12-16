@@ -223,3 +223,10 @@ Dateien je Reise im Cache: `ResponseCache.perTripPrefixes`. Tests `ShipPackingTe
 API `PUT/DELETE /trips/:id/archive`, `POST /trips/archive`; Tests `ArchiveTests.swift`). Liste mit Bereich „Archiv“ und Hinweis „seit über einem
 Monat vorbei“, Menü „…“ der Reise für alle Rollen. Offline, Widget und Erinnerungen nur für `TripArchive.isActive` (laufend/kommend, nicht
 archiviert); `AppSession.keepsOffline` speichert keine Dateien archivierter Reisen, `ResponseCache.removeTrip` löscht sie beim Archivieren.
+
+**Neu in 0.13.0** (Build 14, Auftrag in `ios/Auftraege/AUFTRAG-0.13.0.md`): Dokumente offline (`OfflineDocs.swift`: `OfflineDocsLogic` rein,
+`OfflineDocStore` in Application Support/`docs/` mit `docs.json`, `OfflineDocsController` an `AppSession.offlineDocs`, nur ohne teure Verbindung
+außer Einstellung `docsCellular`). Reine Logik in `TripExtras.swift` (`ShipClock`, `ReadinessLogic`, `InterviewLogic`, `SearchLogic` mit
+Offline-Suche, `CopyLogic`, `StatsLogic`, `EmergencyLogic`), Ansichten in `TripExtrasViews.swift`; `WalletPass` in `DocumentLogic.swift` (auch
+Teilen-Erweiterung). Notfall-Cache `emergency-<id>.json`. Kurzbefehl „Notfall“ in `QuickActions.swift` mit eigenem `SceneDelegate` (über
+`configurationForConnecting`, `AppDelegate.shared`). Teilen-Erweiterung: Aktivierungsregel als Prädikat. Tests `ExtrasTests.swift`.

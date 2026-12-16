@@ -213,6 +213,8 @@ nonisolated struct NotificationPrefs: Codable, Equatable {
     var checkin: Bool? = nil
     var flightStatus: Bool? = nil
     var lockScreen: Bool? = nil
+    /// Seit Server 0.19.0.
+    var readiness: Bool? = nil
 }
 
 nonisolated struct UserSettings: Decodable {

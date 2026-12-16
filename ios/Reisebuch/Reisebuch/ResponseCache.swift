@@ -24,7 +24,7 @@ enum ResponseCache {
     }
 
     /// Dateien je Reise: <präfix><id>.json; beim Aufräumen der Liste mit berücksichtigt.
-    static let perTripPrefixes = ["timeline-", "trip-", "costs-", "flight-status-", "weather-", "packing-"]
+    static let perTripPrefixes = ["timeline-", "trip-", "costs-", "flight-status-", "weather-", "packing-", "emergency-"]
 
     static func file(_ prefix: String, _ tripId: String) -> String {
         prefix + String(timelineFile(tripId).dropFirst("timeline-".count))
@@ -32,6 +32,7 @@ enum ResponseCache {
 
     static func weatherFile(_ tripId: String) -> String { file("weather-", tripId) }
     static func packingFile(_ tripId: String) -> String { file("packing-", tripId) }
+    static func emergencyFile(_ tripId: String) -> String { file("emergency-", tripId) }
 
     static func flightStatusFile(_ tripId: String) -> String {
         "flight-status-" + String(timelineFile(tripId).dropFirst("timeline-".count))

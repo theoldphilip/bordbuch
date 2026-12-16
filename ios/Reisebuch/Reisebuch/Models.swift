@@ -131,6 +131,8 @@ nonisolated struct CruiseDay: Codable, Identifiable, Hashable {
     let tender: Bool?
     let notes: String?
     let infos: [Info]?
+    /// Bordzeit minus Ortszeit in Minuten (seit Server 0.19.0); nil = gleich.
+    var shipOffset: Int? = nil
 }
 
 // MARK: - Eintrag

@@ -342,6 +342,8 @@ struct ReminderSettingsView: View {
                    hint: "Bei Flügen 24 h vor Abflug (oder wann der Check-in laut Buchung öffnet, Angabe „Online-Check-in ab“ im Flug).")
             toggle("Live-Flugstatus: Verspätung, Annullierung", n.flightStatus ?? true, key: "flightStatus",
                    hint: "Ab 15 Minuten Verspätung und bei jeder Änderung um 15 Minuten. Nur wenn der Admin den Flugstatus eingerichtet hat.")
+            toggle("Bereit für die Reise?", n.readiness ?? true, key: "readiness",
+                   hint: "7 Tage und 1 Tag vor der Abreise um 9 Uhr, nur wenn noch etwas offen ist (Hinweise, Zahlungen, Vorschläge, Packliste).")
             toggle("Sperrbildschirm am Reisetag", n.lockScreen ?? true, key: "lockScreen",
                    hint: "Nächster Schritt mit Countdown, Gate und Verspätung auf dem Sperrbildschirm und in der Dynamic Island. Startet 3 h vor dem ersten Termin.")
             if (n.lockScreen ?? true) && !LiveActivityController.activitiesEnabled {
@@ -543,6 +545,7 @@ struct DeviceSettingsView: View {
             } footer: {
                 Text("Laufende und kommende Reisen sind ohne Netz lesbar. Abmelden löscht die Offline-Daten.")
             }
+            offlineDocsSection
             certificateSection
         }
         .navigationTitle("Dieses Gerät")
@@ -555,6 +558,39 @@ struct DeviceSettingsView: View {
         .confirmationDialog("Das Zertifikat aus Reisebuch entfernen? Auf der Syno und auf den Geräten bleibt es unberührt.",
                             isPresented: $confirmRemove, titleVisibility: .visible) {
             Button("Entfernen", role: .destructive) { Task { await removeCert() } }
+        }
+    }
+
+    @State private var docsBusy = false
+    @State private var confirmDocsClear = false
+
+    /// Offline-Dokumente (0.13.0): Speicherbedarf, jetzt alle laden, löschen, Mobilfunk.
+    @ViewBuilder
+    private var offlineDocsSection: some View {
+        let docs = session.offlineDocs
+        Section {
+            LabeledContent("Speicherbedarf", value: OfflineDocsLogic.sizeText(docs.totalSize))
+            Toggle("Dokumente auch über Mobilfunk laden", isOn: Binding(get: { docs.allowCellular }, set: { docs.allowCellular = $0 }))
+            Button {
+                Task {
+                    docsBusy = true
+                    await docs.sync(session: session, force: true)
+                    docsBusy = false
+                }
+            } label: {
+                if docsBusy || docs.running { HStack { ProgressView(); Text("Lädt \(docs.loading.count > 0 ? "…" : "")") } } else { Text("Jetzt alle laden") }
+            }
+            .disabled(docsBusy || docs.running)
+            Button("Offline-Dokumente löschen", role: .destructive) { confirmDocsClear = true }
+                .disabled(docs.totalSize == 0)
+        } header: {
+            Text("Offline-Dokumente")
+        } footer: {
+            Text("Vor der Abreise einmal mit WLAN öffnen: dann sind alle Unterlagen auch auf See ohne Internet da. Geladen werden die Dokumente laufender und kommender Reisen, ohne Archiv.")
+        }
+        .confirmationDialog("Alle Offline-Dokumente auf diesem iPhone löschen? Auf dem Server bleiben sie.", isPresented: $confirmDocsClear,
+                            titleVisibility: .visible) {
+            Button("Löschen", role: .destructive) { docs.clear() }
         }
     }
 

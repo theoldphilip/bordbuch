@@ -24,6 +24,8 @@ struct ItemDetailView: View {
     @State private var confirmDelete = false
     @State private var deleteError: String?
     @State private var deleting = false
+    @State private var passItem: PassItem?
+    @State private var passError: String?
 
     init(item: Item, warnings: [TimelineWarning], tripRole: String? = nil, onChanged: @escaping () async -> Void = {},
          edit: EditContext? = nil, live: FlightLive? = nil) {
@@ -36,6 +38,13 @@ struct ItemDetailView: View {
     }
 
     private var canEdit: Bool { edit?.canEdit == true }
+
+    /// Bordkarten (.pkpass) an diesem Eintrag (0.13.0).
+    private var walletPasses: [Attachment] {
+        let tripId = item.tripId ?? edit?.tripId ?? ""
+        return (session.cachedTripDetail(tripId: tripId)?.attachments ?? [])
+            .filter { $0.itemId == item.id && WalletPass.isPass(filename: $0.filename, mime: $0.mime) }
+    }
 
     /// Reisetag-Abfrage nur für Flug, Zug, Mietwagen, wenn der Server sie anbietet und man in der Reise bearbeiten darf.
     private var showsPlaceLookup: Bool {
@@ -57,6 +66,20 @@ struct ItemDetailView: View {
                     }
                 }
                 .padding(.vertical, 2)
+            }
+            let passes = walletPasses
+            if !passes.isEmpty {
+                Section {
+                    ForEach(passes) { a in
+                        Button("Zu Wallet hinzufügen", systemImage: "wallet.pass") {
+                            Task {
+                                do { passItem = PassItem(pass: try await WalletLoader.pass(a, session: session)) }
+                                catch { passError = "Wallet: \(SaveError.text(error))" }
+                            }
+                        }
+                    }
+                    if let passError { Text(passError).foregroundStyle(.red) }
+                }
             }
 
             if item.type == "flight", let live { LiveFlightSection(live: live) }
@@ -129,6 +152,7 @@ struct ItemDetailView: View {
             }
         }
         .navigationTitle(type.label)
+        .sheet(item: $passItem) { p in AddPassSheet(pass: p.pass) }
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if canEdit {
@@ -279,6 +303,9 @@ struct CruiseDayDetailView: View {
                     LabeledContent("Alle an Bord") {
                         Text(v).bold().foregroundStyle(.orange)
                     }
+                }
+                if let ship = ShipClock.line(allAboard: day.allAboard, offset: day.shipOffset) {
+                    Text(ship).bold().foregroundStyle(.orange)
                 }
                 if day.tender == true { LabeledContent("Hafen", value: "Tenderhafen") }
                 if let zone = Fmt.zoneLabel(day.timezone, on: day.date) {

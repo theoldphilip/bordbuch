@@ -112,6 +112,9 @@ final class ShareModel {
                 if let f = await loadImage(provider) { files.append(f) }
             } else if provider.hasItemConformingToTypeIdentifier(UTType.pdf.identifier) {
                 if let f = await loadFile(provider, type: .pdf) { files.append(f) }
+            } else if provider.hasItemConformingToTypeIdentifier(WalletPass.uti), let type = UTType(WalletPass.uti) {
+                // Bordkarte für Wallet (0.13.0): Endung .pkpass sicherstellen, sonst erkennt die App sie nicht.
+                if let f = await loadFile(provider, type: type) { files.append(SharedFile(url: f.url, filename: WalletPass.filename(f.filename))) }
             } else if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)
                         || provider.hasItemConformingToTypeIdentifier(UTType.data.identifier)
                         && !provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {

@@ -24,10 +24,70 @@ struct TripListView: View {
 
     @State private var archiveOpen = false
     @State private var busy = false
+    @State private var query = ""
 
     private var today: String { Fmt.todayISO() }
 
     private var sections: TripArchive.Sections { TripArchive.sections(trips, today: today) }
+
+    @ViewBuilder
+    private var tripSections: some View {
+        let sec = sections
+        if !sec.upcoming.isEmpty {
+            Section {
+                ForEach(sec.upcoming) { trip in
+                    NavigationLink(value: trip) { TripRow(trip: trip) }
+                }
+            }
+        }
+        if !sec.past.isEmpty {
+            Section {
+                if !sec.old.isEmpty {
+                    HStack {
+                        Text(TripArchive.oldHint(sec.old.count)).font(.subheadline).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Ins Archiv") { Task { await archive(sec.old.map(\.id), true) } }
+                            .buttonStyle(.bordered).disabled(busy)
+                    }
+                }
+                ForEach(sec.past) { trip in
+                    NavigationLink(value: trip) { TripRow(trip: trip) }
+                        .swipeActions(edge: .trailing) {
+                            Button("Archivieren", systemImage: "archivebox") { Task { await archive([trip.id], true) } }
+                                .tint(.indigo)
+                        }
+                }
+            } header: {
+                Text("Vergangen")
+            }
+        }
+        if !sec.archived.isEmpty {
+            Section {
+                DisclosureGroup("Archiv (\(sec.archived.count))", isExpanded: $archiveOpen) {
+                    Text(TripArchive.archiveNote).font(.footnote).foregroundStyle(.secondary)
+                    ForEach(sec.archived) { trip in
+                        NavigationLink(value: trip) { TripRow(trip: trip) }
+                        .swipeActions(edge: .trailing) {
+                            Button("Zurückholen", systemImage: "tray.and.arrow.up") { Task { await archive([trip.id], false) } }
+                                .tint(.green)
+                        }
+                        .contextMenu {
+                            Button("Zurückholen", systemImage: "tray.and.arrow.up") { Task { await archive([trip.id], false) } }
+                        }
+                    }
+                }
+            }
+        }
+        if !trips.isEmpty { StatsSection() }
+    }
+
+    /// Treffer der Suche: Reise öffnen (bei Dokument den Reiter Dokumente).
+    private func openHit(_ h: SearchHit) {
+        guard let trip = trips.first(where: { $0.id == h.tripId }) else { return }
+        query = ""
+        session.pendingHit = h.kind == "item" || h.kind == "document" ? h : nil
+        path = [trip]
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -46,53 +106,13 @@ struct TripListView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                let sec = sections
-                if !sec.upcoming.isEmpty {
-                    Section {
-                        ForEach(sec.upcoming) { trip in
-                            NavigationLink(value: trip) { TripRow(trip: trip) }
-                        }
-                    }
-                }
-                if !sec.past.isEmpty {
-                    Section {
-                        if !sec.old.isEmpty {
-                            HStack {
-                                Text(TripArchive.oldHint(sec.old.count)).font(.subheadline).foregroundStyle(.secondary)
-                                Spacer()
-                                Button("Ins Archiv") { Task { await archive(sec.old.map(\.id), true) } }
-                                    .buttonStyle(.bordered).disabled(busy)
-                            }
-                        }
-                        ForEach(sec.past) { trip in
-                            NavigationLink(value: trip) { TripRow(trip: trip) }
-                                .swipeActions(edge: .trailing) {
-                                    Button("Archivieren", systemImage: "archivebox") { Task { await archive([trip.id], true) } }
-                                        .tint(.indigo)
-                                }
-                        }
-                    } header: {
-                        Text("Vergangen")
-                    }
-                }
-                if !sec.archived.isEmpty {
-                    Section {
-                        DisclosureGroup("Archiv (\(sec.archived.count))", isExpanded: $archiveOpen) {
-                            Text(TripArchive.archiveNote).font(.footnote).foregroundStyle(.secondary)
-                            ForEach(sec.archived) { trip in
-                                NavigationLink(value: trip) { TripRow(trip: trip) }
-                                .swipeActions(edge: .trailing) {
-                                    Button("Zurückholen", systemImage: "tray.and.arrow.up") { Task { await archive([trip.id], false) } }
-                                        .tint(.green)
-                                }
-                                .contextMenu {
-                                    Button("Zurückholen", systemImage: "tray.and.arrow.up") { Task { await archive([trip.id], false) } }
-                                }
-                            }
-                        }
-                    }
+                if !query.isEmpty {
+                    SearchResultsView(query: query) { openHit($0) }
+                } else {
+                    tripSections
                 }
             }
+            .searchable(text: $query, prompt: "Buchungsnummer, Hotel, Hafen, Dokument …")
             .overlay {
                 if !loaded && errorText == nil { ProgressView() }
             }
@@ -136,6 +156,7 @@ struct TripListView: View {
             }
             .onChange(of: session.tripsVersion) { _, _ in
                 if let cached = session.cachedTrips() { trips = cached.value }
+                openPendingTrip()
             }
             .refreshable { await load() }
             .task {

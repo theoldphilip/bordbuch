@@ -844,6 +844,7 @@ struct CruiseDayFormView: View {
     @State private var departure: String?
     @State private var allAboard: String?
     @State private var tender: Bool
+    @State private var shipOffset: Int
     @State private var notes: String
     @State private var infos: [Info]
     @State private var error: String?
@@ -865,6 +866,7 @@ struct CruiseDayFormView: View {
         _departure = State(initialValue: day?.departure)
         _allAboard = State(initialValue: day?.allAboard)
         _tender = State(initialValue: day?.tender ?? false)
+        _shipOffset = State(initialValue: day?.shipOffset ?? 0)
         _notes = State(initialValue: day?.notes ?? "")
         _infos = State(initialValue: day?.infos ?? [])
     }
@@ -901,14 +903,17 @@ struct CruiseDayFormView: View {
                         OptionalTimeField(label: labels.arrival, time: $arrival)
                         OptionalTimeField(label: labels.departure, time: $departure)
                         if let l = labels.allAboard { OptionalTimeField(label: l, time: $allAboard) }
+                        Picker("Bordzeit", selection: $shipOffset) {
+                            ForEach(ShipClock.offsets, id: \.self) { m in Text(ShipClock.label(m)).tag(m) }
+                        }
                         if kind != "disembarkation" { Toggle("Tenderhafen (Ausbooten)", isOn: $tender) }
                     } header: {
                         Text("Hafen (Ortszeit)")
                     } footer: {
                         if kind == "disembarkation" {
-                            Text("„Von Bord bis“ ist nur das Limit oder dein Slot, wenn die Abreise über die Reederei läuft. Bei eigener Abreise rechnet die App ab 06:00 (oder 30 Min. nach Ankunft des Schiffs).")
+                            Text("„Von Bord bis“ ist nur das Limit oder dein Slot, wenn die Abreise über die Reederei läuft. Bei eigener Abreise rechnet die App ab 06:00 (oder 30 Min. nach Ankunft des Schiffs). Bordzeit: wenn die Uhr an Bord anders geht als im Hafen; die Zeiten oben sind Ortszeit.")
                         } else {
-                            Text("„Alle an Bord“ steht im Tagesprogramm an Bord.")
+                            Text("„Alle an Bord“ steht im Tagesprogramm an Bord. Bordzeit: wenn die Uhr an Bord anders geht als im Hafen; die Zeiten oben sind Ortszeit, die App zeigt beide.")
                         }
                     }
                 }
@@ -949,6 +954,7 @@ struct CruiseDayFormView: View {
             "departure": isSea ? .null : EditMerge.text(departure),
             "allAboard": isSea || kind == "disembarkation" ? .null : EditMerge.text(allAboard),
             "tender": .bool(!isSea && kind != "disembarkation" && tender),
+            "shipOffset": isSea || shipOffset == 0 ? .null : .number(Double(shipOffset)),
             "notes": EditMerge.text(notes),
             "infos": EditMerge.infos(infos),
         ]
@@ -961,6 +967,7 @@ struct CruiseDayFormView: View {
                     "country": EditMerge.text(d.country), "timezone": EditMerge.text(d.timezone),
                     "arrival": EditMerge.text(d.arrival), "departure": EditMerge.text(d.departure),
                     "allAboard": EditMerge.text(d.allAboard), "tender": .bool(d.tender ?? false),
+                    "shipOffset": d.shipOffset.map { .number(Double($0)) } ?? .null,
                     "notes": EditMerge.text(d.notes), "infos": EditMerge.infos(d.infos ?? []),
                 ]
                 let changed = EditMerge.changed(original: old, new: body)

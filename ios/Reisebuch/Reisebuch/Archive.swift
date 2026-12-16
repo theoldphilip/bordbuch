@@ -9,7 +9,7 @@
 
 import Foundation
 
-enum TripArchive {
+nonisolated enum TripArchive {
     /// Unbekanntes `archived` (älterer Server) = nicht archiviert.
     static func isArchived(_ t: TripSummary) -> Bool { t.archived == true }
 
@@ -101,7 +101,7 @@ extension AppSession {
         } else {
             try await call { try await $0.setArchived(tripIds: tripIds, archived) }
         }
-        if archived { for id in tripIds { ResponseCache.removeTrip(id) } }
+        if archived { for id in tripIds { ResponseCache.removeTrip(id); offlineDocs.removeTrip(id) } }
         _ = try? await fetchTrips()
     }
 }

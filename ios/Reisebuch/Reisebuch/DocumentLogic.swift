@@ -203,6 +203,7 @@ nonisolated enum Upload {
     static func mime(for filename: String) -> String {
         let ext = (filename as NSString).pathExtension.lowercased()
         if ext == "eml" { return "message/rfc822" }  // iOS kennt die Endung nicht
+        if ext == "pkpass" { return WalletPass.mime }
         return UTType(filenameExtension: ext)?.preferredMIMEType ?? "application/octet-stream"
     }
 
@@ -239,6 +240,22 @@ nonisolated enum Upload {
 
     static func fileSize(_ url: URL) -> Int {
         (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+    }
+}
+
+// MARK: - Wallet (0.13.0, auch in der Teilen-Erweiterung)
+
+nonisolated enum WalletPass {
+    static let mime = "application/vnd.apple.pkpass"
+    static let uti = "com.apple.pkpass"
+
+    /// Dateiname mit Endung .pkpass.
+    static func filename(_ name: String) -> String {
+        name.lowercased().hasSuffix(".pkpass") ? name : "\(name).pkpass"
+    }
+
+    static func isPass(filename: String, mime: String?) -> Bool {
+        filename.lowercased().hasSuffix(".pkpass") || mime?.lowercased() == Self.mime
     }
 }
 

@@ -42,9 +42,14 @@ struct DocumentsView: View {
 
     struct ReviewTarget: Identifiable { let id: String }
 
-    init(edit: EditContext, itemTitles: [String: String], initial: [Attachment]) {
+    /// Dokument, das gleich geöffnet werden soll (Suchtreffer).
+    let openId: String?
+    @State private var passItem: PassItem?
+
+    init(edit: EditContext, itemTitles: [String: String], initial: [Attachment], openId: String? = nil) {
         self.edit = edit
         self.itemTitles = itemTitles
+        self.openId = openId
         _attachments = State(initialValue: initial)
     }
 
@@ -71,7 +76,12 @@ struct DocumentsView: View {
                         }
                 }
             } footer: {
-                if edit.canEdit && !visible.isEmpty { Text("Zum Löschen nach links wischen.") }
+                VStack(alignment: .leading, spacing: 4) {
+                    if edit.canEdit && !visible.isEmpty { Text("Zum Löschen nach links wischen.") }
+                    if !visible.isEmpty {
+                        Text("Vor der Abreise einmal mit WLAN öffnen: dann sind alle Unterlagen auch auf See ohne Internet da.")
+                    }
+                }
             }
         }
         .toolbar {
@@ -84,6 +94,10 @@ struct DocumentsView: View {
         }
         .refreshable { await reload() }
         .task { await adoptTitleIfNeeded() }
+        .task {
+            if let openId, let a = attachments.first(where: { $0.id == openId }) { await open(a) }
+        }
+        .sheet(item: $passItem) { p in AddPassSheet(pass: p.pass) }
         .task(id: DocumentStatus.anyPending(attachments)) {
             // Solange etwas gelesen wird und die Liste sichtbar ist: alle 5 s neu laden.
             while DocumentStatus.anyPending(attachments) && !Task.isCancelled {
@@ -131,8 +145,21 @@ struct DocumentsView: View {
                     }
                 }
                 Spacer()
-                if loadingId == a.id { ProgressView() }
+                if loadingId == a.id || session.offlineDocs.loading.contains(a.id) {
+                    ProgressView()
+                } else if session.offlineDocs.isOffline(a) {
+                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(.green).accessibilityLabel("offline verfügbar")
+                }
             }
+        }
+        if session.offlineDocs.loading.contains(a.id) {
+            Text("wird geladen").font(.caption).foregroundStyle(.secondary)
+        } else if session.offlineDocs.isOffline(a) {
+            Text("offline verfügbar").font(.caption).foregroundStyle(.green)
+        }
+        if WalletPass.isPass(filename: a.filename, mime: a.mime) {
+            Button("Zu Wallet hinzufügen", systemImage: "wallet.pass") { Task { await addToWallet(a) } }
+                .font(.subheadline)
         }
         if a.analysisStatus == "done" {
             Button("Vorschläge prüfen") { reviewId = ReviewTarget(id: a.id) }
@@ -156,15 +183,28 @@ struct DocumentsView: View {
         _ = await TitleAdoption.run(session: session, edit: edit, suggestion: view.suggestedTripTitle)
     }
 
-    /// Mit Token laden, in einen eigenen temporären Ordner legen und mit Quick Look zeigen.
+    private func addToWallet(_ a: Attachment) async {
+        errorText = nil
+        do {
+            passItem = PassItem(pass: try await WalletLoader.pass(a, session: session))
+        } catch {
+            errorText = "Wallet: \(SaveError.text(error))"
+        }
+    }
+
+    /// Offline-Kopie nehmen, sonst mit Token laden; in einen eigenen temporären Ordner legen und mit Quick Look zeigen.
     private func open(_ a: Attachment) async {
         errorText = nil
         loadingId = a.id
         defer { loadingId = nil }
         do {
-            let data = try await session.call { try await $0.downloadAttachment(id: a.id) }
             let url = DocumentUploader.tempURL(a.filename)
-            try data.write(to: url, options: .completeFileProtection)
+            if session.offlineDocs.isOffline(a), let local = OfflineDocStore.localURL(a.id) {
+                try FileManager.default.copyItem(at: local, to: url)
+            } else {
+                let data = try await session.call { try await $0.downloadAttachment(id: a.id) }
+                try data.write(to: url, options: .completeFileProtection)
+            }
             previewURL = url
         } catch {
             errorText = SaveError.text(error)

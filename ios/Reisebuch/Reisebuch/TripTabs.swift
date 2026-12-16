@@ -95,6 +95,8 @@ struct CostsTabView: View {
     let onOpenCruise: () -> Void
     /// Ändert sich bei jeder Änderung der Reise; dann neu laden.
     let version: String
+    /// Kosten-Interview öffnen (nur Bearbeiter, 0.13.0).
+    var onInterview: (() -> Void)? = nil
 
     @State private var costs: TripCosts?
     @State private var savedAt: Date?
@@ -107,6 +109,9 @@ struct CostsTabView: View {
         List {
             if offline, let savedAt { OfflineBanner(savedAt: savedAt) }
             if let errorText { Section { Label(errorText, systemImage: "exclamationmark.triangle").foregroundStyle(.red) } }
+            if let onInterview, !offline {
+                Section { Button("💶 Kosten-Interview: fehlende Preise nacheinander erfassen") { onInterview() } }
+            }
             if let costs {
                 content(costs)
             } else if errorText == nil {

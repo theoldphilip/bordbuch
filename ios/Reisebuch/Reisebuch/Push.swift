@@ -217,6 +217,8 @@ final class PushController {
 /// durch Antippen einer Nachricht schon da sind.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     static let refreshTaskId = "de.theoldphilip.Reisebuch.refresh"
+    /// Für den Szenen-Delegate (Kurzbefehl „Notfall“); SwiftUI legt den Delegate genau einmal an.
+    private(set) static weak var shared: AppDelegate?
 
     let session = AppSession()
     lazy var push = PushController(session: session)
@@ -228,6 +230,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        Self.shared = self
         session.onLocalLogout = { [weak self] in
             self?.push.reset()
             self?.places.reset()
@@ -282,6 +285,14 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func didEnterBackground() {
         scheduleRefresh()
         Task { await places.plan() }
+    }
+
+    /// Eigener Szenen-Delegate nur für den Kurzbefehl auf dem App-Symbol.
+    func application(_ application: UIApplication, configurationForConnecting connectingSceneSession: UISceneSession,
+                     options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let config = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        config.delegateClass = SceneDelegate.self
+        return config
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {

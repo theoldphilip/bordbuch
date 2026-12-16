@@ -44,10 +44,16 @@ final class AppSession {
     private(set) var tripsVersion = 0
     /// Reise, die geöffnet werden soll (Antippen des Widgets, reisebuch://trip/<id>); die Reiseliste setzt sie zurück.
     var pendingTripId: String?
+    /// Reise, deren Notfall-Seite gleich offen sein soll (Kurzbefehl auf dem App-Symbol, 0.13.0).
+    var pendingEmergencyTripId: String?
+    /// Suchtreffer, den die geöffnete Reise zeigen soll (Eintrag oder Dokument).
+    var pendingHit: SearchHit?
     /// Wird beim lokalen Abmelden gerufen (auch nach 401), z. B. um den Schalter für Mitteilungen zurückzusetzen.
     @ObservationIgnored var onLocalLogout: (() -> Void)?
     /// Wird gerufen, wenn neue Daten im Zwischenspeicher liegen (Erinnerungen am Ort neu planen).
     @ObservationIgnored var onCacheChanged: (() -> Void)?
+    /// Dokumente offline (0.13.0).
+    let offlineDocs = OfflineDocsController()
 
     var isLoggedIn: Bool { token != nil }
 
@@ -126,7 +132,9 @@ final class AppSession {
         Keychain.deleteToken()
         SharedStore.clear()
         ResponseCache.clear()
+        offlineDocs.clear()
         WidgetFeed.clear()
+        QuickActions.update(trips: [])
         token = nil
         isAdmin = false
         userId = nil
@@ -206,6 +214,7 @@ final class AppSession {
             for (id, l) in cachedFlightStatus(tripId: trip.id)?.flights ?? [:] { live[id] = l }
         }
         WidgetFeed.publish(WidgetFeed.termine(pairs, now: now, live: live), now: now)
+        QuickActions.update(trips: trips)
         onCacheChanged?()
     }
 
@@ -253,6 +262,20 @@ final class AppSession {
         cachedTrips()?.value.first(where: { $0.id == tripId }).map { !TripArchive.isArchived($0) } ?? true
     }
 
+    func cachedEmergency(tripId: String) -> Cached<Emergency>? {
+        guard let entry = ResponseCache.load(ResponseCache.emergencyFile(tripId)),
+              let e = try? APIClient.decode(Emergency.self, from: entry.data) else { return nil }
+        return Cached(value: e, savedAt: entry.savedAt)
+    }
+
+    /// Notfall-Seite laden und für offline speichern (0.13.0).
+    @discardableResult
+    func fetchEmergency(tripId: String) async throws -> Emergency {
+        let result = try await call { try await $0.emergencyRaw(tripId: tripId) }
+        if keepsOffline(tripId) { ResponseCache.save(result.data, as: ResponseCache.emergencyFile(tripId)) }
+        return result.emergency
+    }
+
     /// Laufende und kommende Reisen mit gespeichertem Ablauf (und Detail, falls vorhanden).
     func cachedActiveTrips(now: Date = Date()) -> [(trip: TripSummary, timeline: Timeline, detail: TripDetail?)] {
         guard isLoggedIn, let trips = cachedTrips()?.value else { return [] }
@@ -288,12 +311,15 @@ final class AppSession {
                 group.addTask { [self] in
                     let timeline = try? await self.fetchTimeline(tripId: id)
                     _ = try? await self.fetchTripDetail(tripId: id)
+                    _ = try? await self.fetchEmergency(tripId: id)
                     if let timeline, TimelineFlights.has(timeline) { _ = try? await self.fetchFlightStatus(tripId: id) }
                 }
             }
             for _ in 0..<min(5, ids.count) { addNext() }
             while await group.next() != nil { addNext() }
         }
+        // Dokumente der Reisen offline holen (nur WLAN, außer erlaubt).
+        await offlineDocs.sync(session: self)
     }
 }
 
@@ -304,7 +330,7 @@ nonisolated enum TimelineFlights {
     }
 }
 
-enum TripDates {
+nonisolated enum TripDates {
     /// Vergangen ist eine Reise, deren letzter Tag vor heute liegt. Reisen ohne Daten zählen als kommend.
     static func isPast(_ t: TripSummary, today: String) -> Bool {
         guard let end = t.effectiveEndDate ?? t.effectiveStartDate else { return false }

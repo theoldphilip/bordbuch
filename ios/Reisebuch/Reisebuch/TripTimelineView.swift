@@ -28,6 +28,14 @@ struct TripTimelineView: View {
     @State private var actionError: String?
     /// Nach „Archivieren“/„Aus dem Archiv“ in dieser Ansicht.
     @State private var archivedNow: Bool?
+    @State private var showInterview = false
+    @State private var showCopy = false
+    @State private var showEmergency = false
+    @State private var reportFile: SharedFile?
+    @State private var reportBusy = false
+    /// Aus der Suche: Eintrag bzw. Dokument öffnen.
+    @State private var hitItem: Item?
+    @State private var docToOpen: String?
     @State private var reviewDoc: DocumentsView.ReviewTarget?
     @State private var showTripReview = false
     @State private var tab: TripTab = .timeline
@@ -128,11 +136,11 @@ struct TripTimelineView: View {
                 CruiseTabView(detail: detail, edit: edit, itemsPerDay: itemsPerDay(timeline))
             case .costs:
                 CostsTabView(edit: edit, items: itemMap(timeline), onOpenCruise: { tab = .cruise },
-                             version: timeline.updatedAt ?? "")
+                             version: timeline.updatedAt ?? "", onInterview: edit.canEdit ? { showInterview = true } : nil)
             case .packing:
                 PackingTabView(tripId: trip.id, members: detail?.members ?? [], canEdit: edit.canEdit)
             case .docs:
-                DocumentsView(edit: edit, itemTitles: itemTitles(timeline), initial: detail?.attachments ?? [])
+                DocumentsView(edit: edit, itemTitles: itemTitles(timeline), initial: detail?.attachments ?? [], openId: docToOpen)
                     .id(detail?.attachments?.map(\.id).joined() ?? "")
             case .share:
                 ShareTabView(tripId: trip.id, members: detail?.members ?? [], myRole: role, onChanged: { await load() },
@@ -190,6 +198,10 @@ struct TripTimelineView: View {
             ViewModeRow(locked: locked(timeline), onUnlock: { confirmUnlock = true },
                         onLock: { session.unlockedTrips.remove(trip.id) })
         }
+        if !started(timeline) && !isArchived {
+            ReadinessSection(tripId: trip.id, version: timeline.updatedAt ?? "", attachments: detail?.attachments ?? [],
+                             onGo: { go($0) })
+        }
         WarningsSection(warnings: timeline.warnings, canAck: isEditor, onAck: { key, ack in await self.ack(key, ack) })
         ForEach(Array(timeline.phases.enumerated()), id: \.offset) { _, phase in
             PhaseSection(phase: phase, context: context)
@@ -220,7 +232,24 @@ struct TripTimelineView: View {
             .sheet(item: $reviewDoc) { target in
                 if let timeline { DocReviewView(attachmentId: target.id, edit: editContext(timeline)) { Task { await load() } } }
             }
+            .sheet(isPresented: $showInterview) {
+                CostInterviewView(tripId: trip.id, items: timeline.map(itemMap) ?? [:]) { await load() }
+            }
+            .sheet(isPresented: $showCopy) {
+                CopyTripView(tripId: trip.id, title: detail?.trip?.title ?? trip.title) { newId in
+                    session.pendingTripId = newId
+                }
+            }
+            .sheet(isPresented: $showEmergency) { EmergencyView(tripId: trip.id) }
+            .sheet(item: $reportFile) { f in ActivitySheet(items: [f.url]) }
             .onChange(of: session.pendingDocumentId) { _, _ in openPendingDocument() }
+            .onChange(of: session.pendingEmergencyTripId) { _, _ in openPendingEmergency() }
+            .onAppear { openPendingEmergency() }
+            .onChange(of: timeline?.updatedAt) { _, _ in openPendingHit() }
+            .navigationDestination(item: $hitItem) { item in
+                ItemDetailView(item: item, warnings: [], tripRole: role, onChanged: { await load() },
+                               edit: timeline.map(editContext), live: flightLive[item.id])
+            }
     }
 
     private func dialogs(_ content: some View) -> some View {
@@ -315,35 +344,39 @@ struct TripTimelineView: View {
                     .accessibilityLabel("Bearbeiten entsperren")
             }
         }
-        if canEditNow || showsArchive {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    if canEditNow {
-                        Button("Reise bearbeiten", systemImage: "pencil") { showTripForm = true }
-                        ForEach(detail?.cruises ?? []) { c in
-                            Button("Kreuzfahrt \(c.shipName ?? "") bearbeiten", systemImage: "ferry") { cruiseToEdit = c }
-                            Button("Reisetag hinzufügen (\(c.shipName ?? "Kreuzfahrt"))", systemImage: "calendar.badge.plus") {
-                                cruiseForNewDay = c
-                            }
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Button("🆘 Notfall") { showEmergency = true }
+                if canEditNow { Button("💶 Kosten-Interview") { showInterview = true } }
+                Button(reportBusy ? "Rückblick wird erstellt …" : "🖨️ Rückblick (PDF)") { Task { await makeReport() } }
+                    .disabled(reportBusy)
+                Button("📋 Als Vorlage") { showCopy = true }
+                if canEditNow {
+                    Divider()
+                    Button("Reise bearbeiten", systemImage: "pencil") { showTripForm = true }
+                    ForEach(detail?.cruises ?? []) { c in
+                        Button("Kreuzfahrt \(c.shipName ?? "") bearbeiten", systemImage: "ferry") { cruiseToEdit = c }
+                        Button("Reisetag hinzufügen (\(c.shipName ?? "Kreuzfahrt"))", systemImage: "calendar.badge.plus") {
+                            cruiseForNewDay = c
                         }
                     }
-                    if showsArchive {
-                        Divider()
-                        if isArchived {
-                            Button("Aus dem Archiv", systemImage: "tray.and.arrow.up") { Task { await setArchived(false) } }
-                        } else {
-                            Button("Archivieren", systemImage: "archivebox") { Task { await setArchived(true) } }
-                        }
-                    }
-                    if canEditNow && isOwner {
-                        Divider()
-                        Button("Reise löschen", systemImage: "trash", role: .destructive) { confirmDeleteTrip = true }
-                    }
-                } label: {
-                    Image(systemName: "ellipsis.circle")
                 }
-                .accessibilityLabel("Weitere Aktionen")
+                if showsArchive {
+                    Divider()
+                    if isArchived {
+                        Button("Aus dem Archiv", systemImage: "tray.and.arrow.up") { Task { await setArchived(false) } }
+                    } else {
+                        Button("Archivieren", systemImage: "archivebox") { Task { await setArchived(true) } }
+                    }
+                }
+                if canEditNow && isOwner {
+                    Divider()
+                    Button("Reise löschen", systemImage: "trash", role: .destructive) { confirmDeleteTrip = true }
+                }
+            } label: {
+                Image(systemName: "ellipsis.circle")
             }
+            .accessibilityLabel("Weitere Aktionen")
         }
         if canEditNow && tab == .timeline {
             ToolbarItem(placement: .topBarTrailing) {
@@ -366,6 +399,48 @@ struct TripTimelineView: View {
     private var showsArchive: Bool {
         let last = timeline?.phases.flatMap(\.days).last?.date ?? trip.effectiveEndDate ?? trip.effectiveStartDate
         return TripArchive.showsMenu(archived: isArchived, lastDate: last, today: Fmt.todayISO())
+    }
+
+    /// Sprung aus dem Bereit-Check (wie onGo in Trip.tsx).
+    private func go(_ target: String?) {
+        switch ReadinessLogic.jump(target, tabs: tabs) {
+        case .interview: showInterview = true
+        case .review: showTripReview = true
+        case .tab(let t): tab = t
+        }
+    }
+
+    /// Suchtreffer dieser Reise zeigen, sobald der Ablauf da ist.
+    private func openPendingHit() {
+        guard let h = session.pendingHit, h.tripId == trip.id, let timeline else { return }
+        session.pendingHit = nil
+        if h.kind == "document" {
+            docToOpen = h.id
+            tab = .docs
+        } else if let item = itemMap(timeline)[h.id] {
+            hitItem = item
+        }
+    }
+
+    /// Kurzbefehl „Notfall“ auf dem App-Symbol.
+    private func openPendingEmergency() {
+        guard session.pendingEmergencyTripId == trip.id else { return }
+        session.pendingEmergencyTripId = nil
+        showEmergency = true
+    }
+
+    /// Rückblick vom Server als PDF, danach das Teilen-Menü.
+    private func makeReport() async {
+        actionError = nil
+        reportBusy = true
+        defer { reportBusy = false }
+        do {
+            let html = try await session.call { try await $0.reportHTML(tripId: trip.id) }
+            let url = try await ReportPDF().make(html: html, baseURL: session.client?.baseURL, title: detail?.trip?.title ?? trip.title)
+            reportFile = SharedFile(url: url)
+        } catch {
+            actionError = "Rückblick: \(SaveError.text(error))"
+        }
     }
 
     private func setArchived(_ value: Bool) async {
@@ -781,6 +856,9 @@ struct CruiseDaySummary: View {
                         .padding(.vertical, 2)
                         .background(Capsule().strokeBorder(Color.secondary))
                 }
+            }
+            if let ship = ShipClock.line(allAboard: day.allAboard, offset: day.shipOffset) {
+                Text(ship).font(.subheadline.bold()).foregroundStyle(.orange)
             }
         }
     }

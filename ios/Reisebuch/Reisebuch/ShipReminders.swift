@@ -28,6 +28,8 @@ struct SchiffZiel: Equatable, Identifiable {
     /// Ab hier ist man an Land (Ankunft, sonst Tagesbeginn).
     let ab: Date
     let tz: String
+    /// Bordzeit minus Ortszeit (0.13.0); nur für die Texte, gerechnet wird in Ortszeit.
+    var shipOffset: Int? = nil
 }
 
 enum SchiffAuswahl {
@@ -66,7 +68,7 @@ enum SchiffAuswahl {
             ?? NowLogic.instant(cd.date, tz: tz, dateOnlyAsEnd: false) ?? aa
         return SchiffZiel(id: "\(prefix)\(cd.id)", dayId: cd.id, tripId: trip.id, port: port,
                           suche: [OrtSuchtext(art: .ort, text: "Cruise Terminal \(port)\(land)"), OrtSuchtext(art: .ort, text: "Hafen \(port)\(land)")],
-                          allAboard: aa, tender: cd.tender == true, ab: start, tz: tz)
+                          allAboard: aa, tender: cd.tender == true, ab: start, tz: tz, shipOffset: cd.shipOffset)
     }
 
     /// Ortsdienst nur zwischen Ankunft und Alle an Bord.
@@ -128,7 +130,7 @@ enum SchiffRechnung {
     static func texte(ziel: SchiffZiel, fahrzeit: TimeInterval, mode: String, fallback: Bool, lead: Int, sofort: Bool)
         -> (title: String, body: String) {
         let min = LosgehRechnung.minuten(fahrzeit)
-        let aa = NowLogic.clock(ziel.allAboard, tz: ziel.tz)
+        let aa = ShipClock.both(NowLogic.clock(ziel.allAboard, tz: ziel.tz), offset: ziel.shipOffset)
         let tender = ziel.tender ? " Tender: 30 min mehr eingerechnet." : ""
         if sofort {
             return ("⚠️ Jetzt los zum Schiff", "\(min) min Fahrt (\(modusKurz(mode, fallback: fallback))), Alle an Bord \(aa).\(tender)")
