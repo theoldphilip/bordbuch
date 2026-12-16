@@ -10,9 +10,9 @@ import { HttpError, newId, nowIso } from '../util.ts';
 export function insertDay(db: DB, cruiseId: string, d: CruiseDayInput): string {
   const id = newId();
   db.prepare(
-    `INSERT INTO cruise_days (id, cruise_id, date, kind, port_name, country, timezone, arrival, departure, all_aboard, tender, notes, infos)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(id, cruiseId, d.date, d.kind, d.portName, d.country, d.timezone, d.arrival, d.departure, d.allAboard, d.tender ? 1 : 0, d.notes, JSON.stringify(d.infos));
+    `INSERT INTO cruise_days (id, cruise_id, date, kind, port_name, country, timezone, arrival, departure, all_aboard, tender, ship_offset, notes, infos)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(id, cruiseId, d.date, d.kind, d.portName, d.country, d.timezone, d.arrival, d.departure, d.allAboard, d.tender ? 1 : 0, d.shipOffset ?? null, d.notes, JSON.stringify(d.infos));
   return id;
 }
 
@@ -117,8 +117,8 @@ export function registerCruiseRoutes(app: FastifyInstance, { db }: Ctx) {
     tx(db, () => {
       db.prepare(
         `UPDATE cruise_days SET date = ?, kind = ?, port_name = ?, country = ?, timezone = ?, arrival = ?, departure = ?,
-                all_aboard = ?, tender = ?, notes = ?, infos = ? WHERE id = ?`,
-      ).run(d.date, d.kind, d.portName, d.country, d.timezone, d.arrival, d.departure, d.allAboard, d.tender ? 1 : 0, d.notes, JSON.stringify(d.infos), req.params.dayId);
+                all_aboard = ?, tender = ?, ship_offset = ?, notes = ?, infos = ? WHERE id = ?`,
+      ).run(d.date, d.kind, d.portName, d.country, d.timezone, d.arrival, d.departure, d.allAboard, d.tender ? 1 : 0, d.shipOffset ?? null, d.notes, JSON.stringify(d.infos), req.params.dayId);
       touchTrip(db, row.trip_id);
     });
     return cruiseDayFromRow(dayRow(db, req.params.dayId));

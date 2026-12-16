@@ -6,7 +6,7 @@
 import type { Cruise, Item } from './model.ts';
 import type { UserSettings } from './schemas.ts';
 import { placeInfo } from './place.ts';
-import { formatDuration, needOf, toInstant, type Need, type Pace } from './timeline.ts';
+import { formatDuration, needOf, shipTime, toInstant, type Need, type Pace } from './timeline.ts';
 
 export interface Reminder {
   /** Identifies this reminder for this event time, so it is sent once. */
@@ -66,7 +66,7 @@ export function buildReminders(input: {
           fireAt: eventAt - need.used,
           eventAt,
           title: `⚓ Alle an Bord in ${formatDuration(need.used)}`,
-          body: `${d.portName ?? 'Hafen'}: Alle an Bord um ${time} (Ortszeit).${note(need)}`,
+          body: `${d.portName ?? 'Hafen'}: Alle an Bord um ${time} (Ortszeit${d.shipOffset ? `, ${shipTime(time, d.shipOffset)} Bordzeit` : ''}).${note(need)}`,
           tripId,
           url,
         });

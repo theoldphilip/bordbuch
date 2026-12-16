@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { failedText, runImport, type ImportInput } from '../aiImport.ts';
 import { KindPicker } from '../components/KindPicker.tsx';
 import { InputCollector } from '../components/InputCollector.tsx';
+import { TripSearch, TripStats } from '../components/Overview.tsx';
 import { api, errorMessage } from '../api.ts';
 import { daysUntil, fmtRange, todayIso, tripKindInfo } from '../format.ts';
 import type { TripDetail, TripSummary, TripKind } from '../types.ts';
@@ -81,6 +82,7 @@ export function TripsPage() {
         <button className="btn btn-primary" onClick={() => setCreating(true)}>+ Neue Reise</button>
       </div>
       <ErrorBox error={error} />
+      {trips.length > 0 && <TripSearch />}
       {trips.length === 0 && (
         <Empty icon="🧭" title="Noch keine Reisen">
           <p>Lege deine erste Reise an – mit An- und Abreise, Übernachtung, Parkplatz und Kreuzfahrt.</p>
@@ -116,6 +118,7 @@ export function TripsPage() {
           </section>
         </details>
       )}
+      {trips.length > 0 && <TripStats />}
       {creating && <NewTripModal onClose={() => setCreating(false)} />}
     </div>
   );

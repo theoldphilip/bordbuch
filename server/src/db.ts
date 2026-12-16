@@ -242,6 +242,10 @@ const migrations: string[] = [
   -- Archive per member: an archived trip is hidden from this person's list, widget and reminders; the others still see it.
   ALTER TABLE trip_members ADD COLUMN archived_at TEXT;
   `,
+  `
+  -- Ship's time: minutes the clock on board differs from local time in port (on board = local + offset). NULL = same.
+  ALTER TABLE cruise_days ADD COLUMN ship_offset INTEGER;
+  `,
 ];
 
 export function openDb(file: string): DB {

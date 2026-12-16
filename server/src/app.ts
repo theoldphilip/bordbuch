@@ -27,6 +27,7 @@ import type { Extractor } from './ai/types.ts';
 import { buildChain, chainExtractor, defaultFactory, PROVIDER_LABEL, type ChainMember, type ExtractorFactory } from './ai/providers.ts';
 import { registerAiConfigRoutes, registerAiUsageRoutes } from './routes/aiConfig.ts';
 import { registerPackingRoutes, registerWeatherRoutes } from './routes/packing.ts';
+import { registerExtraRoutes, runReadinessTick } from './routes/extras.ts';
 import { monthKey, monthUsage, readPriceSettings, setUsageSink, writeUsage } from './ai/usage.ts';
 import { deliverToUser } from './push.ts';
 import { createAeroDataBox, DEFAULT_HOST, readFlightConfig, type FlightDataClient, type FlightDataConfig } from './flightdata.ts';
@@ -216,6 +217,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
   registerAiUsageRoutes(app, ctx);
   registerPackingRoutes(app, ctx);
   registerWeatherRoutes(app, ctx);
+  registerExtraRoutes(app, ctx);
 
   // Web app (PWA) with SPA fallback.
   const webDir = config.webDir;
@@ -239,6 +241,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
         ticking = true;
         runReminderTick({ db, config, sender, apns })
           .then(() => runLiveActivityTick({ db, apns, defaultTz: config.defaultTz }))
+          .then(() => runReadinessTick({ db, defaultTz: config.defaultTz, senders: { sender, apns }, aiReview: typeof ai.current()?.review === 'function' }))
           .catch((err) => app.log.warn({ err }, 'Erinnerungen fehlgeschlagen'))
           .finally(() => (ticking = false));
       }, 30_000)

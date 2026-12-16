@@ -96,11 +96,13 @@ export const notificationInput = z.object({
   flightStatus: z.boolean().default(true),
   /** Live Activity on the iPhone lock screen on travel days (started by the server via push-to-start). */
   lockScreen: z.boolean().default(true),
+  /** "Ready for the trip?": 7 days and 1 day before, when something is still open. */
+  readiness: z.boolean().default(true),
 });
 export const userSettingsInput = z.object({
   pace: paceInput.default({ enabled: false, factor: 1.5, extraMinutes: 0 }),
   notifications: notificationInput.default({
-    enabled: false, boarding: true, boardingLead: 60, excursion: true, excursionLead: 45, transport: true, transportLead: 90, flightLead: 180, infoChange: true, checkin: true, flightStatus: true, lockScreen: true,
+    enabled: false, boarding: true, boardingLead: 60, excursion: true, excursionLead: 45, transport: true, transportLead: 90, flightLead: 180, infoChange: true, checkin: true, flightStatus: true, lockScreen: true, readiness: true,
   }),
 });
 export type UserSettings = z.infer<typeof userSettingsInput>;
@@ -191,6 +193,8 @@ export const cruiseDayInput = z.object({
   departure: optTime,
   allAboard: optTime,
   tender: z.boolean().default(false),
+  /** Ship's time minus local time in minutes (e.g. 60 = the clock on board is one hour ahead); null = same. */
+  shipOffset: z.number().int().min(-720).max(720).refine((v) => v % 15 === 0, 'In Schritten von 15 Minuten').nullish().transform((v) => (v ? v : null)),
   notes: optText(5000),
   infos: infoList,
 });

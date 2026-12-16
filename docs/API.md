@@ -117,7 +117,8 @@ laden nur geänderte Reisen neu.
 | PATCH | `/cruise-days/:id` | Tag ändern |
 | DELETE | `/cruise-days/:id` | Tag löschen |
 
-`CruiseDay`: `{date, kind: embarkation|port|sea|disembarkation, portName?, country?, timezone?, arrival?, departure?, allAboard?, tender, notes?}`
+`CruiseDay`: `{date, kind: embarkation|port|sea|disembarkation, portName?, country?, timezone?, arrival?, departure?, allAboard?, tender, shipOffset?, notes?}`.
+`shipOffset` (seit 0.19.0): Bordzeit minus Ortszeit in Minuten (Vielfache von 15, `null` = gleich). Alle Zeiten des Tages bleiben **Ortszeit**; Clients zeigen zusätzlich die Bordzeit (`allAboard + shipOffset`). Der Puffer-Check meldet einen Hinweis `ship_time`, die Erinnerung „Alle an Bord“ nennt beide Zeiten, der Sperrbildschirm zeigt `place: "Bordzeit 18:30"`
 Bei `disembarkation` bedeutet `departure` „von Bord bis“.
 
 ### Einträge
@@ -389,6 +390,20 @@ Zwischenspeicher 3 h.
 | PUT | `/ai/usage/settings` | `{prices?: {anthropic?\|openai?\|gemini?: {input, output, search?} \| null}, monthlyBudget?: number \| null}`. Preise in $ je Mio. Tokens bzw. je 1000 Websuchen. Claude hat eingebaute Listenpreise |
 
 Bei 80 % und 100 % des Monatsbudgets bekommen Admins je einmal eine Mitteilung („💸 KI-Budget …“, `url` `/settings/ki`).
+
+### Rund um die Reise (seit 0.19.0)
+
+| Methode | Pfad | Rolle | Beschreibung |
+|---|---|---|---|
+| GET | `/trips/:id/readiness` | viewer | „Bereit für die Reise?“: `{start, daysLeft, points: [{code, level: error\|warning\|info, title, text, count, target}]}`. `target` sagt, wohin der Client springt: `timeline`, `costs`, `interview`, `docs`, `packing`, `review`, `cruise`. Mitteilung 7 Tage und 1 Tag vor Beginn um 09:00, nur bei `error`/`warning` und `notifications.readiness` |
+| GET | `/trips/:id/costs/interview` | viewer | Kosten-Interview: `{questions: [{target: item\|cruise, id, type, title, date, missing: [cost, currency, paymentStatus, dueDate], current, provider, confirmation}]}` nach Datum. Antworten mit `PATCH /items/:id` bzw. `/cruises/:id`. „In anderem Preis enthalten“ = `details.costIncluded: true` (zählt dann nicht als „ohne Preis“) |
+| GET | `/search?q=` | – | Suche in allen eigenen Reisen inkl. Archiv (ab 2 Zeichen): `{hits: [{tripId, tripTitle, archived, kind: trip\|item\|cruise\|day\|document\|packing, id, title, snippet, date}]}`, höchstens 60 |
+| POST | `/trips/:id/copy` | viewer | Als Vorlage: `{title, startDate, packing?}` → 201 `{tripId, trip}`. Alle Daten um den Abstand verschoben; Preise, Zahlungen, Buchungsnummern, Ortsfelder (Gate …), Sitz/Zimmer, Kabine, Dokumente und Mitglieder nicht kopiert; Packliste ohne Haken |
+| GET | `/stats` | – | Statistik über alle eigenen Reisen: `{trips, kinds, nights, cruiseNights, seaDays, hotelNights, flights, trains, ports, countries[], topPorts[], byYear: [{year, trips, nights, costs: {CUR: total}}]}` |
+| GET | `/trips/:id/emergency` | viewer | Notfall-Seite: `{ships: [{shipName, cruiseLine, cabin, bookingRef}], sections: [{title, subtitle, infos[]}], bookings: [{title, provider, confirmation}]}` (Infos der Art `emergency` und `phone`) |
+| GET | `/trips/:id/report` | viewer | Rückblick als vollständige HTML-Seite (`text/html`) zum Drucken oder als PDF sichern: Route, Ablauf, Kosten je Währung |
+
+**Wallet:** Eine Bordkarte als `.pkpass` wird wie jedes Dokument hochgeladen (`POST /trips/:id/attachments`); `GET /attachments/:id` liefert sie mit ihrem MIME-Typ (`application/vnd.apple.pkpass`). Die iPhone-App bietet „Zu Wallet hinzufügen“.
 
 ### Kosten
 

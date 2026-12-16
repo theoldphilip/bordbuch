@@ -12,7 +12,7 @@ import { loadCruises, loadItems, loadTrip, type Cruise, type Item } from './mode
 import { placeInfo } from './place.ts';
 import type { ApnsSender } from './apns.ts';
 import { readSettings } from './settings.ts';
-import { toInstant } from './timeline.ts';
+import { shipTime, toInstant } from './timeline.ts';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -80,7 +80,7 @@ export function tripSteps(db: DB, tripId: string, defaultTz: string): Step[] {
         steps.push({ ...base, icon: '🚢', title: `Einschiffung ${c.shipName}`, time: t, at: toInstant(`${d.date}T${t}`, tz), startLabel: d.arrival ? 'Check-in' : 'Alle an Bord', endLabel: '', place: [d.portName, c.cabin ? `Kabine ${c.cabin}` : null].filter(Boolean).join(' · ') || null });
       }
       if (d.kind === 'port' && d.allAboard) {
-        steps.push({ ...base, icon: '⚓', title: d.portName ?? 'Hafen', time: d.allAboard, at: toInstant(`${d.date}T${d.allAboard}`, tz), startLabel: 'Alle an Bord', endLabel: '' });
+        steps.push({ ...base, icon: '⚓', title: d.portName ?? 'Hafen', time: d.allAboard, at: toInstant(`${d.date}T${d.allAboard}`, tz), startLabel: 'Alle an Bord', endLabel: '', place: d.shipOffset ? `Bordzeit ${shipTime(d.allAboard, d.shipOffset)}` : null });
       }
       if (d.kind === 'disembarkation' && d.departure) {
         steps.push({ ...base, icon: '🧳', title: `Ausschiffung ${c.shipName}`, time: d.departure, at: toInstant(`${d.date}T${d.departure}`, tz), startLabel: 'Von Bord bis', endLabel: '' });

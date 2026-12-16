@@ -300,7 +300,19 @@ export function buildTimeline(cruises: Cruise[], items: Item[], defaultTz: strin
     }
   }
 
-  return { phases, warnings: computeWarnings(windows, items, dayById, itemTz, dayTz, pace) };
+  const warnings = computeWarnings(windows, items, dayById, itemTz, dayTz, pace);
+  // Ship's time differs from local time: easy to miss "all aboard" when the watch shows the other time.
+  for (const d of dayById.values()) {
+    if (!d.shipOffset || d.kind === 'sea') continue;
+    const ref = d.allAboard ?? d.departure;
+    warnings.push({
+      level: 'info',
+      code: 'ship_time',
+      cruiseDayId: d.id,
+      message: `${d.portName ?? 'Hafen'}: Bordzeit weicht ab (${shipOffsetText(d.shipOffset)}).${ref ? ` ${d.allAboard ? 'Alle an Bord' : 'Abfahrt'} ${ref} Ortszeit = ${shipTime(ref, d.shipOffset)} Bordzeit.` : ''} Uhr am Handy zeigt die Ortszeit.`,
+    });
+  }
+  return { phases, warnings };
 }
 
 // ---------------------------------------------------------------------------
@@ -744,4 +756,18 @@ function stopWarnings(
     });
   }
   return warnings;
+}
+
+/** "Bordzeit +1 h", "Bordzeit −30 min" */
+export function shipOffsetText(min: number): string {
+  const sign = min > 0 ? '+' : '−';
+  const a = Math.abs(min);
+  return `Bordzeit ${sign}${a % 60 === 0 ? `${a / 60} h` : a >= 60 ? `${Math.floor(a / 60)} h ${a % 60} min` : `${a} min`}`;
+}
+
+/** Local "HH:MM" shifted by the ship's offset. */
+export function shipTime(hhmm: string, offset: number): string {
+  const [h, m] = hhmm.split(':').map(Number) as [number, number];
+  const t = (((h * 60 + m + offset) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
 }

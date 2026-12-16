@@ -184,6 +184,13 @@ export function NotificationSettings() {
             <small className="muted">Nächster Schritt mit Countdown, Gate und Verspätung auf dem Sperrbildschirm und in der Dynamic Island. Startet 3 h vor dem ersten Termin.</small>
           </div>
           <div className="notify-rule">
+            <label className="check">
+              <input type="checkbox" checked={n.readiness} onChange={(e) => patch({ readiness: e.target.checked })} />
+              Bereit für die Reise?
+            </label>
+            <small className="muted">7 Tage und 1 Tag vor der Abreise um 9 Uhr, nur wenn noch etwas offen ist (Hinweise, Zahlungen, Vorschläge, Packliste).</small>
+          </div>
+          <div className="notify-rule">
             <span className="field-label">Abflug</span>
             <select value={n.flightLead} onChange={(e) => patch({ flightLead: Number(e.target.value) })} aria-label="Vorlauf Abflug">
               {[...new Set([...LEADS, n.flightLead])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{m >= 60 && m % 60 === 0 ? `${m / 60} h` : `${m} min`} vorher</option>)}

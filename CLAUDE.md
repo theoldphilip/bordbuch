@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 16.12.2026, App-Version 0.18.0, Datenbank-Stand 14, 214 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 16.12.2026, App-Version 0.19.0, Datenbank-Stand 15, 222 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -175,7 +175,10 @@ Flugstatus sparsamer für AeroDataBox Basic (Philips Plan: 400 API-Einheiten/Mon
 Bereich „Live-Flugstatus“ „API-Einheiten“ statt „Abfragen“ und „(AeroDataBox)“ an der Live-Zeile, beim nächsten iOS-Auftrag mitgeben. · 0.17 Packliste (`routes/packing.ts`, Vorlagen, KI-Vorschlag `ai/packing.ts`, abhaken für alle Mitglieder), Wetter
 (`weather.ts`, Open-Meteo, Ort je Tag aus Hafen/Station/Hotel/Ziel), KI-Verbrauch (`ai/usage.ts`, Tabelle `ai_usage`, Claude-Preise eingebaut, ChatGPT/Gemini vom
 Admin, Budget-Mitteilung bei 80/100 %); PDF-Doku auf 0.17 nachgezogen (Kapitel „Die iPhone-App“). · 0.18 Archiv je Mitglied (`trip_members.archived_at`, `PUT/DELETE /trips/:id/archive`,
-`POST /trips/archive`; keine Erinnerungen und kein Sperrbildschirm für archivierte Reisen; Web: Hinweis nach 30 Tagen, Bereich „Archiv“). Details in der
+`POST /trips/archive`; keine Erinnerungen und kein Sperrbildschirm für archivierte Reisen; Web: Hinweis nach 30 Tagen, Bereich „Archiv“). · 0.19 (`extras.ts`, `routes/extras.ts`):
+Bordzeit (`cruise_days.ship_offset`, Zeiten bleiben Ortszeit, Hinweis `ship_time`), „Bereit für die Reise?“ (`/readiness`, Mitteilung 7 und 1 Tag vorher
+09:00, `notifications.readiness`), Kosten-Interview (`/costs/interview`, `details.costIncluded`), Suche (`/search`), Vorlage (`/copy`), Statistik (`/stats`),
+Notfall (`/emergency`), Rückblick (`/report`, HTML zum Drucken/PDF). Details in der
 Tabelle „Seit der ersten Fassung neu“ des PDFs und in `git log`.
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
@@ -204,7 +207,8 @@ Tabelle „Seit der ersten Fassung neu“ des PDFs und in `git log`.
    Danach bestellt: `ios/AUFTRAG-0.11.0.md` Zurück zum Schiff (Ortsdienst „wesentliche Ortswechsel“, Erlaubnis „Immer“ optional), Wetter,
    Packliste mit Offline-Haken, KI-Verbrauch, Texte „API-Einheiten“/„(AeroDataBox)“; braucht Server 0.17.0. Kalender-Abo will Philip nicht.
    0.11.0/0.11.1 geliefert (0.11.1 neu signiert, Profile mit 3 Geräten: zweites Familien-iPhone, Entwicklermodus dort eingeschaltet).
-   Ad-hoc-Profile laufen am 01.11.2027 ab: vorher neu signieren lassen. Danach bestellt: `ios/AUFTRAG-0.12.0.md` Archiv (braucht Server 0.18.0). Ideen-Sammlung: `docs/IDEEN.md`.
+   Ad-hoc-Profile laufen am 01.11.2027 ab: vorher neu signieren lassen. Danach bestellt: `ios/AUFTRAG-0.12.0.md` Archiv (braucht Server 0.18.0). Danach `ios/AUFTRAG-0.13.0.md`: Offline-Dokumente,
+   Bordzeit, Bereit-Check, Kosten-Interview, Suche, Vorlage, Rückblick-PDF, Statistik, Wallet, Notfall offline (braucht Server 0.19.0). Ideen-Sammlung: `docs/IDEEN.md`.
    Philip will **keine Prüfung im Simulator** in den Aufträgen (nur Build und Unit-Tests). Philip installiert IPAs selbst mit
    `scripts/mint/reisebuch-ipa.sh`.
 4. Kleinere Wünsche: Dokument an mehrere Einträge hängen, „automatisch übernehmen wenn sicher“, Bordzeit vs. Ortszeit, Packliste (siehe README-Roadmap).
@@ -263,5 +267,5 @@ nach 5 Minuten Verspätung nicht mehr gesendet.
 ## 10. Erste Schritte in einer neuen Sitzung
 
 1. `git pull`, diese Datei und `README.md` lesen, `git log --oneline -10` ansehen.
-2. `npm run install:all`, `cd server && npm test` (sollte 214 grün sein), `cd web && npm run build`.
-3. Philip begrüßen, kurz den Stand nennen (Server 0.18.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.
+2. `npm run install:all`, `cd server && npm test` (sollte 222 grün sein), `cd web && npm run build`.
+3. Philip begrüßen, kurz den Stand nennen (Server 0.19.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.

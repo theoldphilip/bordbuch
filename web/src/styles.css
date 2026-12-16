@@ -545,3 +545,24 @@ a.btn { text-decoration: none; }
 .archive-hint { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; color: var(--muted); font-size: 0.9rem; }
 .archive summary { cursor: pointer; }
 .archive-item { display: grid; gap: 4px; min-width: 0; }
+
+/* Aktionen der Reise, Bereit-Check, Bordzeit, Notfall */
+.trip-actions { display: flex; flex-wrap: wrap; gap: 4px; margin: -4px 0 8px; }
+.readiness { padding: 10px 14px; }
+.readiness-head { appearance: none; background: none; border: 0; padding: 0; width: 100%; display: flex; justify-content: space-between; gap: 8px; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.readiness.has-open { border-left: 4px solid var(--error); }
+.readiness-list { margin-top: 8px; }
+.readiness-list .lvl-error strong { color: var(--error); }
+.link-like { appearance: none; background: none; border: 0; padding: 0; font: inherit; color: var(--primary); cursor: pointer; text-align: left; }
+.ship-time { color: var(--primary); font-weight: 600; }
+.emergency h4 { margin: 8px 0 4px; }
+
+/* Suche und Statistik */
+.trip-search { margin: 0 0 12px; }
+.trip-search input { width: 100%; }
+.search-hits { margin-top: 6px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; }
+.search-hits li a { display: block; padding: 4px 0; color: inherit; text-decoration: none; }
+.stats summary { cursor: pointer; margin-top: 16px; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.stat-tiles div { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px; display: grid; }
+.stat-tiles strong { font-size: 1.3rem; }

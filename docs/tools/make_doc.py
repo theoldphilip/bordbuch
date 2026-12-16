@@ -281,6 +281,15 @@ S += B(['<b>Vorlagen</b>: Grundausstattung, Kreuzfahrt, Städtetrip, Rundreise, 
         '<b>Haken zurücksetzen</b> für die Rückreise.'])
 S += H2('Wetter')
 S += [P('Neben jedem Reisetag steht ab 16 Tagen vorher die Vorhersage: Symbol, Höchst- und Tiefsttemperatur, ab 30 % Regenwahrscheinlichkeit „☔“, und der Ort. Der Ort ergibt sich aus der Reise (Hafen, Station, Stadt des Hotels, Ziel eines Flugs). Quelle ist Open-Meteo; nur Ortsnamen werden dorthin gesendet.')]
+S += H2('Rund um die Reise')
+S += B(['<b>Bereit für die Reise?</b> Über dem Ablauf einer kommenden Reise: was noch offen ist (kritische Hinweise, fällige Zahlungen, fehlende Preise, Vorschläge, Flug ohne Flugnummer, Hafentag ohne „Alle an Bord“, Packliste, Reise-Prüfung). Ein Tipp springt an die Stelle. 7 Tage und 1 Tag vorher um 9 Uhr kommt eine Mitteilung, wenn noch etwas Wichtiges fehlt.',
+        '<b>Kosten-Interview:</b> fragt fehlende Preise, Währung, Zahlungsstand und Fälligkeit Eintrag für Eintrag ab. „In anderem Preis enthalten“ markiert z. B. einen Transfer, der in der Kreuzfahrt inbegriffen ist.',
+        '<b>Bordzeit:</b> Geht die Uhr an Bord anders als im Hafen, trägst du beim Reisetag „Bordzeit ± …“ ein. Alle Zeiten bleiben Ortszeit; Ablauf, Erinnerung und Sperrbildschirm zeigen zusätzlich die Bordzeit („Bordzeit 18:30 = Alle an Bord 17:30 Ortszeit“).',
+        '<b>Notfall:</b> Knopf 🆘 in der Reise: Schiff, Kabine, Notruf- und Telefonnummern, Buchungsnummern; in der iPhone-App auch offline.',
+        '<b>Rückblick:</b> Knopf 🖨️: Route, Ablauf und Kosten als druckbare Seite, zum Drucken oder als PDF sichern.',
+        '<b>Als Vorlage:</b> kopiert eine Reise auf ein neues Datum, ohne Preise, Buchungsnummern, Gate, Kabine, Dokumente und Mitreisende.',
+        '<b>Archiv:</b> Vergangene Reisen archivierst du für dich; sie stehen dann unten unter „Archiv“, lösen nichts mehr aus und bleiben für die anderen sichtbar.',
+        '<b>Suche und Statistik</b> auf der Reiseliste: Buchungsnummer, Hotel, Hafen oder Dokument über alle Reisen finden; Zahlen zu Reisen, Nächten, Häfen, Ländern und Kosten je Jahr.'])
 S += H2('Live-Flugstatus')
 S += [P('Für Flüge mit Flugnummer fragt der Server ab 6 h vor Abflug bei <b>AeroDataBox</b> Verspätung, Terminal, Schalter, Gate und Kofferband ab. Unter dem Flug steht „Live: +45 min, Abflug 10:25 · Stand 07:42 (AeroDataBox)“, rot ab 15 Minuten Verspätung. Neue Angaben trägt der Server in den Flug ein; alle Mitreisenden bekommen dann die Mitteilung „… Laut Live-Flugstatus“. Verspätungen ab 15 min, Annullierung und Umleitung kommen als eigene Mitteilung. Die geplanten Zeiten bleiben stehen.')]
 S += [P('Einrichten: Admin, <i>Einstellungen → Live-Flugstatus</i>, RapidAPI-Schlüssel für AeroDataBox. Eine Abfrage kostet 2 API-Einheiten, ein Flug etwa 40; der Basic-Plan (400 Einheiten) reicht für etwa 9 Flüge im Monat. Die Monatsgrenze (Standard 380) verhindert, dass der Plan überzogen wird.')]
@@ -451,7 +460,7 @@ S += TBL([['Symptom', 'Wahrscheinliche Ursache', 'Lösung'],
 
 # ---------------- 9 Stand ----------------
 S += H1('Stand und Ausblick')
-S += [P('Aktuelle App-Version: <b>%s</b>, Datenbank-Stand 13.' % VERSION + ' Sie steht in den Einstellungen unter „Über Reisebuch“ und auf der Anmeldeseite.')]
+S += [P('Aktuelle App-Version: <b>%s</b>, Datenbank-Stand 15.' % VERSION + ' Sie steht in den Einstellungen unter „Über Reisebuch“ und auf der Anmeldeseite.')]
 S += [Paragraph('<b>Seit der ersten Fassung (0.1.0) neu</b>', body)]
 S += TBL([['Version', 'Neu'],
           ['0.2.0', 'Anzeige der App-Version, „App neu laden“'],
@@ -474,10 +483,12 @@ S += TBL([['Version', 'Neu'],
           ['0.15.0', 'Online-Check-in-Erinnerung; Live-Flugstatus (AeroDataBox)'],
           ['0.16.0 / 0.16.1', 'Sperrbildschirm am Reisetag (Live-Aktivität); Flugstatus sparsam für den Basic-Plan'],
           ['0.17.0', 'Packliste mit Vorlagen und KI-Vorschlag; Wetter je Reisetag; KI-Verbrauch und Budget'],
+          ['0.18.0', 'Archiv je Person'],
+          ['0.19.0', 'Bordzeit, Bereit für die Reise, Kosten-Interview, Suche, Vorlage, Rückblick, Statistik, Notfall-Seite'],
           ['iPhone-App 0.1 – 0.10', 'Lesen und offline, Widget, Push, Erinnerungen am Ort, Bearbeiten, Dokumente und Teilen-Menü, KI-Funktionen, alle Einstellungen, Losgeh-Erinnerung, Sperrbildschirm']], [3.2, 12.8])
 S += [CondPageBreak(6 * cm), Paragraph('<b>Geplant</b>', body)]
 S += TBL([['Geplant', 'Hinweis'],
-          ['Zurück zum Schiff, Packliste und Wetter in der iPhone-App', 'Auftrag 0.11.0 an den Mac'],
+          ['Offline-Dokumente, Wallet und die Neuerungen von 0.19 in der iPhone-App', 'Auftrag 0.13.0 an den Mac'],
           ['Automatisch übernehmen, wenn die KI sicher ist', 'Heute immer mit Prüfung'],
           ['Dokument an mehrere Einträge hängen', 'Heute am ersten Eintrag'],
           ['Bordzeit gegenüber Ortszeit', 'Schiffe stellen die Uhr nicht immer um'],

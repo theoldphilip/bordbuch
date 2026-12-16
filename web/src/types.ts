@@ -66,6 +66,8 @@ export interface CruiseDay {
   departure: string | null;
   allAboard: string | null;
   tender: boolean;
+  /** Ship's time minus local time, minutes */
+  shipOffset?: number | null;
   notes: string | null;
   infos: Info[];
 }
@@ -419,6 +421,7 @@ export interface NotificationPrefs {
   checkin: boolean;
   flightStatus: boolean;
   lockScreen: boolean;
+  readiness: boolean;
 }
 
 export interface UserSettings {

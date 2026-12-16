@@ -1,0 +1,278 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { api, errorMessage } from '../api.ts';
+import type { Info, TripDetail } from '../types.ts';
+import { ErrorBox, Field, Modal } from './ui.tsx';
+
+// ---------------------------------------------------------------------------
+// Ready for the trip?
+// ---------------------------------------------------------------------------
+
+interface ReadinessPoint { code: string; level: 'error' | 'warning' | 'info'; title: string; text: string; count: number; target: string }
+interface Readiness { start: string | null; daysLeft: number | null; points: ReadinessPoint[] }
+
+/** Shown above the timeline of a trip that has not started yet: what is still open, with where to go. */
+export function ReadinessPanel({ tripId, version, onGo }: { tripId: string; version: string; onGo: (target: string) => void }) {
+  const [r, setR] = useState<Readiness | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    api.get<Readiness>(`/api/trips/${tripId}/readiness`).then(setR).catch(() => {});
+  }, [tripId, version]);
+  if (!r || r.daysLeft === null || r.daysLeft < 0) return null;
+  const serious = r.points.filter((p) => p.level !== 'info').length;
+  const when = r.daysLeft === 0 ? 'heute' : r.daysLeft === 1 ? 'morgen' : `in ${r.daysLeft} Tagen`;
+  return (
+    <section className={`card readiness${serious ? ' has-open' : ''}`}>
+      <button className="readiness-head" onClick={() => setOpen(!open)} aria-expanded={open}>
+        <span>{r.points.length === 0 ? '✅' : serious ? '🧳' : '💡'} <strong>Bereit für die Reise?</strong> Abreise {when}</span>
+        <span className="muted">{r.points.length === 0 ? 'alles erledigt' : `${r.points.length} offen`} {open ? '▴' : '▾'}</span>
+      </button>
+      {open && r.points.length > 0 && (
+        <ul className="plain-list readiness-list">
+          {r.points.map((p) => (
+            <li key={p.code} className={`lvl-${p.level}`}>
+              <button className="link-like" onClick={() => onGo(p.target)}>
+                <strong>{p.title}{p.count > 1 ? ` (${p.count})` : ''}</strong>
+              </button>
+              {p.text && <small className="muted"> · {p.text}</small>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Cost interview: one question at a time
+// ---------------------------------------------------------------------------
+
+interface CostQuestion {
+  target: 'item' | 'cruise';
+  id: string;
+  type: string;
+  title: string;
+  date: string | null;
+  missing: ('cost' | 'currency' | 'paymentStatus' | 'dueDate')[];
+  current: { cost: number | null; currency: string | null; paymentStatus: string | null; paidAmount: number | null; dueDate: string | null };
+  provider: string | null;
+  confirmation: string | null;
+}
+
+const STATUS = [['open', 'offen'], ['deposit', 'angezahlt'], ['paid', 'bezahlt']] as const;
+
+export function CostInterview({ detail, onClose, onSaved }: { detail: TripDetail; onClose: () => void; onSaved: () => void }) {
+  const [questions, setQuestions] = useState<CostQuestion[] | null>(null);
+  const [n, setN] = useState(0);
+  const [cost, setCost] = useState('');
+  const [currency, setCurrency] = useState('');
+  const [status, setStatus] = useState('');
+  const [paid, setPaid] = useState('');
+  const [due, setDue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(0);
+
+  useEffect(() => {
+    api.get<{ questions: CostQuestion[] }>(`/api/trips/${detail.trip.id}/costs/interview`).then((r) => setQuestions(r.questions)).catch((e) => setError(errorMessage(e)));
+  }, [detail.trip.id]);
+
+  const q = questions?.[n];
+  const lastCurrency = questions?.map((x) => x.current.currency).find(Boolean) ?? 'EUR';
+  const reset = useCallback((x: CostQuestion | undefined) => {
+    setCost(x?.current.cost != null ? String(x.current.cost) : '');
+    setCurrency(x?.current.currency ?? '');
+    setStatus(x?.current.paymentStatus ?? '');
+    setPaid(x?.current.paidAmount != null ? String(x.current.paidAmount) : '');
+    setDue(x?.current.dueDate ?? '');
+    setError(null);
+  }, []);
+  useEffect(() => reset(q), [q, reset]);
+
+  const next = () => setN((i) => i + 1);
+  const url = (x: CostQuestion) => (x.target === 'cruise' ? `/api/cruises/${x.id}` : `/api/items/${x.id}`);
+  const save = async (body: Record<string, unknown>) => {
+    if (!q) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await api.patch(url(q), body);
+      setSaved((s) => s + 1);
+      next();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const answer = () => {
+    const num = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', '.')));
+    const c = num(cost);
+    if (c !== null && (Number.isNaN(c) || c < 0)) return setError('Bitte einen Betrag eingeben, z. B. 189,50.');
+    void save({
+      cost: c,
+      currency: currency.trim().toUpperCase() || null,
+      paymentStatus: status || null,
+      paidAmount: status === 'deposit' ? num(paid) : null,
+      dueDate: status === 'open' || status === 'deposit' ? due || null : null,
+    });
+  };
+  /** Paid as part of another booking: not asked again, not listed as "without price". */
+  const included = async () => {
+    if (!q || q.target !== 'item') return;
+    const item = detail.items.find((i) => i.id === q.id);
+    await save({ details: { ...(item?.details ?? {}), costIncluded: true } });
+  };
+  const close = () => {
+    if (saved) onSaved();
+    onClose();
+  };
+
+  const kindLabel: Record<string, string> = { cruise: 'Kreuzfahrt', flight: 'Flug', train: 'Zug', bus: 'Bus', ferry: 'Fähre', transfer: 'Transfer', car_rental: 'Mietwagen', parking: 'Parkplatz', hotel: 'Unterkunft', excursion: 'Landausflug' };
+
+  return (
+    <Modal
+      title="Kosten-Interview"
+      onClose={close}
+      footer={
+        q ? (
+          <>
+            <button className="btn btn-ghost" onClick={next} disabled={busy}>Überspringen</button>
+            {q.target === 'item' && q.missing.includes('cost') && <button className="btn" onClick={included} disabled={busy}>In anderem Preis enthalten</button>}
+            <button className="btn btn-primary" onClick={answer} disabled={busy}>Speichern und weiter</button>
+          </>
+        ) : (
+          <button className="btn btn-primary" onClick={close}>Fertig</button>
+        )
+      }
+    >
+      {!questions ? (
+        <p className="muted">Lädt…</p>
+      ) : !q ? (
+        <p>{questions.length === 0 ? 'Alle Kosten sind vollständig.' : `Durch: ${saved} von ${questions.length} beantwortet. Übersprungenes fragt das Interview beim nächsten Mal wieder.`}</p>
+      ) : (
+        <div className="stack">
+          <p className="muted small-print">Frage {n + 1} von {questions.length}</p>
+          <h3 style={{ margin: 0 }}>{kindLabel[q.type] ?? q.type}: {q.title}</h3>
+          <p className="muted">{[q.date?.split('-').reverse().join('.'), q.provider, q.confirmation ? `Buchung ${q.confirmation}` : null].filter(Boolean).join(' · ')}</p>
+          {q.missing.includes('cost') && (
+            <Field label="Was hat das gekostet?">
+              <input inputMode="decimal" autoFocus value={cost} onChange={(e) => setCost(e.target.value)} placeholder="z. B. 189,50" />
+            </Field>
+          )}
+          {(q.missing.includes('currency') || q.missing.includes('cost')) && (
+            <Field label="Währung">
+              <div className="row-buttons">
+                {[...new Set([lastCurrency, 'EUR', 'CHF', 'USD'])].map((c) => <button key={c} type="button" className={`chip${currency === c ? ' active' : ''}`} onClick={() => setCurrency(c)}>{c}</button>)}
+                <input style={{ width: '6em' }} value={currency} onChange={(e) => setCurrency(e.target.value)} placeholder="andere" maxLength={3} />
+              </div>
+            </Field>
+          )}
+          {(q.missing.includes('paymentStatus') || q.missing.includes('cost') || q.missing.includes('dueDate')) && (
+            <Field label="Schon bezahlt?">
+              <div className="row-buttons">
+                {STATUS.map(([v, l]) => <button key={v} type="button" className={`chip${status === v ? ' active' : ''}`} onClick={() => setStatus(v)}>{l}</button>)}
+              </div>
+            </Field>
+          )}
+          {status === 'deposit' && <Field label="Bereits gezahlt"><input inputMode="decimal" value={paid} onChange={(e) => setPaid(e.target.value)} /></Field>}
+          {(status === 'open' || status === 'deposit') && <Field label="Fällig am (optional)"><input type="date" value={due} onChange={(e) => setDue(e.target.value)} /></Field>}
+        </div>
+      )}
+      <ErrorBox error={error} />
+    </Modal>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Copy as template, emergency page, printable review
+// ---------------------------------------------------------------------------
+
+export function CopyTripDialog({ detail, onClose }: { detail: TripDetail; onClose: () => void }) {
+  const navigate = useNavigate();
+  const [title, setTitle] = useState(`${detail.trip.title} (Kopie)`);
+  const [start, setStart] = useState('');
+  const [packing, setPacking] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const copy = async () => {
+    if (!start) return setError('Bitte das neue Startdatum wählen.');
+    setBusy(true);
+    try {
+      const r = await api.post<{ tripId: string }>(`/api/trips/${detail.trip.id}/copy`, { title, startDate: start, packing });
+      navigate(`/trips/${r.tripId}`);
+      onClose();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title="Als Vorlage für eine neue Reise" onClose={onClose} footer={<button className="btn btn-primary" onClick={copy} disabled={busy}>{busy ? 'Kopiert…' : 'Neue Reise anlegen'}</button>}>
+      <p className="muted">Alle Einträge, Route und Zusatzinfos werden auf das neue Datum verschoben. Preise, Zahlungen, Buchungsnummern, Gate, Sitzplätze, Kabine, Dokumente und Mitreisende werden nicht übernommen.</p>
+      <Field label="Name"><input value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
+      <Field label="Erster Tag der neuen Reise"><input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></Field>
+      <label className="check"><input type="checkbox" checked={packing} onChange={(e) => setPacking(e.target.checked)} /> Packliste übernehmen (ohne Haken)</label>
+      <ErrorBox error={error} />
+    </Modal>
+  );
+}
+
+interface Emergency {
+  ships: { shipName: string; cruiseLine: string | null; cabin: string | null; bookingRef: string | null }[];
+  sections: { title: string; subtitle: string | null; infos: Info[] }[];
+  bookings: { title: string; provider: string | null; confirmation: string }[];
+}
+
+export function EmergencyDialog({ tripId, onClose }: { tripId: string; onClose: () => void }) {
+  const [e, setE] = useState<Emergency | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.get<Emergency>(`/api/trips/${tripId}/emergency`).then(setE).catch((x) => setError(errorMessage(x)));
+  }, [tripId]);
+  const tel = (v: string) => `tel:${v.replace(/[^\d+]/g, '')}`;
+  return (
+    <Modal title="🆘 Notfall" onClose={onClose}>
+      <ErrorBox error={error} />
+      {e && (
+        <div className="stack emergency">
+          {e.ships.map((s) => (
+            <p key={s.shipName}><strong>{s.shipName}</strong>{s.cruiseLine ? ` · ${s.cruiseLine}` : ''}{s.cabin ? ` · Kabine ${s.cabin}` : ''}{s.bookingRef ? ` · Buchung ${s.bookingRef}` : ''}</p>
+          ))}
+          {e.sections.length === 0 && <p className="muted">Keine Notruf- oder Telefonnummern an dieser Reise. Die KI ergänzt Notrufnummern des Landes beim Lesen von Buchungen; eigene trägst du als Zusatzinfo ein.</p>}
+          {e.sections.map((s, n) => (
+            <section key={n}>
+              <h4>{s.title}{s.subtitle ? <small className="muted"> · {s.subtitle}</small> : null}</h4>
+              <ul className="plain-list">
+                {s.infos.map((i, m) => (
+                  <li key={m}>
+                    {i.kind === 'emergency' ? '🆘' : '☎️'} {i.label}: <a href={tel(i.value)}>{i.value}</a>
+                    {i.source === 'ai' && <small className="muted"> · KI-Wissen, bitte prüfen</small>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          {e.bookings.length > 0 && (
+            <section>
+              <h4>Buchungsnummern</h4>
+              <ul className="plain-list">{e.bookings.map((b, n) => <li key={n}>{b.title}{b.provider ? ` (${b.provider})` : ''}: <strong>{b.confirmation}</strong></li>)}</ul>
+            </section>
+          )}
+          <p className="muted small-print">Kartensperre (Deutschland, Schweiz): 116 116 · in der iPhone-App auch offline lesbar.</p>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
+/** Opens the printable review (server HTML) in a new window; from there print or save as PDF. */
+export async function openReport(tripId: string): Promise<void> {
+  const win = window.open('', '_blank');
+  const res = await api.raw('GET', `/api/trips/${tripId}/report`);
+  const html = await res.text();
+  const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  if (win) win.location.href = url;
+  else window.location.href = url;
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

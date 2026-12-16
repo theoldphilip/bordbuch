@@ -120,6 +120,7 @@ export function CruiseDayForm({ cruise, day, readOnly, onUnlock, onSubmit, onClo
   const [departure, setDeparture] = useState(day?.departure ?? '');
   const [allAboard, setAllAboard] = useState(day?.allAboard ?? '');
   const [tender, setTender] = useState(day?.tender ?? false);
+  const [shipOffset, setShipOffset] = useState<number>(day?.shipOffset ?? 0);
   const [notes, setNotes] = useState(day?.notes ?? '');
   const [infos, setInfos] = useState(day?.infos ?? []);
   const [error, setError] = useState<string | null>(null);
@@ -153,6 +154,7 @@ export function CruiseDayForm({ cruise, day, readOnly, onUnlock, onSubmit, onClo
       departure: isSea ? null : departure || null,
       allAboard: isSea || kind === 'disembarkation' ? null : allAboard || null,
       tender: !isSea && tender,
+      shipOffset: isSea ? null : shipOffset || null,
       notes: notes || null,
       infos: infos.filter((i) => i.label.trim() && i.value.trim()),
     };
@@ -222,6 +224,13 @@ export function CruiseDayForm({ cruise, day, readOnly, onUnlock, onSubmit, onClo
             <Field label={lArr}><input type="time" value={arrival} onChange={(e) => setArrival(e.target.value)} /></Field>
             <Field label={lDep} hint={kind === 'disembarkation' ? 'Nur das Limit oder dein Slot, wenn die Abreise über die Reederei läuft. Bei eigener Abreise rechnet die App ab 06:00 (oder 30 Min. nach Ankunft des Schiffs).' : undefined}><input type="time" value={departure} onChange={(e) => setDeparture(e.target.value)} onBlur={suggestAllAboard} /></Field>
             {lAll && <Field label={lAll} hint="Steht im Tagesprogramm an Bord"><input type="time" value={allAboard} onChange={(e) => setAllAboard(e.target.value)} /></Field>}
+            <Field label="Bordzeit" hint="Wenn die Uhr an Bord anders geht als im Hafen. Die Zeiten oben sind Ortszeit; die App zeigt beide.">
+              <select value={shipOffset} onChange={(e) => setShipOffset(Number(e.target.value))}>
+                {[-180, -120, -90, -60, -30, 0, 30, 60, 90, 120, 180].map((m) => (
+                  <option key={m} value={m}>{m === 0 ? 'wie Ortszeit' : `${m > 0 ? '+' : '−'}${Math.abs(m) % 60 ? `${Math.abs(m) / 60} h`.replace('.5', ',5') : `${Math.abs(m) / 60} h`} gegenüber Ortszeit`}</option>
+                ))}
+              </select>
+            </Field>
             {kind !== 'disembarkation' && (
               <label className="check">
                 <input type="checkbox" checked={tender} onChange={(e) => setTender(e.target.checked)} />

@@ -36,6 +36,8 @@ export interface CruiseDay {
   departure: string | null;
   allAboard: string | null;
   tender: boolean;
+  /** Ship's time minus local time, minutes; null = same */
+  shipOffset?: number | null;
   notes: string | null;
   infos: Info[];
 }
@@ -142,6 +144,7 @@ export const cruiseDayFromRow = (r: Row): CruiseDay => ({
   departure: r.departure,
   allAboard: r.all_aboard,
   tender: r.tender === 1,
+  shipOffset: r.ship_offset ?? null,
   notes: r.notes,
   infos: parseInfos(r.infos),
 });

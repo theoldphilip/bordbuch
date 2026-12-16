@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AiImportDialog } from '../components/AiImportDialog.tsx';
 import { PackingTab } from '../components/PackingTab.tsx';
+import { CopyTripDialog, CostInterview, EmergencyDialog, openReport, ReadinessPanel } from '../components/TripExtras.tsx';
 import { api, errorMessage } from '../api.ts';
 import { useAuth } from '../App.tsx';
 import {
@@ -59,6 +60,7 @@ export function TripPage() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('timeline');
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [extra, setExtra] = useState<null | 'interview' | 'copy' | 'emergency'>(null);
   const [queue, setQueue] = useState<string[]>([]);
   const [queueTotal, setQueueTotal] = useState(0);
   const [aiEnabled, setAiEnabled] = useState(false);
@@ -264,6 +266,27 @@ export function TripPage() {
         </div>
       )}
 
+      <div className="trip-actions">
+        <button className="btn btn-ghost small" onClick={() => setExtra('emergency')}>🆘 Notfall</button>
+        {canEdit && <button className="btn btn-ghost small" onClick={() => setExtra('interview')}>💶 Kosten-Interview</button>}
+        <button className="btn btn-ghost small" onClick={() => openReport(detail.trip.id).catch((e) => setError(errorMessage(e)))}>🖨️ Rückblick</button>
+        <button className="btn btn-ghost small" onClick={() => setExtra('copy')}>📋 Als Vorlage</button>
+      </div>
+      {extra === 'interview' && <CostInterview detail={detail} onClose={() => setExtra(null)} onSaved={load} />}
+      {extra === 'copy' && <CopyTripDialog detail={detail} onClose={() => setExtra(null)} />}
+      {extra === 'emergency' && <EmergencyDialog tripId={detail.trip.id} onClose={() => setExtra(null)} />}
+      {tab === 'timeline' && (
+        <ReadinessPanel
+          tripId={detail.trip.id}
+          version={detail.trip.updatedAt}
+          onGo={(target) => {
+            if (target === 'interview') setExtra('interview');
+            else if (target === 'review') setDialog({ kind: 'tripreview' });
+            else if (target === 'costs' || target === 'docs' || target === 'packing' || target === 'cruise') setTab(target as Tab);
+            else setTab('timeline');
+          }}
+        />
+      )}
       {tab === 'timeline' && (
         <TimelineView
           timeline={timeline}
@@ -672,6 +695,13 @@ function PhaseSection({
   );
 }
 
+/** Local "HH:MM" plus the ship's offset in minutes. */
+function shipClock(hhmm: string, offset: number): string {
+  const [h, m] = hhmm.split(':').map(Number) as [number, number];
+  const t = (((h * 60 + m + offset) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}
+
 function PortCard({ day, past, defaultTz, warnings, onClick }: { day: CruiseDay; past?: boolean; defaultTz: string; warnings: Timeline['warnings']; onClick: () => void }) {
   const info = dayKindInfo(day.kind);
   const tz = day.timezone && tzLabel(day.timezone, day.date) !== tzLabel(defaultTz, day.date) ? tzLabel(day.timezone, day.date) : null;
@@ -694,6 +724,7 @@ function PortCard({ day, past, defaultTz, warnings, onClick }: { day: CruiseDay;
             {tz ? ` · Ortszeit ${tz}` : ''}
           </small>
         )}
+        {day.shipOffset && day.allAboard ? <small className="ship-time">Bordzeit {shipClock(day.allAboard, day.shipOffset)} = Alle an Bord {day.allAboard} Ortszeit</small> : null}
         {day.notes && <small className="muted">{day.notes}</small>}
         {(day.infos?.length ?? 0) > 0 && <small className="muted">{day.infos.some((i) => i.kind === 'emergency') ? '🆘' : '☎️'} {day.infos.length} Zusatzinfo{day.infos.length > 1 ? 's' : ''}</small>}
         {warnings.map((w, i) => <small key={i} className={`inline-warn ${w.level}`}>{w.personal ? 'Für dich knapp: ' : ''}{w.message}</small>)}
