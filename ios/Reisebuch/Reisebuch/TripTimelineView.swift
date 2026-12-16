@@ -26,6 +26,8 @@ struct TripTimelineView: View {
     @State private var cruiseToEdit: CruiseSummary?
     @State private var cruiseForNewDay: CruiseSummary?
     @State private var actionError: String?
+    /// Nach „Archivieren“/„Aus dem Archiv“ in dieser Ansicht.
+    @State private var archivedNow: Bool?
     @State private var reviewDoc: DocumentsView.ReviewTarget?
     @State private var showTripReview = false
     @State private var tab: TripTab = .timeline
@@ -277,7 +279,7 @@ struct TripTimelineView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if live.runningTrips.contains(trip.id) || lockState != nil {
+        if live.runningTrips.contains(trip.id) || (lockState != nil && !isArchived) {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     if live.runningTrips.contains(trip.id) {
@@ -307,15 +309,16 @@ struct TripTimelineView: View {
                 Button("🔍 Prüfen") { showTripReview = true }
             }
         }
-        if isEditor, let timeline {
-            if locked(timeline) {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { confirmUnlock = true } label: { Image(systemName: "lock.fill") }
-                        .accessibilityLabel("Bearbeiten entsperren")
-                }
-            } else {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
+        if isEditor, let timeline, locked(timeline) {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { confirmUnlock = true } label: { Image(systemName: "lock.fill") }
+                    .accessibilityLabel("Bearbeiten entsperren")
+            }
+        }
+        if canEditNow || showsArchive {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    if canEditNow {
                         Button("Reise bearbeiten", systemImage: "pencil") { showTripForm = true }
                         ForEach(detail?.cruises ?? []) { c in
                             Button("Kreuzfahrt \(c.shipName ?? "") bearbeiten", systemImage: "ferry") { cruiseToEdit = c }
@@ -323,22 +326,55 @@ struct TripTimelineView: View {
                                 cruiseForNewDay = c
                             }
                         }
-                        if isOwner {
-                            Divider()
-                            Button("Reise löschen", systemImage: "trash", role: .destructive) { confirmDeleteTrip = true }
+                    }
+                    if showsArchive {
+                        Divider()
+                        if isArchived {
+                            Button("Aus dem Archiv", systemImage: "tray.and.arrow.up") { Task { await setArchived(false) } }
+                        } else {
+                            Button("Archivieren", systemImage: "archivebox") { Task { await setArchived(true) } }
                         }
-                    } label: {
-                        Image(systemName: "ellipsis.circle")
                     }
-                    .accessibilityLabel("Reise bearbeiten")
-                }
-                if tab == .timeline {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button { showNewItem = true } label: { Image(systemName: "plus") }
-                            .accessibilityLabel("Eintrag hinzufügen")
+                    if canEditNow && isOwner {
+                        Divider()
+                        Button("Reise löschen", systemImage: "trash", role: .destructive) { confirmDeleteTrip = true }
                     }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
                 }
+                .accessibilityLabel("Weitere Aktionen")
             }
+        }
+        if canEditNow && tab == .timeline {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showNewItem = true } label: { Image(systemName: "plus") }
+                    .accessibilityLabel("Eintrag hinzufügen")
+            }
+        }
+    }
+
+    /// Bearbeiter, Ablauf geladen und nicht im Ansichtsmodus gesperrt.
+    private var canEditNow: Bool {
+        guard isEditor, let timeline else { return false }
+        return !locked(timeline)
+    }
+
+    /// Für mich archiviert (Detail vom Server, sonst Liste).
+    private var isArchived: Bool { archivedNow ?? detail?.archived ?? trip.archived ?? false }
+
+    /// „Archivieren“ bei vergangenen, „Aus dem Archiv“ bei archivierten Reisen (wie Trip.tsx).
+    private var showsArchive: Bool {
+        let last = timeline?.phases.flatMap(\.days).last?.date ?? trip.effectiveEndDate ?? trip.effectiveStartDate
+        return TripArchive.showsMenu(archived: isArchived, lastDate: last, today: Fmt.todayISO())
+    }
+
+    private func setArchived(_ value: Bool) async {
+        actionError = nil
+        do {
+            try await session.archive([trip.id], value)
+            archivedNow = value
+        } catch {
+            actionError = SaveError.text(error)
         }
     }
 

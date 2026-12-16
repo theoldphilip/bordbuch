@@ -2,7 +2,7 @@
 //  TripListView.swift
 //  Reisebuch
 //
-//  Reiseliste: laufende und kommende Reisen oben, vergangene unter „Vergangen“.
+//  Reiseliste: laufende und kommende Reisen oben, vergangene unter „Vergangen“, archivierte unten im Bereich „Archiv“ (0.12.0).
 //  Zeigt sofort die gespeicherte Liste, lädt dann vom Server; offline bleibt die gespeicherte Liste mit Band stehen.
 //
 
@@ -22,24 +22,12 @@ struct TripListView: View {
     @State private var path: [TripSummary] = []
     @State private var showNewTrip = false
 
+    @State private var archiveOpen = false
+    @State private var busy = false
+
     private var today: String { Fmt.todayISO() }
 
-    private func isPast(_ t: TripSummary) -> Bool { TripDates.isPast(t, today: today) }
-
-    private var upcoming: [TripSummary] {
-        trips.filter { !isPast($0) }.sorted { a, b in
-            switch (a.effectiveStartDate, b.effectiveStartDate) {
-            case let (x?, y?): return x < y
-            case (nil, _?): return false
-            case (_?, nil): return true
-            default: return a.title.localizedCompare(b.title) == .orderedAscending
-            }
-        }
-    }
-
-    private var past: [TripSummary] {
-        trips.filter(isPast).sorted { ($0.effectiveEndDate ?? "") > ($1.effectiveEndDate ?? "") }
-    }
+    private var sections: TripArchive.Sections { TripArchive.sections(trips, today: today) }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -58,17 +46,49 @@ struct TripListView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                if !upcoming.isEmpty {
+                let sec = sections
+                if !sec.upcoming.isEmpty {
                     Section {
-                        ForEach(upcoming) { trip in
+                        ForEach(sec.upcoming) { trip in
                             NavigationLink(value: trip) { TripRow(trip: trip) }
                         }
                     }
                 }
-                if !past.isEmpty {
-                    Section("Vergangen") {
-                        ForEach(past) { trip in
+                if !sec.past.isEmpty {
+                    Section {
+                        if !sec.old.isEmpty {
+                            HStack {
+                                Text(TripArchive.oldHint(sec.old.count)).font(.subheadline).foregroundStyle(.secondary)
+                                Spacer()
+                                Button("Ins Archiv") { Task { await archive(sec.old.map(\.id), true) } }
+                                    .buttonStyle(.bordered).disabled(busy)
+                            }
+                        }
+                        ForEach(sec.past) { trip in
                             NavigationLink(value: trip) { TripRow(trip: trip) }
+                                .swipeActions(edge: .trailing) {
+                                    Button("Archivieren", systemImage: "archivebox") { Task { await archive([trip.id], true) } }
+                                        .tint(.indigo)
+                                }
+                        }
+                    } header: {
+                        Text("Vergangen")
+                    }
+                }
+                if !sec.archived.isEmpty {
+                    Section {
+                        DisclosureGroup("Archiv (\(sec.archived.count))", isExpanded: $archiveOpen) {
+                            Text(TripArchive.archiveNote).font(.footnote).foregroundStyle(.secondary)
+                            ForEach(sec.archived) { trip in
+                                NavigationLink(value: trip) { TripRow(trip: trip) }
+                                .swipeActions(edge: .trailing) {
+                                    Button("Zurückholen", systemImage: "tray.and.arrow.up") { Task { await archive([trip.id], false) } }
+                                        .tint(.green)
+                                }
+                                .contextMenu {
+                                    Button("Zurückholen", systemImage: "tray.and.arrow.up") { Task { await archive([trip.id], false) } }
+                                }
+                            }
                         }
                     }
                 }
@@ -141,6 +161,19 @@ struct TripListView: View {
         session.pendingTripId = nil
         showSettings = false
         path = [trip]
+    }
+
+    /// Archivieren bzw. zurückholen (je Person), danach steht die Liste neu im Zwischenspeicher.
+    private func archive(_ ids: [String], _ value: Bool) async {
+        busy = true
+        defer { busy = false }
+        do {
+            try await session.archive(ids, value)
+            if let cached = session.cachedTrips() { trips = cached.value }
+            errorText = nil
+        } catch {
+            errorText = SaveError.text(error)
+        }
     }
 
     private func load() async {

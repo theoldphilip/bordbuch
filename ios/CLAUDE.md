@@ -218,3 +218,8 @@ Info.plist `NSSupportsLiveActivities`. Tests `LiveTests.swift`.
 Dateien je Reise im Cache: `ResponseCache.perTripPrefixes`. Tests `ShipPackingTests.swift`.
 
 **Neu in 0.11.1** (Build 12, Auftrag in `ios/Auftraege/AUFTRAG-0.11.1.md`): nur neu signiert, alle drei Ad-hoc-Profile mit 3 Geräten, kein Code geändert.
+
+**Neu in 0.12.0** (Build 13, Auftrag in `ios/Auftraege/AUFTRAG-0.12.0.md`): Reisen archivieren je Person (`Archive.swift`: `TripArchive` rein,
+API `PUT/DELETE /trips/:id/archive`, `POST /trips/archive`; Tests `ArchiveTests.swift`). Liste mit Bereich „Archiv“ und Hinweis „seit über einem
+Monat vorbei“, Menü „…“ der Reise für alle Rollen. Offline, Widget und Erinnerungen nur für `TripArchive.isActive` (laufend/kommend, nicht
+archiviert); `AppSession.keepsOffline` speichert keine Dateien archivierter Reisen, `ResponseCache.removeTrip` löscht sie beim Archivieren.

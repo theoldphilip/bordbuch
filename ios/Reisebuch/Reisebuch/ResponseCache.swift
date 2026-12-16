@@ -91,6 +91,13 @@ enum ResponseCache {
         }
     }
 
+    /// Löscht alle Dateien einer Reise (beim Archivieren).
+    static func removeTrip(_ tripId: String) {
+        for p in perTripPrefixes {
+            try? FileManager.default.removeItem(at: directory.appendingPathComponent(file(p, tripId)))
+        }
+    }
+
     /// Löscht den ganzen Zwischenspeicher (beim Abmelden).
     static func clear() {
         let dir = directory

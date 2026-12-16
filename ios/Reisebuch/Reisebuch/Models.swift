@@ -49,6 +49,9 @@ nonisolated struct TripSummary: Codable, Identifiable, Equatable {
     let ships: [String]?
     let memberCount: Int?
     let updatedAt: String?
+    /// Für den angemeldeten Benutzer archiviert (seit Server 0.18.0); fehlt bei älterem Server = nicht archiviert.
+    var archived: Bool? = nil
+    var archivedAt: String? = nil
 }
 
 // MARK: - Reise im Detail (GET /trips/:id)
@@ -87,6 +90,8 @@ nonisolated struct TripDetail: Codable {
     let cruises: [CruiseSummary]?
     var attachments: [Attachment]? = nil
     var members: [Member]? = nil
+    /// Für mich archiviert (seit Server 0.18.0).
+    var archived: Bool? = nil
 }
 
 /// Mitglied einer Reise (owner, editor, viewer).

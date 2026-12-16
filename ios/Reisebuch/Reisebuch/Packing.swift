@@ -335,7 +335,7 @@ struct PackingTabView: View {
         queued = queue.filter { $0.tripId == tripId }.count
         do {
             let result = try await session.call { try await $0.packingRaw(tripId: tripId) }
-            ResponseCache.save(result.data, as: ResponseCache.packingFile(tripId))
+            if session.keepsOffline(tripId) { ResponseCache.save(result.data, as: ResponseCache.packingFile(tripId)) }
             var fresh = result.list
             fresh.items = PackingLogic.overlay(fresh.items, queue: queue, tripId: tripId)
             list = fresh

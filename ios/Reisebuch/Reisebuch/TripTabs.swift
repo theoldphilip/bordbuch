@@ -250,7 +250,7 @@ struct CostsTabView: View {
         }
         do {
             let result = try await session.call { try await $0.costsRaw(tripId: edit.tripId) }
-            ResponseCache.save(result.data, as: ResponseCache.costsFile(edit.tripId))
+            if session.keepsOffline(edit.tripId) { ResponseCache.save(result.data, as: ResponseCache.costsFile(edit.tripId)) }
             costs = result.costs
             offline = false
             errorText = nil

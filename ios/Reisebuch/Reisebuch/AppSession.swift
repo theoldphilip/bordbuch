@@ -174,7 +174,8 @@ final class AppSession {
     func fetchTrips() async throws -> [TripSummary] {
         let result = try await call { try await $0.tripsRaw() }
         ResponseCache.save(result.data, as: ResponseCache.tripsFile)
-        ResponseCache.pruneTimelines(keeping: result.trips.map(\.id))
+        // Archivierte Reisen werden nicht offline gehalten (0.12.0).
+        ResponseCache.pruneTimelines(keeping: result.trips.filter { !TripArchive.isArchived($0) }.map(\.id))
         tripsVersion += 1
         refreshWidget()
         return result.trips
@@ -188,7 +189,7 @@ final class AppSession {
 
     func fetchTimeline(tripId: String) async throws -> Timeline {
         let result = try await call { try await $0.timelineRaw(tripId: tripId) }
-        ResponseCache.save(result.data, as: ResponseCache.timelineFile(tripId))
+        if keepsOffline(tripId) { ResponseCache.save(result.data, as: ResponseCache.timelineFile(tripId)) }
         refreshWidget()
         return result.timeline
     }
@@ -197,7 +198,7 @@ final class AppSession {
     func refreshWidget(now: Date = Date()) {
         guard isLoggedIn, let trips = cachedTrips()?.value else { return }
         let today = Fmt.todayISO()
-        let pairs = trips.filter { !TripDates.isPast($0, today: today) }.compactMap { trip in
+        let pairs = trips.filter { TripArchive.isActive($0, today: today) }.compactMap { trip in
             cachedTimeline(tripId: trip.id).map { (trip: trip, timeline: $0.value) }
         }
         var live: [String: FlightLive] = [:]
@@ -217,7 +218,7 @@ final class AppSession {
     @discardableResult
     func fetchFlightStatus(tripId: String) async throws -> FlightStatusResponse {
         let result = try await call { try await $0.flightStatusRaw(tripId: tripId) }
-        ResponseCache.save(result.data, as: ResponseCache.flightStatusFile(tripId))
+        if keepsOffline(tripId) { ResponseCache.save(result.data, as: ResponseCache.flightStatusFile(tripId)) }
         refreshWidget()
         return result.status
     }
@@ -229,7 +230,7 @@ final class AppSession {
 
     func fetchWeather(tripId: String) async throws -> TripWeather {
         let result = try await call { try await $0.weatherRaw(tripId: tripId) }
-        ResponseCache.save(result.data, as: ResponseCache.weatherFile(tripId))
+        if keepsOffline(tripId) { ResponseCache.save(result.data, as: ResponseCache.weatherFile(tripId)) }
         return result.weather
     }
 
@@ -242,16 +243,21 @@ final class AppSession {
     @discardableResult
     func fetchTripDetail(tripId: String) async throws -> TripDetail {
         let result = try await call { try await $0.tripDetailRaw(tripId: tripId) }
-        ResponseCache.save(result.data, as: ResponseCache.tripFile(tripId))
+        if keepsOffline(tripId) { ResponseCache.save(result.data, as: ResponseCache.tripFile(tripId)) }
         onCacheChanged?()
         return result.detail
+    }
+
+    /// Dateien einer Reise nur speichern, wenn sie nicht archiviert ist (laut gespeicherter Liste).
+    func keepsOffline(_ tripId: String) -> Bool {
+        cachedTrips()?.value.first(where: { $0.id == tripId }).map { !TripArchive.isArchived($0) } ?? true
     }
 
     /// Laufende und kommende Reisen mit gespeichertem Ablauf (und Detail, falls vorhanden).
     func cachedActiveTrips(now: Date = Date()) -> [(trip: TripSummary, timeline: Timeline, detail: TripDetail?)] {
         guard isLoggedIn, let trips = cachedTrips()?.value else { return [] }
         let today = Fmt.todayISO()
-        return trips.filter { !TripDates.isPast($0, today: today) }.compactMap { trip in
+        return trips.filter { TripArchive.isActive($0, today: today) }.compactMap { trip in
             cachedTimeline(tripId: trip.id).map { (trip: trip, timeline: $0.value, detail: cachedTripDetail(tripId: trip.id)) }
         }
     }
@@ -272,7 +278,7 @@ final class AppSession {
     /// Lädt Abläufe und Details laufender und kommender Reisen vor, höchstens 5 Reisen gleichzeitig. Fehler bleiben still.
     func prefetchTimelines(for trips: [TripSummary], today: String? = nil) async {
         let today = today ?? Fmt.todayISO()
-        let ids = trips.filter { !TripDates.isPast($0, today: today) }.map(\.id)
+        let ids = TripArchive.activeIds(trips, today: today)
         await withTaskGroup(of: Void.self) { group in
             var next = 0
             func addNext() {
