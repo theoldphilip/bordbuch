@@ -8,7 +8,7 @@ import type { AppConfig } from './config.ts';
 import { openDb, type DB } from './db.ts';
 import { authenticate } from './auth.ts';
 import { startDailyBackup } from './backup.ts';
-import { HttpError } from './util.ts';
+import { HttpError, nowIso } from './util.ts';
 import { registerAuthRoutes } from './routes/auth.ts';
 import { registerTripRoutes } from './routes/trips.ts';
 import { registerCruiseRoutes } from './routes/cruises.ts';
@@ -37,6 +37,8 @@ import { runFlightTick } from './flightStatus.ts';
 import { registerFlightStatusRoutes } from './routes/flightStatus.ts';
 import { registerLiveActivityRoutes } from './routes/liveActivity.ts';
 import { runLiveActivityTick } from './liveActivity.ts';
+import { effectiveMail, imapSource, runMailTick, writeMailStatus, type MailSourceFactory, type MailTickResult } from './mailin.ts';
+import { registerMailRoutes } from './routes/mail.ts';
 
 export { VERSION };
 
@@ -53,6 +55,13 @@ export interface Ctx {
   sender: PushSender;
   /** Native iPhone app push; null when no APNs key is configured. */
   apns: ApnsSender | null;
+  /** Booking mails: poll() fetches the mailbox once (does nothing while a round runs or no mailbox is set). */
+  mail: MailHub;
+}
+
+export interface MailHub {
+  factory: MailSourceFactory;
+  poll(): Promise<MailTickResult | null>;
 }
 
 export interface AiHub {
@@ -76,7 +85,7 @@ export interface FlightHub {
 /** Default monthly cap in API units (AeroDataBox Basic has 400 with a hard limit; leave room for key checks). */
 export const DEFAULT_FLIGHT_LIMIT = 380;
 
-export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFile?: string; backups?: number; extractor?: Extractor | null; aiFactory?: ExtractorFactory; flightClient?: FlightDataClient | null; flightFactory?: (c: FlightDataConfig) => FlightDataClient; weatherFetch?: typeof fetch; pushSender?: PushSender; apnsSender?: ApnsSender | null; scheduler?: boolean } = {}) {
+export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFile?: string; backups?: number; extractor?: Extractor | null; aiFactory?: ExtractorFactory; flightClient?: FlightDataClient | null; flightFactory?: (c: FlightDataConfig) => FlightDataClient; weatherFetch?: typeof fetch; pushSender?: PushSender; apnsSender?: ApnsSender | null; mailFactory?: MailSourceFactory; scheduler?: boolean } = {}) {
   fs.mkdirSync(config.dataDir, { recursive: true });
   const uploadDir = path.join(config.dataDir, 'uploads');
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -132,7 +141,33 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
       apnsProblem = `APNs-Schlüssel unbrauchbar, Push für die iPhone-App ist aus: ${(err as Error).message}`;
     }
   }
-  const ctx: Ctx = { db, config, uploadDir, ai, flight, sender, apns, weatherFetch: opts.weatherFetch ?? fetch };
+  let mailRunning: Promise<MailTickResult | null> | null = null;
+  const mail: MailHub = {
+    factory: opts.mailFactory ?? imapSource,
+    poll() {
+      if (mailRunning) return mailRunning;
+      const c = effectiveMail(db).config;
+      if (!c) return Promise.resolve(null);
+      mailRunning = (async () => {
+        const at = nowIso();
+        try {
+          const source = await mail.factory(c);
+          const result = await runMailTick({ db, uploadDir, defaultTz: config.defaultTz, extractor: ai.current(), senders: { sender, apns }, source, maxBytes: config.maxUploadMb * 1024 * 1024 });
+          writeMailStatus(db, { lastPoll: at, lastError: null, lastResult: result });
+          return result;
+        } catch (err) {
+          const message = (err as Error).message ?? String(err);
+          writeMailStatus(db, { lastPoll: at, lastError: message.slice(0, 300), lastResult: null });
+          recordProblem('warn', `Postfach: ${message}`);
+          return null;
+        } finally {
+          mailRunning = null;
+        }
+      })();
+      return mailRunning;
+    },
+  };
+  const ctx: Ctx = { db, config, uploadDir, ai, flight, sender, apns, mail, weatherFetch: opts.weatherFetch ?? fetch };
 
   // AI usage: summed per month; when the estimated cost passes 80 % and 100 % of the admin's budget, admins get a message (once each).
   setUsageSink((provider, model, u) => {
@@ -231,6 +266,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
   registerPlaceLookupRoutes(app, ctx);
   registerAiConfigRoutes(app, ctx);
   registerFlightStatusRoutes(app, ctx);
+  registerMailRoutes(app, ctx);
   registerLiveActivityRoutes(app, ctx);
   registerAiUsageRoutes(app, ctx);
   registerPackingRoutes(app, ctx);
@@ -287,10 +323,15 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
       }, 60_000)
     : null;
   flightTimer?.unref();
+  // Booking mails: every 3 minutes.
+  const mailTimer = opts.scheduler ? setInterval(() => void mail.poll(), 180_000) : null;
+  mailTimer?.unref();
   if (flight.configurable && flight.client()) app.log.info('Live-Flugstatus eingerichtet (AeroDataBox).');
   app.addHook('onClose', async () => {
     if (reminderTimer) clearInterval(reminderTimer);
     if (flightTimer) clearInterval(flightTimer);
+    if (mailTimer) clearInterval(mailTimer);
+    await mailRunning?.catch(() => null);
     setUsageSink(null);
     stopBackup();
     apns?.close?.();

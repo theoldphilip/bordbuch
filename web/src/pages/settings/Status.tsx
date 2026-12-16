@@ -14,6 +14,7 @@ interface Status {
   expiries: Expiry[];
   ai: { active: string[]; costThisMonth: number; costComplete: boolean };
   flight: { configured: boolean; used: number; limit: number };
+  mail: { configured: boolean; lastPoll: string | null; lastError: string | null };
   push: { apns: boolean; webDevices: number; appDevices: number };
   problems: { at: string; level: string; message: string }[];
 }
@@ -98,6 +99,7 @@ export function StatusAdmin() {
         <ul className="plain-list">
           <li>KI: {s.ai.active.length ? s.ai.active.join(' → ') : 'aus'} · diesen Monat ca. {s.ai.costThisMonth.toFixed(2).replace('.', ',')} ${s.ai.costComplete ? '' : ' (ohne Anbieter ohne Preis)'}</li>
           <li>Live-Flugstatus: {s.flight.configured ? `an, ${s.flight.used} von ${s.flight.limit} API-Einheiten` : 'aus'}</li>
+          <li className={s.mail.lastError ? 'text-error' : ''}>Postfach für Buchungen: {s.mail.configured ? `an${s.mail.lastPoll ? `, zuletzt abgerufen ${when(s.mail.lastPoll)}` : ''}${s.mail.lastError ? ` ⚠️ ${s.mail.lastError}` : ''}` : 'aus'}</li>
           <li>Push: Web {s.push.webDevices} Geräte, iPhone-App {s.push.apns ? `${s.push.appDevices} Geräte` : 'aus (kein APNs-Schlüssel)'}</li>
         </ul>
       </section>

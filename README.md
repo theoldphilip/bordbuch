@@ -279,6 +279,15 @@ Danach im Startmenü „Reisebuch-IPA“ starten, iPhone per Kabel anschließen 
   Kofferband ab, trägt neue Angaben ein und meldet Verspätungen ab 15 min und Annullierungen. Ein Flug braucht etwa 20 Abfragen à 2 API-Einheiten;
   der Basic-Plan (400 Einheiten, harte Grenze) reicht für etwa 9 Flüge im Monat. Die Grenze (Standard 380 Einheiten) ist einstellbar. Alternativ `FLIGHTDATA_API_KEY` in der `.env`.
 
+### Buchungsmails weiterleiten (seit 1.1.0)
+
+Ein eigenes Postfach nur für Buchungen anlegen (z. B. bei GMX, IMAP in dessen Einstellungen einschalten) und als Admin unter
+*Einstellungen → Postfach für Buchungen* eintragen; die Verbindung wird vor dem Speichern geprüft. Jedes Familienmitglied trägt unter
+*Einstellungen → Konto* seine eigenen Mail-Adressen ein und leitet Buchungsbestätigungen an das Postfach weiter. Der Server schaut alle
+3 Minuten nach, die KI liest die Mail samt Anhängen und legt sie in die Reise, deren Daten passen (Prüfdialog wie bei jedem Dokument).
+Ist das nicht eindeutig, steht die Mail im **Posteingang** auf der Startseite: Reise wählen, neue Reise daraus anlegen oder löschen. Mails von
+fremden Adressen werden nicht gelesen. Alternativ `MAIL_IMAP_*` in der `.env`.
+
 ### Sperrbildschirm am Reisetag (iPhone-App)
 
 Ab Server 0.16.0 und App 0.10.0: 3 h vor dem ersten Termin eines Reisetags erscheint auf dem Sperrbildschirm und in der Dynamic Island der
@@ -310,6 +319,7 @@ Für Hyper Backup reicht es, `data/backups/` und `data/uploads/` zu sichern.
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | leer, `gpt-5` | ChatGPT |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | leer, `gemini-2.5-pro` | Gemini |
 | `FLIGHTDATA_API_KEY`, `FLIGHTDATA_HOST` | leer, `aerodatabox.p.rapidapi.com` | Live-Flugstatus |
+| `MAIL_IMAP_HOST`, `MAIL_IMAP_PORT`, `MAIL_IMAP_SECURE`, `MAIL_IMAP_USER`, `MAIL_IMAP_PASSWORD`, `MAIL_IMAP_FOLDER`, `MAIL_ADDRESS` | leer, `993`, `true`, –, –, `INBOX`, Benutzername | Postfach für Buchungsmails (lieber in den Einstellungen) |
 
 ## Entwicklung
 

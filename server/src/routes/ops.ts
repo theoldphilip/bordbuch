@@ -12,6 +12,7 @@ import { usage as flightUsage } from '../flightdata.ts';
 import { checkBackup, expiries, exportEntries, latestBackup, readBackupCheck, readExpirySettings, recentProblems, storage, writeBackupCheck, writeExpirySettings, zipStream } from '../ops.ts';
 import { BUILT_AT, VERSION } from '../version.ts';
 import { HttpError } from '../util.ts';
+import { effectiveMail, readMailStatus } from '../mailin.ts';
 import { dateOnly } from '../schemas.ts';
 
 const startedAt = new Date().toISOString();
@@ -38,6 +39,7 @@ export function registerOpsRoutes(app: FastifyInstance, { db, config, uploadDir,
       expiries: expiries(db, config.dataDir, today),
       ai: { active: ai.chain().map((m) => `${PROVIDER_LABEL[m.id]} (${m.extractor.model})`), costThisMonth: usage.total, costComplete: usage.complete },
       flight: { configured: !!fl.key, used: flightUsage(db).count, limit: fl.monthlyLimit },
+      mail: { configured: !!effectiveMail(db).config, lastPoll: readMailStatus(db).lastPoll, lastError: readMailStatus(db).lastError },
       push: {
         apns: !!apns,
         webDevices: Number((db.prepare('SELECT COUNT(*) AS n FROM push_subscriptions').get() as { n: number }).n),

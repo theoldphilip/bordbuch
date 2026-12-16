@@ -246,6 +246,23 @@ const migrations: string[] = [
   -- Ship's time: minutes the clock on board differs from local time in port (on board = local + offset). NULL = same.
   ALTER TABLE cruise_days ADD COLUMN ship_offset INTEGER;
   `,
+  `
+  -- Booking mails read from the own mailbox. A row waits here until it is assigned to a trip (then its files become
+  -- attachments of that trip) or dismissed. files = [{storedName, filename, mime, size}].
+  CREATE TABLE mail_inbox (
+    id          TEXT PRIMARY KEY,
+    user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    subject     TEXT NOT NULL,
+    received_at TEXT NOT NULL,
+    files       TEXT NOT NULL,
+    status      TEXT NOT NULL,
+    analysis    TEXT,
+    error       TEXT,
+    trip_id     TEXT REFERENCES trips(id) ON DELETE SET NULL,
+    created_at  TEXT NOT NULL
+  );
+  CREATE INDEX mail_inbox_user ON mail_inbox(user_id, status);
+  `,
 ];
 
 export function openDb(file: string): DB {

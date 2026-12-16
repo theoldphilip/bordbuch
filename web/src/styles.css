@@ -546,6 +546,13 @@ a.btn { text-decoration: none; }
 .archive summary { cursor: pointer; }
 .archive-item { display: grid; gap: 4px; min-width: 0; }
 
+/* Posteingang für Buchungsmails */
+.mail-inbox { margin-bottom: 16px; }
+.mail-inbox .section-title { margin-top: 0; }
+.mail-item { display: grid; gap: 4px; padding: 10px 0; border-top: 1px solid var(--border); }
+.mail-item:first-child { border-top: 0; }
+.mail-item select { max-width: 100%; }
+
 /* Aktionen der Reise, Bereit-Check, Bordzeit, Notfall */
 .trip-actions { display: flex; flex-wrap: wrap; gap: 4px; margin: -4px 0 8px; }
 .readiness { padding: 10px 14px; }

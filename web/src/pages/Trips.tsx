@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { failedText, runImport, type ImportInput } from '../aiImport.ts';
 import { KindPicker } from '../components/KindPicker.tsx';
 import { InputCollector } from '../components/InputCollector.tsx';
+import { MailInbox } from '../components/MailInbox.tsx';
 import { TripSearch, TripStats } from '../components/Overview.tsx';
 import { api, errorMessage } from '../api.ts';
 import { daysUntil, fmtRange, todayIso, tripKindInfo } from '../format.ts';
@@ -83,6 +84,7 @@ export function TripsPage() {
         <button className="btn btn-primary" onClick={() => setCreating(true)}>+ Neue Reise</button>
       </div>
       <ErrorBox error={error} />
+      <MailInbox trips={trips} onChanged={load} />
       {trips.length > 0 && <TripSearch />}
       {trips.length === 0 && (
         <Empty icon="🧭" title="Noch keine Reisen">

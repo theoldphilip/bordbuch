@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../../api.ts';
 import { useAuth } from '../../App.tsx';
 import type { User } from '../../types.ts';
@@ -62,11 +62,50 @@ export function ProfileSettings() {
       {msg && <div className="alert alert-ok wide">{msg}</div>}
       <ErrorBox error={error} />
       <p className="muted small-print wide">Angemeldet als {user.username}</p>
+      <MailAddresses />
       <div className="wide stack">
         <h3>Meine Reisen exportieren</h3>
         <p className="muted small-print">Alle deine Reisen (auch im Archiv) als ZIP: je Reise die Daten (JSON), der Rückblick zum Drucken und alle Dokumente. Als Sicherung unabhängig von der Synology.</p>
         <div><button className="btn" onClick={exportZip} disabled={exporting}>{exporting ? 'Wird erstellt…' : '📦 Export herunterladen'}</button></div>
       </div>
     </section>
+  );
+}
+
+/** Own mail addresses: booking mails forwarded from them to the travel mailbox are read and filed for this account. */
+function MailAddresses() {
+  const [info, setInfo] = useState<{ enabled: boolean; address: string | null } | null>(null);
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.get<{ enabled: boolean; address: string | null }>('/api/mail/info').then(setInfo).catch(() => setInfo(null));
+    api.get<{ mailAddresses?: string[] }>('/api/me/settings').then((s) => setText((s.mailAddresses ?? []).join('\n'))).catch(() => {});
+  }, []);
+  if (!info?.enabled) return null;
+  const save = async () => {
+    setMsg(null);
+    setError(null);
+    try {
+      const list = text.split(/[\s,;]+/).map((a) => a.trim()).filter(Boolean);
+      const s = await api.patch<{ mailAddresses: string[] }>('/api/me/settings', { mailAddresses: list });
+      setText(s.mailAddresses.join('\n'));
+      setMsg('Gespeichert.');
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  return (
+    <div className="wide stack">
+      <h3>Buchungsmails weiterleiten</h3>
+      <p className="muted small-print">
+        Leite Buchungsbestätigungen an <strong>{info.address ?? 'das Reisebuch-Postfach'}</strong> weiter. Die KI liest sie und legt sie in die passende Reise; sonst landen sie im Posteingang auf der Startseite.
+        Gelesen werden nur Mails von deinen eigenen Adressen (höchstens 5, eine pro Zeile):
+      </p>
+      <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="name@example.com" spellCheck={false} />
+      <div><button className="btn" onClick={save}>Adressen speichern</button></div>
+      {msg && <div className="alert alert-ok">{msg}</div>}
+      <ErrorBox error={error} />
+    </div>
   );
 }

@@ -104,6 +104,8 @@ export const userSettingsInput = z.object({
   notifications: notificationInput.default({
     enabled: false, boarding: true, boardingLead: 60, excursion: true, excursionLead: 45, transport: true, transportLead: 90, flightLead: 180, infoChange: true, checkin: true, flightStatus: true, lockScreen: true, readiness: true,
   }),
+  /** Own mail addresses: booking mails from these senders to the Reisebuch mailbox are read for this person. */
+  mailAddresses: z.array(z.string().trim().toLowerCase().email('Keine gültige Mail-Adresse').max(200)).max(5).default([]),
 });
 export type UserSettings = z.infer<typeof userSettingsInput>;
 

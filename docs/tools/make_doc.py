@@ -308,6 +308,11 @@ S += B(['<b>Mehrere Dateien</b> werden nacheinander geprüft („Dokument 1 von 
         '<b>Alle zusammen als eine Unterlage auswerten:</b> für mehrere Screenshots derselben Buchungsseite.',
         '<b>Text:</b> beliebig lang (bis etwa 500 000 Zeichen), z. B. eine ganze E-Mail. Er wird als Textdatei abgelegt.',
         '<b>iPhone:</b> der Knopf „Aus Zwischenablage einfügen“ (nur über HTTPS) liest Bilder, PDF und Text direkt; Fotos alternativ über die Fotomediathek.'])
+S += H2('Buchungsmails weiterleiten')
+S += [P('Buchungsbestätigungen musst du nicht hochladen: Leite die Mail an das <b>Reisebuch-Postfach</b> weiter (Adresse unter <i>Einstellungen → Konto</i>). Der Server schaut alle 3 Minuten nach, die KI liest Mailtext und Anhänge und legt sie in die Reise, deren Daten passen. Du bekommst die Mitteilung „📧 Buchungsmail gelesen“ und prüfst die Vorschläge wie bei jedem Dokument.')]
+S += B(['Passt keine oder mehr als eine Reise, steht die Mail im <b>Posteingang</b> oben auf der Startseite: Reise wählen, <i>Neue Reise</i> daraus anlegen oder löschen.',
+        'Gelesen werden nur Mails von Adressen, die du unter <i>Einstellungen → Konto</i> als deine eingetragen hast (höchstens 5). Alles andere ignoriert der Server.',
+        'Einrichten (Admin): eigenes Postfach anlegen, IMAP einschalten, unter <i>Einstellungen → Postfach für Buchungen</i> Server, Benutzer und Passwort eintragen. Die Verbindung wird vor dem Speichern geprüft; der letzte Abruf steht dort mit Ergebnis.'])
 S += H2('Reise direkt aus Dokumenten starten')
 S += [P('<i>Reisen → Neue Reise → Mit KI aus Dokumenten</i>: Buchung der Kreuzfahrt plus Flüge, Hotel, Parkplatz und Ausflüge auswählen. Die KI schlägt den Reisenamen vor und baut die Reise auf. '
         'In der Route kannst du Schiff, Kabine und einzelne Tage vor dem Speichern ändern oder entfernen. Landausflüge werden automatisch dem Hafentag ihres Datums zugeordnet.')]
@@ -415,6 +420,7 @@ S += TBL([['Variable', 'Standard', 'Bedeutung'],
           ['OPENAI_API_KEY, GEMINI_API_KEY', 'leer', 'ChatGPT und Gemini (lieber in den Einstellungen)'],
           ['APNS_KEY, APNS_KEY_ID, APNS_TEAM_ID', 'leer', 'Push für die iPhone-App und den Sperrbildschirm (.p8-Schlüssel, Umgebung Production)'],
           ['FLIGHTDATA_API_KEY', 'leer', 'Live-Flugstatus (lieber in den Einstellungen)'],
+          ['MAIL_IMAP_HOST, _USER, _PASSWORD', 'leer', 'Postfach für Buchungsmails (lieber in den Einstellungen)'],
           ['PUSH_SUBJECT', 'mailto:bordbuch@example.com', 'Kennung gegenüber den Push-Diensten (nur an Apple gesendet)'],
           ['DEFAULT_TZ', 'Europe/Zurich', 'Zeitzone für Einträge ohne eigene Zeitzone (docker-compose.yml)'],
           ['MAX_UPLOAD_MB', '25', 'Größe je Dokument (docker-compose.yml)'],
@@ -497,10 +503,11 @@ S += TBL([['Version', 'Neu'],
           ['0.18.0', 'Archiv je Person'],
           ['0.19.0', 'Bordzeit, Bereit für die Reise, Kosten-Interview, Suche, Vorlage, Rückblick, Statistik, Notfall-Seite'],
           ['1.0.0', 'Systemstatus, Erinnerung an Ablaufdaten, tägliche Backup-Prüfung, Export als ZIP; Kosten-Interview mit „Keine Kosten / nicht stattgefunden“'],
-          ['iPhone-App 0.1 – 0.10', 'Lesen und offline, Widget, Push, Erinnerungen am Ort, Bearbeiten, Dokumente und Teilen-Menü, KI-Funktionen, alle Einstellungen, Losgeh-Erinnerung, Sperrbildschirm']], [3.2, 12.8])
+          ['1.1.0', 'Buchungsmails: eigenes Postfach, KI ordnet der passenden Reise zu, sonst Posteingang'],
+          ['iPhone-App 0.1 – 1.0', 'Lesen und offline, Widget, Push, Erinnerungen am Ort, Bearbeiten, Dokumente und Teilen-Menü, KI-Funktionen, alle Einstellungen, Losgeh-Erinnerung, Sperrbildschirm, Systemstatus und Export']], [3.2, 12.8])
 S += [CondPageBreak(6 * cm), Paragraph('<b>Geplant</b>', body)]
 S += TBL([['Geplant', 'Hinweis'],
-          ['iPhone-App 1.0', 'Systemstatus, Export und „Keine Kosten“ in der App (Auftrag 1.0.0)'],
+          ['iPhone-App 1.1', 'Posteingang für Buchungsmails, eigene Adressen, Postfach-Einstellungen (Auftrag 1.1.0)'],
           ['Automatisch übernehmen, wenn die KI sicher ist', 'Heute immer mit Prüfung'],
           ['Dokument an mehrere Einträge hängen', 'Heute am ersten Eintrag'],
           ['Bordzeit gegenüber Ortszeit', 'Schiffe stellen die Uhr nicht immer um'],

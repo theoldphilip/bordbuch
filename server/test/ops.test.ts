@@ -64,6 +64,7 @@ describe('operation (1.0)', () => {
     assert.equal(s.counts.documents, 2);
     assert.ok(s.storage.uploads.files === 2 && s.storage.database > 0);
     assert.deepEqual(s.expiries.map((e: any) => [e.kind, e.date]), [['certificate', null], ['appProfile', '2027-11-01']]);
+    assert.deepEqual(s.mail, { configured: false, lastPoll: null, lastError: null });
     assert.equal(s.problems[0].message, 'Erinnerungen fehlgeschlagen: Zeitüberschreitung');
     const r = await ctx.call('PUT', '/api/admin/expiries', admin, { appProfile: '2028-03-01' });
     assert.equal(r.body.expiries[1].date, '2028-03-01');

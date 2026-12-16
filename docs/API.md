@@ -409,7 +409,7 @@ Bei 80 % und 100 % des Monatsbudgets bekommen Admins je einmal eine Mitteilung (
 
 | Methode | Pfad | Rolle | Beschreibung |
 |---|---|---|---|
-| GET | `/admin/status` | Admin | `{version, builtAt, startedAt, schema, counts, backup: {latest, check}, storage: {database, uploads, backups, diskFree, diskTotal}, expiries: [{kind: certificate\|appProfile, label, date, daysLeft, action}], ai: {active[], costThisMonth, costComplete}, flight: {configured, used, limit}, push: {apns, webDevices, appDevices}, problems: [{at, level, message}]}` |
+| GET | `/admin/status` | Admin | `{version, builtAt, startedAt, schema, counts, backup: {latest, check}, storage: {database, uploads, backups, diskFree, diskTotal}, expiries: [{kind: certificate\|appProfile, label, date, daysLeft, action}], ai: {active[], costThisMonth, costComplete}, flight: {configured, used, limit}, mail: {configured, lastPoll, lastError}, push: {apns, webDevices, appDevices}, problems: [{at, level, message}]}` |
 | POST | `/admin/backup/check` | Admin | Neuestes Backup jetzt prüfen (sonst einmal täglich): `{at, file, ok, message, trips, size}` |
 | PUT | `/admin/expiries` | Admin | `{appProfile: "JJJJ-MM-TT" \| null}` Ablauf der App-Signatur (Standard 2027-11-01); das Zertifikat liest der Server selbst |
 | GET | `/export` | – | Alle eigenen Reisen (mit Archiv) als ZIP: je Reise `reise.json`, `rueckblick.html`, `dokumente/…`; dazu `reisen.json` und `LIESMICH.txt` |
@@ -417,6 +417,31 @@ Bei 80 % und 100 % des Monatsbudgets bekommen Admins je einmal eine Mitteilung (
 Admins bekommen Mitteilungen 60, 14 und 1 Tag vor dem Ablauf von Zertifikat und App-Signatur (ab 09:00, `url` `/settings/status`) und wenn die
 tägliche Prüfung des neuesten Backups (`PRAGMA quick_check`, Zahl der Reisen) fehlschlägt. `problems` sind die letzten 30 Warnungen und Fehler des
 Protokolls seit dem Start (nur im Speicher).
+
+### Buchungsmails (seit 1.1.0)
+
+Ein eigenes Postfach (IMAP), an das die Familie Buchungsbestätigungen weiterleitet. Der Server ruft es alle 3 Minuten ab (höchstens 10 Mails je
+Runde). Gelesen werden nur Mails, deren Absender ein Mitglied unter `mailAddresses` eingetragen hat; andere werden nur als gelesen markiert.
+Aus jeder Mail entsteht `Betreff.txt` (Betreff, Datum, Text; HTML wird zu Text) plus PDF- und Bild-Anhänge. Die KI liest alles zusammen ohne
+Reisebezug. Passt genau eine Reise des Absenders (Rolle owner/editor, nicht archiviert; Daten ±2 Tage, bei mehreren entscheidet das Schiff),
+landen die Dateien dort als Dokumentgruppe (Mailtext führt, Analyse `done`) und es kommt die Mitteilung „📧 Buchungsmail gelesen: Reise“ mit
+`documentId`. Sonst wartet die Mail im Posteingang des Absenders („📥 Buchungsmail im Posteingang“, `url` `/`). Ohne KI immer Posteingang.
+Erledigte Mails werden gelesen markiert und in den IMAP-Ordner „Reisebuch“ verschoben.
+
+| Methode | Pfad | Rolle | Beschreibung |
+|---|---|---|---|
+| PATCH | `/me/settings` | – | zusätzlich `{mailAddresses: string[]}` (höchstens 5, klein geschrieben); 409, wenn eine Adresse schon bei einem anderen Konto steht |
+| GET | `/mail/info` | – | `{enabled, address}`: Postfach an? An welche Adresse weiterleiten? |
+| GET | `/mail/config` | Admin | `{enabled, fromEnv, address, host, port, secure, user, folder, hasPassword, status: {lastPoll, lastError, lastResult: {read, unknownSender, assigned, inbox}}}` (nie das Passwort) |
+| PUT | `/mail/config` | Admin | `{host, port=993, secure=true, user, password?, folder="INBOX", address?}`; leeres Passwort = bisheriges. Die Verbindung wird vor dem Speichern geprüft (400 mit Grund). `null` entfernt die Einstellungen |
+| POST | `/mail/poll` | Admin | Jetzt abrufen; Antwort wie `GET /mail/config`. 409 ohne Postfach |
+| GET | `/mail/inbox` | – | Eigene, noch nicht zugeordnete Mails: `[{id, subject, receivedAt, status: analyzed\|stored\|failed\|pending, error, files[], summary, proposals, suggestedTripTitle, cruise, candidates: [{id, title}]}]` |
+| POST | `/mail/inbox/:id/assign` | Editor der Reise | `{tripId}` → `{tripId, documentId}`; danach Prüfdialog des Dokuments wie bei jedem Upload |
+| POST | `/mail/inbox/:id/new-trip` | – | `{title?}` → 201 `{tripId, documentId}`; Titel sonst Vorschlag der KI oder Betreff, Art `cruise` bei Kreuzfahrt, sonst `roundtrip` |
+| DELETE | `/mail/inbox/:id` | – | Mail und ihre Dateien löschen (204) |
+
+Alternativ zur Einstellung: `MAIL_IMAP_HOST`, `MAIL_IMAP_PORT`, `MAIL_IMAP_SECURE`, `MAIL_IMAP_USER`, `MAIL_IMAP_PASSWORD`, `MAIL_IMAP_FOLDER`,
+`MAIL_ADDRESS` in der `.env` (Einstellungen gehen vor).
 
 ### Kosten
 
