@@ -29,6 +29,26 @@ export function ProfileSettings() {
     }
   };
 
+  const [exporting, setExporting] = useState(false);
+  const exportZip = async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      const res = await api.raw('GET', '/api/export');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Reisebuch-Export-${new Date().toISOString().slice(0, 10)}.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <section className="card form">
       <h3 className="wide">Mein Profil</h3>
@@ -42,6 +62,11 @@ export function ProfileSettings() {
       {msg && <div className="alert alert-ok wide">{msg}</div>}
       <ErrorBox error={error} />
       <p className="muted small-print wide">Angemeldet als {user.username}</p>
+      <div className="wide stack">
+        <h3>Meine Reisen exportieren</h3>
+        <p className="muted small-print">Alle deine Reisen (auch im Archiv) als ZIP: je Reise die Daten (JSON), der Rückblick zum Drucken und alle Dokumente. Als Sicherung unabhängig von der Synology.</p>
+        <div><button className="btn" onClick={exportZip} disabled={exporting}>{exporting ? 'Wird erstellt…' : '📦 Export herunterladen'}</button></div>
+      </div>
     </section>
   );
 }

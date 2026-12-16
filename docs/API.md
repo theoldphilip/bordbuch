@@ -396,7 +396,7 @@ Bei 80 % und 100 % des Monatsbudgets bekommen Admins je einmal eine Mitteilung (
 | Methode | Pfad | Rolle | Beschreibung |
 |---|---|---|---|
 | GET | `/trips/:id/readiness` | viewer | „Bereit für die Reise?“: `{start, daysLeft, points: [{code, level: error\|warning\|info, title, text, count, target}]}`. `target` sagt, wohin der Client springt: `timeline`, `costs`, `interview`, `docs`, `packing`, `review`, `cruise`. Mitteilung 7 Tage und 1 Tag vor Beginn um 09:00, nur bei `error`/`warning` und `notifications.readiness` |
-| GET | `/trips/:id/costs/interview` | viewer | Kosten-Interview: `{questions: [{target: item\|cruise, id, type, title, date, missing: [cost, currency, paymentStatus, dueDate], current, provider, confirmation}]}` nach Datum. Antworten mit `PATCH /items/:id` bzw. `/cruises/:id`. „In anderem Preis enthalten“ = `details.costIncluded: true` (zählt dann nicht als „ohne Preis“) |
+| GET | `/trips/:id/costs/interview` | viewer | Kosten-Interview: `{questions: [{target: item\|cruise, id, type, title, date, missing: [cost, currency, paymentStatus, dueDate], current, provider, confirmation}]}` nach Datum. Antworten mit `PATCH /items/:id` bzw. `/cruises/:id`. „In anderem Preis enthalten“ = `details.costIncluded: true`, „Keine Kosten / nicht stattgefunden“ = `details.costNone: true` (beide zählen nicht als „ohne Preis“ und werden nicht mehr gefragt; bei der Kreuzfahrt: `cost: 0`, `paymentStatus: paid`) |
 | GET | `/search?q=` | – | Suche in allen eigenen Reisen inkl. Archiv (ab 2 Zeichen): `{hits: [{tripId, tripTitle, archived, kind: trip\|item\|cruise\|day\|document\|packing, id, title, snippet, date}]}`, höchstens 60 |
 | POST | `/trips/:id/copy` | viewer | Als Vorlage: `{title, startDate, packing?}` → 201 `{tripId, trip}`. Alle Daten um den Abstand verschoben; Preise, Zahlungen, Buchungsnummern, Ortsfelder (Gate …), Sitz/Zimmer, Kabine, Dokumente und Mitglieder nicht kopiert; Packliste ohne Haken |
 | GET | `/stats` | – | Statistik über alle eigenen Reisen: `{trips, kinds, nights, cruiseNights, seaDays, hotelNights, flights, trains, ports, countries[], topPorts[], byYear: [{year, trips, nights, costs: {CUR: total}}]}` |
@@ -404,6 +404,19 @@ Bei 80 % und 100 % des Monatsbudgets bekommen Admins je einmal eine Mitteilung (
 | GET | `/trips/:id/report` | viewer | Rückblick als vollständige HTML-Seite (`text/html`) zum Drucken oder als PDF sichern: Route, Ablauf, Kosten je Währung |
 
 **Wallet:** Eine Bordkarte als `.pkpass` wird wie jedes Dokument hochgeladen (`POST /trips/:id/attachments`); `GET /attachments/:id` liefert sie mit ihrem MIME-Typ (`application/vnd.apple.pkpass`). Die iPhone-App bietet „Zu Wallet hinzufügen“.
+
+### Betrieb und Export (seit 1.0.0)
+
+| Methode | Pfad | Rolle | Beschreibung |
+|---|---|---|---|
+| GET | `/admin/status` | Admin | `{version, builtAt, startedAt, schema, counts, backup: {latest, check}, storage: {database, uploads, backups, diskFree, diskTotal}, expiries: [{kind: certificate\|appProfile, label, date, daysLeft, action}], ai: {active[], costThisMonth, costComplete}, flight: {configured, used, limit}, push: {apns, webDevices, appDevices}, problems: [{at, level, message}]}` |
+| POST | `/admin/backup/check` | Admin | Neuestes Backup jetzt prüfen (sonst einmal täglich): `{at, file, ok, message, trips, size}` |
+| PUT | `/admin/expiries` | Admin | `{appProfile: "JJJJ-MM-TT" \| null}` Ablauf der App-Signatur (Standard 2027-11-01); das Zertifikat liest der Server selbst |
+| GET | `/export` | – | Alle eigenen Reisen (mit Archiv) als ZIP: je Reise `reise.json`, `rueckblick.html`, `dokumente/…`; dazu `reisen.json` und `LIESMICH.txt` |
+
+Admins bekommen Mitteilungen 60, 14 und 1 Tag vor dem Ablauf von Zertifikat und App-Signatur (ab 09:00, `url` `/settings/status`) und wenn die
+tägliche Prüfung des neuesten Backups (`PRAGMA quick_check`, Zahl der Reisen) fehlschlägt. `problems` sind die letzten 30 Warnungen und Fehler des
+Protokolls seit dem Start (nur im Speicher).
 
 ### Kosten
 

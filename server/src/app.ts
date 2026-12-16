@@ -28,6 +28,8 @@ import { buildChain, chainExtractor, defaultFactory, PROVIDER_LABEL, type ChainM
 import { registerAiConfigRoutes, registerAiUsageRoutes } from './routes/aiConfig.ts';
 import { registerPackingRoutes, registerWeatherRoutes } from './routes/packing.ts';
 import { registerExtraRoutes, runReadinessTick } from './routes/extras.ts';
+import { registerOpsRoutes } from './routes/ops.ts';
+import { recordProblem, runBackupCheck, runExpiryTick } from './ops.ts';
 import { monthKey, monthUsage, readPriceSettings, setUsageSink, writeUsage } from './ai/usage.ts';
 import { deliverToUser } from './push.ts';
 import { createAeroDataBox, DEFAULT_HOST, readFlightConfig, type FlightDataClient, type FlightDataConfig } from './flightdata.ts';
@@ -156,7 +158,22 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
   });
 
   const app: FastifyInstance = Fastify({
-    logger: opts.logger ?? false,
+    // Warnings and errors also go to the admin's status page (last 30, in memory).
+    logger: opts.logger
+      ? {
+          level: 'info',
+          hooks: {
+            logMethod(args: unknown[], method: (...a: unknown[]) => void, level: number) {
+              if (level >= 40) {
+                const msg = args.find((a) => typeof a === 'string') as string | undefined;
+                const err = (args[0] as { err?: Error } | undefined)?.err;
+                recordProblem(level >= 50 ? 'error' : 'warn', [msg, err?.message].filter(Boolean).join(': ') || 'Unbekannter Fehler');
+              }
+              method.apply(this, args);
+            },
+          },
+        }
+      : false,
     bodyLimit: 2 * 1024 * 1024,
     trustProxy: true,
   });
@@ -189,6 +206,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
     const status = (err as { statusCode?: number }).statusCode;
     if (status && status < 500) return reply.status(status).send({ error: (err as Error).message });
     req.log.error(err);
+    if (!opts.logger) recordProblem('error', (err as Error).message ?? String(err));
     return reply.status(500).send({ error: 'Interner Serverfehler' });
   });
 
@@ -218,6 +236,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
   registerPackingRoutes(app, ctx);
   registerWeatherRoutes(app, ctx);
   registerExtraRoutes(app, ctx);
+  registerOpsRoutes(app, ctx);
 
   // Web app (PWA) with SPA fallback.
   const webDir = config.webDir;
@@ -242,6 +261,8 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
         runReminderTick({ db, config, sender, apns })
           .then(() => runLiveActivityTick({ db, apns, defaultTz: config.defaultTz }))
           .then(() => runReadinessTick({ db, defaultTz: config.defaultTz, senders: { sender, apns }, aiReview: typeof ai.current()?.review === 'function' }))
+          .then(() => runExpiryTick({ db, dataDir: config.dataDir, defaultTz: config.defaultTz, senders: { sender, apns } }))
+          .then(() => runBackupCheck({ db, dataDir: config.dataDir, senders: { sender, apns } }))
           .catch((err) => app.log.warn({ err }, 'Erinnerungen fehlgeschlagen'))
           .finally(() => (ticking = false));
       }, 30_000)

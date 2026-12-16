@@ -117,11 +117,11 @@ export function CostInterview({ detail, onClose, onSaved }: { detail: TripDetail
       dueDate: status === 'open' || status === 'deposit' ? due || null : null,
     });
   };
-  /** Paid as part of another booking: not asked again, not listed as "without price". */
-  const included = async () => {
+  /** Paid as part of another booking, or no cost at all / did not take place: not asked again, not listed as "without price". */
+  const mark = async (key: 'costIncluded' | 'costNone') => {
     if (!q || q.target !== 'item') return;
     const item = detail.items.find((i) => i.id === q.id);
-    await save({ details: { ...(item?.details ?? {}), costIncluded: true } });
+    await save({ details: { ...(item?.details ?? {}), [key]: true } });
   };
   const close = () => {
     if (saved) onSaved();
@@ -138,7 +138,17 @@ export function CostInterview({ detail, onClose, onSaved }: { detail: TripDetail
         q ? (
           <>
             <button className="btn btn-ghost" onClick={next} disabled={busy}>Überspringen</button>
-            {q.target === 'item' && q.missing.includes('cost') && <button className="btn" onClick={included} disabled={busy}>In anderem Preis enthalten</button>}
+            {q.target === 'item' && q.missing.includes('cost') && <button className="btn" onClick={() => mark('costIncluded')} disabled={busy}>In anderem Preis enthalten</button>}
+            {q.missing.includes('cost') && (
+              <button
+                className="btn"
+                disabled={busy}
+                // A cruise has no markers: "no cost" is 0, paid, in the usual currency.
+                onClick={() => (q.target === 'item' ? mark('costNone') : save({ cost: 0, currency: q.current.currency ?? lastCurrency, paymentStatus: 'paid', paidAmount: null, dueDate: null }))}
+              >
+                Keine Kosten / nicht stattgefunden
+              </button>
+            )}
             <button className="btn btn-primary" onClick={answer} disabled={busy}>Speichern und weiter</button>
           </>
         ) : (

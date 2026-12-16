@@ -7,6 +7,7 @@ import { AiAdmin } from './settings/Ai.tsx';
 import { DeviceSettings } from './settings/Device.tsx';
 import { FamilyAdmin } from './settings/Family.tsx';
 import { FlightStatusAdmin } from './settings/FlightStatus.tsx';
+import { StatusAdmin } from './settings/Status.tsx';
 import { NotificationSettings } from './settings/Notifications.tsx';
 import { PaceSettings } from './settings/Pace.tsx';
 import { ProfileSettings } from './settings/Profile.tsx';
@@ -19,6 +20,7 @@ const SECTIONS = [
   { id: 'familie', icon: '👪', title: 'Familie', sub: 'Konten verwalten', admin: true },
   { id: 'ki', icon: '✨', title: 'KI und Dokumente', sub: 'Claude, ChatGPT, Gemini', admin: true },
   { id: 'flugstatus', icon: '🛫', title: 'Live-Flugstatus', sub: 'Verspätung, Gate (AeroDataBox)', admin: true },
+  { id: 'status', icon: '🩺', title: 'Systemstatus', sub: 'Backup, Speicher, Ablaufdaten, Fehler', admin: true },
   { id: 'ueber', icon: 'ℹ️', title: 'Über Reisebuch', sub: 'Version und Stand' },
 ] as const;
 
@@ -32,6 +34,7 @@ const VIEWS: Record<SectionId, () => React.ReactElement> = {
   familie: () => <FamilyAdmin />,
   ki: () => <AiAdmin />,
   flugstatus: () => <FlightStatusAdmin />,
+  status: () => <StatusAdmin />,
   ueber: () => <AboutSettings />,
 };
 

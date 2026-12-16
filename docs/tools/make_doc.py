@@ -283,7 +283,7 @@ S += H2('Wetter')
 S += [P('Neben jedem Reisetag steht ab 16 Tagen vorher die Vorhersage: Symbol, Höchst- und Tiefsttemperatur, ab 30 % Regenwahrscheinlichkeit „☔“, und der Ort. Der Ort ergibt sich aus der Reise (Hafen, Station, Stadt des Hotels, Ziel eines Flugs). Quelle ist Open-Meteo; nur Ortsnamen werden dorthin gesendet.')]
 S += H2('Rund um die Reise')
 S += B(['<b>Bereit für die Reise?</b> Über dem Ablauf einer kommenden Reise: was noch offen ist (kritische Hinweise, fällige Zahlungen, fehlende Preise, Vorschläge, Flug ohne Flugnummer, Hafentag ohne „Alle an Bord“, Packliste, Reise-Prüfung). Ein Tipp springt an die Stelle. 7 Tage und 1 Tag vorher um 9 Uhr kommt eine Mitteilung, wenn noch etwas Wichtiges fehlt.',
-        '<b>Kosten-Interview:</b> fragt fehlende Preise, Währung, Zahlungsstand und Fälligkeit Eintrag für Eintrag ab. „In anderem Preis enthalten“ markiert z. B. einen Transfer, der in der Kreuzfahrt inbegriffen ist.',
+        '<b>Kosten-Interview:</b> fragt fehlende Preise, Währung, Zahlungsstand und Fälligkeit Eintrag für Eintrag ab, auch nach der Reise. „In anderem Preis enthalten“ markiert z. B. einen Transfer, der in der Kreuzfahrt inbegriffen ist, „Keine Kosten / nicht stattgefunden“ einen Punkt ohne Kosten oder einen ausgefallenen Termin.',
         '<b>Bordzeit:</b> Geht die Uhr an Bord anders als im Hafen, trägst du beim Reisetag „Bordzeit ± …“ ein. Alle Zeiten bleiben Ortszeit; Ablauf, Erinnerung und Sperrbildschirm zeigen zusätzlich die Bordzeit („Bordzeit 18:30 = Alle an Bord 17:30 Ortszeit“).',
         '<b>Notfall:</b> Knopf 🆘 in der Reise: Schiff, Kabine, Notruf- und Telefonnummern, Buchungsnummern; in der iPhone-App auch offline.',
         '<b>Rückblick:</b> Knopf 🖨️: Route, Ablauf und Kosten als druckbare Seite, zum Drucken oder als PDF sichern.',
@@ -397,6 +397,17 @@ S += H2('Update über das Skript')
 S += [P('Einfacher geht es mit dem Skript <b>/volume1/docker/bordbuch-update.sh</b>. Es führt <b>update</b> aus (Holen, Bauen, Start und Prüfung der Version), <b>status</b> zeigt Version, Container und Datenbank-Stand, <b>logs</b> die letzten Protokollzeilen. Der Aufruf per SSH ist nur für diese drei Befehle freigegeben:')]
 S += CODE('ssh rootadmin@172.16.10.1 update\nssh rootadmin@172.16.10.1 status')
 S += [P('Das Skript und die dafür nötige Regel in <i>/etc/sudoers.d/bordbuch-update</i> richtet man einmal ein. Ein größeres DSM-Update kann diese Regel entfernen; dann fragt das Skript nach einem Passwort und die Regel muss neu angelegt werden.')]
+S += H2('Systemstatus, Ablaufdaten und Export')
+S += B(['<b>Systemstatus</b> (Admin, <i>Einstellungen → Systemstatus</i>): Version, Speicher, letztes Backup mit Prüfung, Ablaufdaten, KI-Kosten, Flugdaten-Kontingent, Push-Geräte und die letzten Warnungen und Fehler seit dem Start.',
+        '<b>Ablaufdaten:</b> Das HTTPS-Zertifikat liest der Server selbst; das Ablaufdatum der App-Signatur (Ad-hoc-Profil, zurzeit 01.11.2027) trägst du nach jedem Neu-Signieren dort ein. 60, 14 und 1 Tag vorher kommt eine Mitteilung an die Admins.',
+        '<b>Backup-Prüfung:</b> Jeden Tag öffnet der Server das neueste Backup und prüft es. Schlägt das fehl, kommt eine Mitteilung „Backup fehlerhaft“. „Backup jetzt prüfen“ startet die Prüfung sofort.',
+        '<b>Export:</b> <i>Einstellungen → Konto → Export herunterladen</i>: alle eigenen Reisen als ZIP mit Daten, Rückblick und Dokumenten, als Sicherung unabhängig von der Synology.'])
+S += H2('Zurückspielen eines Backups')
+S += N(['Per SSH auf die Syno, in den Projektordner: <i>cd /volume1/docker/bordbuch</i>.',
+        'Container stoppen: <i>sudo docker compose stop</i>.',
+        'Aktuelle Datenbank zur Sicherheit umbenennen: <i>sudo mv data/bordbuch.db data/bordbuch.db.alt</i> (dazu die Dateien <i>bordbuch.db-wal</i> und <i>-shm</i>, falls vorhanden).',
+        'Gewünschtes Backup kopieren: <i>sudo cp data/backups/bordbuch-JJJJ-MM-TT.db data/bordbuch.db</i>.',
+        'Container starten: <i>sudo docker compose up -d</i>, dann in Reisebuch prüfen. Dokumente in data/uploads bleiben unverändert.'])
 S += H2('Konfiguration')
 S += [P('Geheimes und Einstellungen stehen in der Datei <b>/volume1/docker/bordbuch/.env</b> (nicht in Git, nicht im Image).')]
 S += TBL([['Variable', 'Standard', 'Bedeutung'],
@@ -485,10 +496,11 @@ S += TBL([['Version', 'Neu'],
           ['0.17.0', 'Packliste mit Vorlagen und KI-Vorschlag; Wetter je Reisetag; KI-Verbrauch und Budget'],
           ['0.18.0', 'Archiv je Person'],
           ['0.19.0', 'Bordzeit, Bereit für die Reise, Kosten-Interview, Suche, Vorlage, Rückblick, Statistik, Notfall-Seite'],
+          ['1.0.0', 'Systemstatus, Erinnerung an Ablaufdaten, tägliche Backup-Prüfung, Export als ZIP; Kosten-Interview mit „Keine Kosten / nicht stattgefunden“'],
           ['iPhone-App 0.1 – 0.10', 'Lesen und offline, Widget, Push, Erinnerungen am Ort, Bearbeiten, Dokumente und Teilen-Menü, KI-Funktionen, alle Einstellungen, Losgeh-Erinnerung, Sperrbildschirm']], [3.2, 12.8])
 S += [CondPageBreak(6 * cm), Paragraph('<b>Geplant</b>', body)]
 S += TBL([['Geplant', 'Hinweis'],
-          ['Offline-Dokumente, Wallet und die Neuerungen von 0.19 in der iPhone-App', 'Auftrag 0.13.0 an den Mac'],
+          ['iPhone-App 1.0', 'Systemstatus, Export und „Keine Kosten“ in der App (Auftrag 1.0.0)'],
           ['Automatisch übernehmen, wenn die KI sicher ist', 'Heute immer mit Prüfung'],
           ['Dokument an mehrere Einträge hängen', 'Heute am ersten Eintrag'],
           ['Bordzeit gegenüber Ortszeit', 'Schiffe stellen die Uhr nicht immer um'],

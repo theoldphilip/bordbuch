@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 16.12.2026, App-Version 0.19.2, Datenbank-Stand 15, 222 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 16.12.2026, App-Version 1.0.0, Datenbank-Stand 15, 226 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -178,7 +178,10 @@ Admin, Budget-Mitteilung bei 80/100 %); PDF-Doku auf 0.17 nachgezogen (Kapitel �
 `POST /trips/archive`; keine Erinnerungen und kein Sperrbildschirm für archivierte Reisen; Web: Hinweis nach 30 Tagen, Bereich „Archiv“). · 0.19 (`extras.ts`, `routes/extras.ts`):
 Bordzeit (`cruise_days.ship_offset`, Zeiten bleiben Ortszeit, Hinweis `ship_time`), „Bereit für die Reise?“ (`/readiness`, Mitteilung 7 und 1 Tag vorher
 09:00, `notifications.readiness`), Kosten-Interview (`/costs/interview`, `details.costIncluded`), Suche (`/search`), Vorlage (`/copy`), Statistik (`/stats`),
-Notfall (`/emergency`), Rückblick (`/report`, HTML zum Drucken/PDF). Details in der
+Notfall (`/emergency`), Rückblick (`/report`, HTML zum Drucken/PDF). · **1.0.0** (Philips Entscheidung, 16.12.2026): Systemstatus
+(`/admin/status`, `ops.ts`, `routes/ops.ts`, Warnungen/Fehler per Logger-Hook), Ablauf-Erinnerungen (Zertifikat, App-Signatur Standard
+2027-11-01, 60/14/1 Tage), tägliche Backup-Prüfung, Export als ZIP (`/export`, eigener ZIP-Schreiber), Kosten-Interview „Keine Kosten / nicht
+stattgefunden“ (`details.costNone`). Ab jetzt Versionen 1.x (Patch für Fehler, Minor für Funktionen). Details in der
 Tabelle „Seit der ersten Fassung neu“ des PDFs und in `git log`.
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
@@ -267,5 +270,5 @@ nach 5 Minuten Verspätung nicht mehr gesendet.
 ## 10. Erste Schritte in einer neuen Sitzung
 
 1. `git pull`, diese Datei und `README.md` lesen, `git log --oneline -10` ansehen.
-2. `npm run install:all`, `cd server && npm test` (sollte 222 grün sein), `cd web && npm run build`.
-3. Philip begrüßen, kurz den Stand nennen (Server 0.19.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.
+2. `npm run install:all`, `cd server && npm test` (sollte 226 grün sein), `cd web && npm run build`.
+3. Philip begrüßen, kurz den Stand nennen (Server 1.0.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.

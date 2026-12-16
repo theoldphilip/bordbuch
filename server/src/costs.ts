@@ -120,9 +120,10 @@ export function computeCosts(items: Item[], cruises: Cruise[]): TripCosts {
     else entries.push(entry('cruise', { ...c, cost: c.cost }, 'cruise', c.shipName, date));
   }
   for (const i of items) {
-    // details.costIncluded: paid as part of another booking (e.g. transfer in the cruise price), so not "without price".
+    // details.costIncluded: paid as part of another booking (e.g. transfer in the cruise price); details.costNone: did not take
+    // place or cost nothing. Neither counts as "without price".
     if (i.cost == null) {
-      if (!i.details?.costIncluded) noteMissing(i.type, i.id);
+      if (!i.details?.costIncluded && !i.details?.costNone) noteMissing(i.type, i.id);
     } else entries.push(entry('item', { ...i, cost: i.cost }, i.type, i.title, i.startLocal.slice(0, 10)));
   }
   entries.sort((a, b) => kindIndex(a.kind) - kindIndex(b.kind) || (a.date ?? '9999').localeCompare(b.date ?? '9999'));

@@ -81,6 +81,11 @@ describe('extras', () => {
     assert.ok(!q2.some((x: any) => x.id === transferId));
     const costs = (await ctx.call('GET', `/api/trips/${tripId}/costs`, admin)).body;
     assert.ok(!costs.missingPrice.some((m: any) => m.entryIds.includes(transferId)), 'auch nicht unter „Ohne Preis“');
+    await ctx.call('PATCH', `/api/items/${flightId}`, admin, { details: { costNone: true } });
+    const q3 = (await ctx.call('GET', `/api/trips/${tripId}/costs/interview`, admin)).body.questions;
+    assert.ok(!q3.some((x: any) => x.id === flightId), 'keine Kosten / nicht stattgefunden');
+    assert.ok(!(await ctx.call('GET', `/api/trips/${tripId}/costs`, admin)).body.missingPrice.some((m: any) => m.entryIds.includes(flightId)));
+    await ctx.call('PATCH', `/api/items/${flightId}`, admin, { details: { gate: 'B12', seat: '12A' } });
   });
 
   test('ready for the trip: open points by level, with where to go', async () => {

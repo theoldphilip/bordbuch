@@ -100,7 +100,7 @@ export interface CostQuestion {
   confirmation: string | null;
 }
 
-/** Bookable entries and cruises with missing cost data, in date order. Entries marked "included" (details.costIncluded) are left out. */
+/** Bookable entries and cruises with missing cost data, in date order. Entries marked "included" (details.costIncluded) or "no cost / did not take place" (details.costNone) are left out. */
 export function costInterview(items: Item[], cruises: Cruise[]): CostQuestion[] {
   const q: CostQuestion[] = [];
   const check = (target: 'item' | 'cruise', id: string, type: string, title: string, date: string | null, v: CostQuestion['current'], provider: string | null, confirmation: string | null) => {
@@ -117,7 +117,7 @@ export function costInterview(items: Item[], cruises: Cruise[]): CostQuestion[] 
     check('cruise', c.id, 'cruise', c.shipName, c.days[0]?.date ?? null, { cost: c.cost ?? null, currency: c.currency ?? null, paymentStatus: c.paymentStatus ?? null, paidAmount: c.paidAmount ?? null, dueDate: c.dueDate ?? null }, c.cruiseLine ?? null, c.bookingRef ?? null);
   }
   for (const i of items) {
-    if (!PRICED_TYPES.includes(i.type as any) || i.details?.costIncluded) continue;
+    if (!PRICED_TYPES.includes(i.type as any) || i.details?.costIncluded || i.details?.costNone) continue;
     check('item', i.id, i.type, i.title, i.startLocal.slice(0, 10), { cost: i.cost, currency: i.currency, paymentStatus: i.paymentStatus ?? null, paidAmount: i.paidAmount ?? null, dueDate: i.dueDate ?? null }, i.provider, i.confirmation);
   }
   return q.sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'));
