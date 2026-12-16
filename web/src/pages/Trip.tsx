@@ -268,7 +268,7 @@ export function TripPage() {
 
       <div className="trip-actions">
         <button className="btn btn-ghost small" onClick={() => setExtra('emergency')}>🆘 Notfall</button>
-        {canEdit && <button className="btn btn-ghost small" onClick={() => setExtra('interview')}>💶 Kosten-Interview</button>}
+        {isEditor && <button className="btn btn-ghost small" onClick={() => setExtra('interview')}>💶 Kosten-Interview</button>}
         <button className="btn btn-ghost small" onClick={() => openReport(detail.trip.id).catch((e) => setError(errorMessage(e)))}>🖨️ Rückblick</button>
         <button className="btn btn-ghost small" onClick={() => setExtra('copy')}>📋 Als Vorlage</button>
       </div>
