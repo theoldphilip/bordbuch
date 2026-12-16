@@ -230,3 +230,7 @@ außer Einstellung `docsCellular`). Reine Logik in `TripExtras.swift` (`ShipCloc
 Offline-Suche, `CopyLogic`, `StatsLogic`, `EmergencyLogic`), Ansichten in `TripExtrasViews.swift`; `WalletPass` in `DocumentLogic.swift` (auch
 Teilen-Erweiterung). Notfall-Cache `emergency-<id>.json`. Kurzbefehl „Notfall“ in `QuickActions.swift` mit eigenem `SceneDelegate` (über
 `configurationForConnecting`, `AppDelegate.shared`). Teilen-Erweiterung: Aktivierungsregel als Prädikat. Tests `ExtrasTests.swift`.
+
+**Neu in 0.13.1** (Build 15, Auftrag in `ios/Auftraege/AUFTRAG-0.13.1.md`): Kosten-Interview für Bearbeiter auch im Ansichtsmodus, nach der Reise
+und im Archiv (`ViewMode.showsInterview`). Abgeschlossene Reisen (`ViewMode.finished`, letzter Tag vor heute): Band und Entsperren-Rückfrage wie
+Web, Marke „abgeschlossen“ in der Liste.

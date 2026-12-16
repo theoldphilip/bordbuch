@@ -36,7 +36,7 @@ struct TripListView: View {
         if !sec.upcoming.isEmpty {
             Section {
                 ForEach(sec.upcoming) { trip in
-                    NavigationLink(value: trip) { TripRow(trip: trip) }
+                    NavigationLink(value: trip) { TripRow(trip: trip, finished: ViewMode.finished(lastDate: trip.effectiveEndDate ?? trip.effectiveStartDate, today: today)) }
                 }
             }
         }
@@ -51,7 +51,7 @@ struct TripListView: View {
                     }
                 }
                 ForEach(sec.past) { trip in
-                    NavigationLink(value: trip) { TripRow(trip: trip) }
+                    NavigationLink(value: trip) { TripRow(trip: trip, finished: ViewMode.finished(lastDate: trip.effectiveEndDate ?? trip.effectiveStartDate, today: today)) }
                         .swipeActions(edge: .trailing) {
                             Button("Archivieren", systemImage: "archivebox") { Task { await archive([trip.id], true) } }
                                 .tint(.indigo)
@@ -66,7 +66,7 @@ struct TripListView: View {
                 DisclosureGroup("Archiv (\(sec.archived.count))", isExpanded: $archiveOpen) {
                     Text(TripArchive.archiveNote).font(.footnote).foregroundStyle(.secondary)
                     ForEach(sec.archived) { trip in
-                        NavigationLink(value: trip) { TripRow(trip: trip) }
+                        NavigationLink(value: trip) { TripRow(trip: trip, finished: ViewMode.finished(lastDate: trip.effectiveEndDate ?? trip.effectiveStartDate, today: today)) }
                         .swipeActions(edge: .trailing) {
                             Button("Zurückholen", systemImage: "tray.and.arrow.up") { Task { await archive([trip.id], false) } }
                                 .tint(.green)
@@ -234,13 +234,22 @@ extension TripSummary: Hashable {
 
 private struct TripRow: View {
     let trip: TripSummary
+    /// Vergangene Reise: Marke „abgeschlossen“ (0.13.1, wie Countdown in Trips.tsx).
+    var finished = false
 
     var body: some View {
         let kind = Labels.tripKind(trip.kind)
         HStack(alignment: .top, spacing: 12) {
             Text(kind.icon).font(.title2).accessibilityLabel(kind.label)
             VStack(alignment: .leading, spacing: 3) {
-                Text(trip.title).font(.headline)
+                HStack(spacing: 6) {
+                    Text(trip.title).font(.headline)
+                    if finished {
+                        Text("abgeschlossen").font(.caption2.bold()).foregroundStyle(.secondary)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(Capsule().fill(Color.secondary.opacity(0.15)))
+                    }
+                }
                 Text(Fmt.range(trip.effectiveStartDate, trip.effectiveEndDate))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

@@ -301,6 +301,25 @@ enum ViewMode {
     }
 
     static func isEditor(_ role: String?) -> Bool { role == "owner" || role == "editor" }
+
+    /// Kosten-Interview (0.13.1): für Bearbeiter immer, auch im Ansichtsmodus, nach der Reise und im Archiv.
+    static func showsInterview(role: String?) -> Bool { isEditor(role) }
+
+    /// Abgeschlossen: letzter Tag der Reise vor heute (wie `finished` in Trip.tsx).
+    nonisolated static func finished(lastDate: String?, today: String) -> Bool {
+        guard let lastDate, !lastDate.isEmpty else { return false }
+        return String(lastDate.prefix(10)) < today
+    }
+
+    static func bandText(finished: Bool) -> String {
+        finished ? "🏁 Reise abgeschlossen: Änderungen sind gesperrt." : "Ansichtsmodus: Die Reise läuft, Änderungen sind gesperrt."
+    }
+
+    static func unlockMessage(finished: Bool) -> String {
+        finished
+            ? "Die Reise ist abgeschlossen. Damit nichts aus Versehen verstellt wird, sind Änderungen gesperrt. Kosten kannst du trotzdem jederzeit mit dem Kosten-Interview nachtragen. Entsperren gilt bis zum Beenden der App."
+            : "Die Reise läuft. Änderungen sind bis zum Beenden der App wieder möglich."
+    }
 }
 
 // ENDE EditLogic.swift

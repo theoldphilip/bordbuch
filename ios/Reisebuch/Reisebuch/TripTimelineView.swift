@@ -136,7 +136,7 @@ struct TripTimelineView: View {
                 CruiseTabView(detail: detail, edit: edit, itemsPerDay: itemsPerDay(timeline))
             case .costs:
                 CostsTabView(edit: edit, items: itemMap(timeline), onOpenCruise: { tab = .cruise },
-                             version: timeline.updatedAt ?? "", onInterview: edit.canEdit ? { showInterview = true } : nil)
+                             version: timeline.updatedAt ?? "", onInterview: ViewMode.showsInterview(role: role) ? { showInterview = true } : nil)
             case .packing:
                 PackingTabView(tripId: trip.id, members: detail?.members ?? [], canEdit: edit.canEdit)
             case .docs:
@@ -195,7 +195,7 @@ struct TripTimelineView: View {
                                       reload: { await load() }, edit: editContext(timeline), live: flightLive,
                                       weather: weather, shipLines: ship.lines)
         if isEditor && started(timeline) {
-            ViewModeRow(locked: locked(timeline), onUnlock: { confirmUnlock = true },
+            ViewModeRow(locked: locked(timeline), finished: isFinished, onUnlock: { confirmUnlock = true },
                         onLock: { session.unlockedTrips.remove(trip.id) })
         }
         if !started(timeline) && !isArchived {
@@ -263,7 +263,7 @@ struct TripTimelineView: View {
             .confirmationDialog("Ansichtsmodus verlassen?", isPresented: $confirmUnlock, titleVisibility: .visible) {
                 Button("Bearbeiten entsperren") { session.unlockedTrips.insert(trip.id) }
             } message: {
-                Text("Die Reise läuft. Änderungen sind bis zum Beenden der App wieder möglich.")
+                Text(ViewMode.unlockMessage(finished: isFinished))
             }
     }
 
@@ -347,7 +347,7 @@ struct TripTimelineView: View {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Button("🆘 Notfall") { showEmergency = true }
-                if canEditNow { Button("💶 Kosten-Interview") { showInterview = true } }
+                if ViewMode.showsInterview(role: role) { Button("💶 Kosten-Interview") { showInterview = true } }
                 Button(reportBusy ? "Rückblick wird erstellt …" : "🖨️ Rückblick (PDF)") { Task { await makeReport() } }
                     .disabled(reportBusy)
                 Button("📋 Als Vorlage") { showCopy = true }
@@ -396,6 +396,14 @@ struct TripTimelineView: View {
     private var isArchived: Bool { archivedNow ?? detail?.archived ?? trip.archived ?? false }
 
     /// „Archivieren“ bei vergangenen, „Aus dem Archiv“ bei archivierten Reisen (wie Trip.tsx).
+    /// Letzter Tag der Reise (Ablauf, sonst Liste).
+    private var lastDate: String? {
+        timeline?.phases.flatMap(\.days).map(\.date).max() ?? trip.effectiveEndDate ?? trip.effectiveStartDate
+    }
+
+    /// Reise abgeschlossen (0.13.1): Band und Rückfrage beim Entsperren sagen das.
+    private var isFinished: Bool { ViewMode.finished(lastDate: lastDate, today: Fmt.todayISO()) }
+
     private var showsArchive: Bool {
         let last = timeline?.phases.flatMap(\.days).last?.date ?? trip.effectiveEndDate ?? trip.effectiveStartDate
         return TripArchive.showsMenu(archived: isArchived, lastDate: last, today: Fmt.todayISO())
@@ -603,6 +611,7 @@ struct WarningStyle {
 /// Band „Ansichtsmodus“ bzw. „Bearbeiten ist aktiv“ (wie in der Web-App).
 private struct ViewModeRow: View {
     let locked: Bool
+    var finished = false
     let onUnlock: () -> Void
     let onLock: () -> Void
 
@@ -610,7 +619,7 @@ private struct ViewModeRow: View {
         Section {
             if locked {
                 VStack(alignment: .leading, spacing: 6) {
-                    Label("Ansichtsmodus: Die Reise läuft, Änderungen sind gesperrt.", systemImage: "lock.fill")
+                    Label(ViewMode.bandText(finished: finished), systemImage: "lock.fill")
                         .font(.subheadline)
                     Button("Bearbeiten entsperren", action: onUnlock).font(.subheadline)
                 }

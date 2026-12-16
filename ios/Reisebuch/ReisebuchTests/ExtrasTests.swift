@@ -232,6 +232,28 @@ struct ExtrasTests {
         #expect(EmergencyLogic.quickActionTrip(trips, today: today)?.id == "laufend")
         #expect(EmergencyLogic.quickActionTrip([trips[0]], today: today) == nil)
     }
+
+    // MARK: 0.13.1 Kosten-Interview nach der Reise, „abgeschlossen“
+
+    @Test func interviewVisibleForEditorsEvenLocked() {
+        // Bearbeiter im Ansichtsmodus (Reise begonnen, nicht entsperrt): Interview ja
+        #expect(ViewMode.locked(isEditor: true, started: true, unlocked: false))
+        #expect(ViewMode.showsInterview(role: "owner"))
+        #expect(ViewMode.showsInterview(role: "editor"))
+        #expect(!ViewMode.showsInterview(role: "viewer"))
+        #expect(!ViewMode.showsInterview(role: nil))
+    }
+
+    @Test func finishedTrip() {
+        #expect(ViewMode.finished(lastDate: "2027-06-14", today: today))                 // gestern
+        #expect(!ViewMode.finished(lastDate: "2027-06-15", today: today))                // heute
+        #expect(!ViewMode.finished(lastDate: "2027-06-15T10:00", today: today))
+        #expect(!ViewMode.finished(lastDate: nil, today: today))
+        #expect(ViewMode.bandText(finished: true) == "🏁 Reise abgeschlossen: Änderungen sind gesperrt.")
+        #expect(ViewMode.bandText(finished: false).hasPrefix("Ansichtsmodus: Die Reise läuft"))
+        #expect(ViewMode.unlockMessage(finished: true).contains("Kosten kannst du trotzdem jederzeit mit dem Kosten-Interview nachtragen."))
+        #expect(!ViewMode.unlockMessage(finished: false).contains("Kosten-Interview"))
+    }
 }
 
 // ENDE ExtrasTests.swift
