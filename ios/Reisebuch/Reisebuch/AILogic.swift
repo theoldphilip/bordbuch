@@ -356,7 +356,7 @@ enum SettingsLink {
         guard let p = path, p == "/settings" || p.hasPrefix("/settings/") else { return (false, nil) }
         let rest = p.dropFirst("/settings".count).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let map: [String: SettingsSection] = ["konto": .account, "zeit": .pace, "erinnerungen": .reminders, "geraet": .device,
-                                              "familie": .family, "ki": .ai, "flugstatus": .flightStatus, "status": .status, "ueber": .about]
+                                              "familie": .family, "ki": .ai, "mail": .mail, "flugstatus": .flightStatus, "status": .status, "ueber": .about]
         return (true, map[rest])
     }
 }

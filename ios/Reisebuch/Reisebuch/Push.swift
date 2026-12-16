@@ -29,6 +29,9 @@ enum PushLogic {
         return String(parts[2])
     }
 
+    /// `url` "/" (z. B. „📥 Buchungsmail im Posteingang“): Reiseliste öffnen.
+    static func opensList(_ path: String?) -> Bool { path == "/" }
+
     /// Gleicher Weg wie beim Widget.
     static func appURL(forTripId id: String) -> URL? {
         guard let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return nil }
@@ -201,6 +204,10 @@ final class PushController {
     /// Antippen einer Nachricht: "/trips/<id>" öffnet die Reise wie das Widget, sonst nur die App. Mit `documentId`
     /// (Dokument gelesen) zeigt die Reise danach die Vorschläge dieses Dokuments.
     func open(path: String?, documentId: String? = nil) {
+        if PushLogic.opensList(path) {
+            session.openListRequest += 1
+            return
+        }
         let settings = SettingsLink.parse(path)
         if settings.open {
             session.pendingSettingsSection = settings.section

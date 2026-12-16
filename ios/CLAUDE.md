@@ -239,3 +239,8 @@ Web, Marke „abgeschlossen“ in der Liste.
 (`InterviewLogic.noneBody`: Eintrag `details.costNone`, Kreuzfahrt 0/bezahlt), Anzeige `CostMarker` im Eintragsdetail. `Operations.swift`: Systemstatus
 (nur Admin, `GET /admin/status`, alle Felder optional, Bereich `SettingsSection.status`, Mitteilung `/settings/status`) und Export (`GET /export` per
 `URLSession.download`, Teilen-Menü, temporäre Datei danach gelöscht). `APIClient.mapErrors` generisch. Tests `OperationsTests.swift`.
+
+**Neu in 1.1.0** (Build 17, Auftrag in `ios/Auftraege/AUFTRAG-1.1.0.md`): Buchungsmails (`Mail.swift`: `MailLogic` rein, Tests `MailTests.swift`).
+Posteingang `MailInboxSection` oben in der Reiseliste (nicht zwischengespeichert), Zuordnen/Neue Reise öffnen die Reise über `pendingTripId` und
+`pendingDocumentId`. Eigene Adressen unter Konto (`PATCH /me/settings` nur `mailAddresses`). Postfach für Admins (`SettingsSection.mail`, Passwort nur
+im Formular). Mitteilung mit `url` "/" → `AppSession.openListRequest`. Systemstatus-Zeile aus `mail`.

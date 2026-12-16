@@ -75,6 +75,8 @@ final class AppSession {
     private(set) var keychainMigration: Keychain.Migration = .nothing
     /// Einstellungen öffnen (Mitteilung mit `url` /settings…), optional gleich einen Bereich.
     var openSettingsRequest = 0
+    /// Mitteilung mit `url` "/": zur Reiseliste zurück (Posteingang).
+    var openListRequest = 0
     var pendingSettingsSection: SettingsSection?
     /// Dokument, dessen Vorschläge geöffnet werden sollen (Antippen der Mitteilung „Dokument gelesen“).
     var pendingDocumentId: String?

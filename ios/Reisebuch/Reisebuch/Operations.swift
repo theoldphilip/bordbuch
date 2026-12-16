@@ -62,6 +62,11 @@ nonisolated struct AdminStatus: Codable, Equatable {
         var webDevices: Int? = nil
         var appDevices: Int? = nil
     }
+    struct MailState: Codable, Equatable {
+        var configured: Bool? = nil
+        var lastPoll: String? = nil
+        var lastError: String? = nil
+    }
     struct Problem: Codable, Equatable {
         var at: String? = nil
         var level: String? = nil
@@ -80,6 +85,8 @@ nonisolated struct AdminStatus: Codable, Equatable {
     var flight: Flight? = nil
     var push: PushInfo? = nil
     var problems: [Problem]? = nil
+    /// Seit Server 1.1.0.
+    var mail: MailState? = nil
 }
 
 // MARK: - Logik
@@ -151,6 +158,16 @@ nonisolated enum StatusLogic {
 
     static func flightLine(_ f: AdminStatus.Flight?) -> String {
         f?.configured == true ? "Live-Flugstatus: an, \(f?.used ?? 0) von \(f?.limit ?? 0) API-Einheiten" : "Live-Flugstatus: aus"
+    }
+
+    /// Zeile „Postfach für Buchungen“; nil bei älteren Servern ohne `mail`.
+    static func mailLine(_ m: AdminStatus.MailState?) -> String? {
+        guard let m else { return nil }
+        guard m.configured == true else { return "Postfach für Buchungen: aus" }
+        var s = "Postfach für Buchungen: an"
+        if let p = m.lastPoll { s += ", zuletzt abgerufen \(when(p))" }
+        if let e = m.lastError, !e.isEmpty { s += " ⚠️ \(e)" }
+        return s
     }
 
     static func pushLine(_ p: AdminStatus.PushInfo?) -> String {
@@ -285,6 +302,9 @@ struct SystemStatusView: View {
                     Text(StatusLogic.aiLine(s.ai))
                     Text(StatusLogic.flightLine(s.flight))
                     Text(StatusLogic.pushLine(s.push))
+                    if let line = StatusLogic.mailLine(s.mail) {
+                        Text(line).foregroundStyle(s.mail?.lastError?.isEmpty == false ? Color.red : Color.primary)
+                    }
                 }
                 Section {
                     let problems = s.problems ?? []

@@ -25,6 +25,8 @@ struct TripListView: View {
     @State private var archiveOpen = false
     @State private var busy = false
     @State private var query = ""
+    /// Zählt hoch, wenn der Posteingang neu laden soll.
+    @State private var inboxReload = 0
 
     private var today: String { Fmt.todayISO() }
 
@@ -109,6 +111,9 @@ struct TripListView: View {
                 if !query.isEmpty {
                     SearchResultsView(query: query) { openHit($0) }
                 } else {
+                    MailInboxSection(trips: trips, reload: inboxReload) { tripId, documentId in
+                        await openFromMail(tripId: tripId, documentId: documentId)
+                    }
                     tripSections
                 }
             }
@@ -158,7 +163,18 @@ struct TripListView: View {
                 if let cached = session.cachedTrips() { trips = cached.value }
                 openPendingTrip()
             }
-            .refreshable { await load() }
+            .onChange(of: session.openListRequest) { _, _ in
+                path = []
+                showSettings = false
+                inboxReload += 1
+            }
+            .onChange(of: path) { _, new in
+                if new.isEmpty { inboxReload += 1 }
+            }
+            .refreshable {
+                inboxReload += 1
+                await load()
+            }
             .task {
                 if !startedUp {
                     startedUp = true
@@ -182,6 +198,15 @@ struct TripListView: View {
         session.pendingTripId = nil
         showSettings = false
         path = [trip]
+    }
+
+    /// Mail zugeordnet oder neue Reise daraus: Liste neu laden, Reise öffnen und bei gelesener Mail die Vorschläge zeigen.
+    private func openFromMail(tripId: String, documentId: String?) async {
+        if let documentId { session.pendingDocumentId = documentId }
+        session.pendingTripId = tripId
+        _ = try? await session.fetchTrips()
+        if let cached = session.cachedTrips() { trips = cached.value }
+        openPendingTrip()
     }
 
     /// Archivieren bzw. zurückholen (je Person), danach steht die Liste neu im Zwischenspeicher.

@@ -143,7 +143,7 @@ enum ShareRights {
 // MARK: - Einstellungen
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case account, pace, reminders, device, family, ai, flightStatus, status, about
+    case account, pace, reminders, device, family, ai, mail, flightStatus, status, about
     var id: String { rawValue }
 
     var icon: String {
@@ -154,6 +154,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .device: return "📱"
         case .family: return "👪"
         case .ai: return "✨"
+        case .mail: return "📧"
         case .flightStatus: return "🛫"
         case .status: return "🩺"
         case .about: return "ℹ️"
@@ -168,6 +169,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .device: return "Dieses Gerät"
         case .family: return "Familie"
         case .ai: return "KI und Dokumente"
+        case .mail: return "Postfach für Buchungen"
         case .flightStatus: return "Live-Flugstatus"
         case .status: return "Systemstatus"
         case .about: return "Über Reisebuch"
@@ -182,6 +184,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .device: return "Erlaubnisse, Offline-Daten, Zertifikat"
         case .family: return "Konten verwalten"
         case .ai: return "Claude, ChatGPT, Gemini"
+        case .mail: return "Buchungsmails per IMAP"
         case .flightStatus: return "Schlüssel und Abfragen"
         case .status: return "Server, Ablaufdaten, Backup"
         case .about: return "Version und Stand"
@@ -189,7 +192,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     }
 
     /// Nur für Admins (wie Settings.tsx: Familie). „KI und Dokumente“ zeigt allen den Stand, Admins zusätzlich die Einrichtung.
-    var adminOnly: Bool { self == .family || self == .flightStatus || self == .status }
+    var adminOnly: Bool { self == .family || self == .mail || self == .flightStatus || self == .status }
 
     static func visible(isAdmin: Bool) -> [SettingsSection] {
         allCases.filter { !$0.adminOnly || isAdmin }
@@ -223,6 +226,8 @@ nonisolated struct NotificationPrefs: Codable, Equatable {
 nonisolated struct UserSettings: Decodable {
     let pace: UserPace
     let notifications: NotificationPrefs
+    /// Eigene Adressen für Buchungsmails (Server 1.1.0).
+    var mailAddresses: [String]? = nil
 }
 
 enum PaceLogic {
