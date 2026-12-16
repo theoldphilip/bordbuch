@@ -171,6 +171,8 @@ export function TripPage() {
   const canEdit = isEditor && !locked;
   const askUnlock = () => setLockNotice(true);
   const allDates = timeline.phases.flatMap((p) => p.days.map((d) => d.date));
+  /** The last day of the trip is over: shown as "abgeschlossen" instead of "läuft". */
+  const finished = (allDates.at(-1) ?? '9999') < todayIso();
   const close = () => setDialog(null);
   const saved = () => {
     setDialog(null);
@@ -254,7 +256,7 @@ export function TripPage() {
         <div className={`view-mode${locked ? ' locked' : ''}`} role="status">
           {locked ? (
             <>
-              <span>🔒 <strong>Ansichtsmodus</strong>: Die Reise läuft, Änderungen sind gesperrt.</span>
+              <span>{finished ? <>🏁 <strong>Reise abgeschlossen</strong>: Änderungen sind gesperrt.</> : <>🔒 <strong>Ansichtsmodus</strong>: Die Reise läuft, Änderungen sind gesperrt.</>}</span>
               <button className="link" onClick={askUnlock}>Verlassen</button>
             </>
           ) : (
@@ -349,7 +351,7 @@ export function TripPage() {
           }
         >
           <div className="stack">
-            <p>⚠️ <strong>Die Reise läuft bereits.</strong> Damit nichts aus Versehen verstellt wird, sind Änderungen gesperrt.</p>
+            <p>⚠️ <strong>{finished ? 'Die Reise ist abgeschlossen.' : 'Die Reise läuft bereits.'}</strong> Damit nichts aus Versehen verstellt wird, sind Änderungen gesperrt.{finished ? ' Kosten kannst du trotzdem jederzeit mit dem Kosten-Interview nachtragen.' : ''}</p>
             <p className="muted">Verlasse zuerst den Ansichtsmodus, wenn du wirklich etwas ändern möchtest. Er schaltet sich wieder ein, wenn du die App neu öffnest. Ansehen, Anrufen, „Prüfen“ und das Quittieren von Hinweisen gehen weiterhin.</p>
           </div>
         </Modal>

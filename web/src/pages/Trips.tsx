@@ -18,6 +18,7 @@ function Countdown({ trip }: { trip: TripSummary }) {
   if (start > 1) return <span className="badge">in {start} Tagen</span>;
   if (start === 1) return <span className="badge badge-accent">morgen</span>;
   if (end !== null && end >= 0) return <span className="badge badge-accent">unterwegs</span>;
+  if (end !== null && end < 0) return <span className="badge">abgeschlossen</span>;
   return null;
 }
 
