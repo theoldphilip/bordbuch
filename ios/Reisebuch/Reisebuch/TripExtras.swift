@@ -206,6 +206,26 @@ enum InterviewLogic {
         return ["details": .object(d)]
     }
 
+    /// Knopf „Keine Kosten / nicht stattgefunden“: nur wenn der Preis fehlt (Eintrag und Kreuzfahrt).
+    static func showsNone(_ q: CostQuestion) -> Bool { q.missing.contains("cost") }
+
+    /// Zuletzt benutzte Währung (wie `lastCurrency` in TripExtras.tsx).
+    static func lastCurrency(_ questions: [CostQuestion]) -> String {
+        questions.compactMap(\.current.currency).first { !$0.isEmpty } ?? "EUR"
+    }
+
+    /// „Keine Kosten / nicht stattgefunden“: Eintrag = alle bisherigen `details` plus `costNone: true`;
+    /// Kreuzfahrt (hat keine Marker) = 0, bezahlt, in der bisherigen oder zuletzt benutzten Währung.
+    static func noneBody(_ q: CostQuestion, details: [String: JSONValue], lastCurrency: String) -> [String: JSONValue] {
+        if q.target == "cruise" {
+            let cur = q.current.currency.flatMap { $0.isEmpty ? nil : $0 } ?? lastCurrency
+            return ["cost": .number(0), "currency": .string(cur), "paymentStatus": .string("paid"), "paidAmount": .null, "dueDate": .null]
+        }
+        var d = details
+        d["costNone"] = .bool(true)
+        return ["details": .object(d)]
+    }
+
     static func subtitle(_ q: CostQuestion) -> String {
         [q.date.map { SearchLogic.dotDate($0) }, q.provider, q.confirmation.map { "Buchung \($0)" }].compactMap { $0 }.joined(separator: " · ")
     }
@@ -213,6 +233,18 @@ enum InterviewLogic {
     static func done(saved: Int, total: Int) -> String {
         total == 0 ? "Alle Kosten sind vollständig."
             : "Durch: \(saved) von \(total) beantwortet. Übersprungenes fragt das Interview beim nächsten Mal wieder."
+    }
+}
+
+/// Anzeige beim Preis eines Eintrags ohne Betrag: `details.costNone` bzw. `details.costIncluded`.
+nonisolated enum CostMarker {
+    static let keys: Set<String> = ["costNone", "costIncluded"]
+
+    static func text(_ details: [String: JSONValue]?) -> String? {
+        guard let d = details else { return nil }
+        if d["costNone"] == .bool(true) { return "keine Kosten" }
+        if d["costIncluded"] == .bool(true) { return "in anderem Preis enthalten" }
+        return nil
     }
 }
 

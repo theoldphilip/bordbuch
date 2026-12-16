@@ -79,6 +79,7 @@ struct SettingsView: View {
         case .family: FamilySettingsView()
         case .ai: AISettingsView()
         case .flightStatus: FlightStatusSettingsView()
+        case .status: SystemStatusView()
         case .about: AboutSettingsView()
         }
     }
@@ -122,6 +123,7 @@ struct AccountSettingsView: View {
                 LabeledContent("Adresse", value: session.serverAddress)
                 Text("Eine andere Adresse gibst du nach dem Abmelden bei der Anmeldung ein.").font(.footnote).foregroundStyle(.secondary)
             }
+            ExportSection()
             Section {
                 Button(role: .destructive) {
                     Task {

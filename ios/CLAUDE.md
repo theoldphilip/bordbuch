@@ -234,3 +234,8 @@ Teilen-Erweiterung). Notfall-Cache `emergency-<id>.json`. Kurzbefehl „Notfall�
 **Neu in 0.13.1** (Build 15, Auftrag in `ios/Auftraege/AUFTRAG-0.13.1.md`): Kosten-Interview für Bearbeiter auch im Ansichtsmodus, nach der Reise
 und im Archiv (`ViewMode.showsInterview`). Abgeschlossene Reisen (`ViewMode.finished`, letzter Tag vor heute): Band und Entsperren-Rückfrage wie
 Web, Marke „abgeschlossen“ in der Liste.
+
+**Neu in 1.0.0** (Build 16, Auftrag in `ios/Auftraege/AUFTRAG-1.0.0.md`): Kosten-Interview „Keine Kosten / nicht stattgefunden“
+(`InterviewLogic.noneBody`: Eintrag `details.costNone`, Kreuzfahrt 0/bezahlt), Anzeige `CostMarker` im Eintragsdetail. `Operations.swift`: Systemstatus
+(nur Admin, `GET /admin/status`, alle Felder optional, Bereich `SettingsSection.status`, Mitteilung `/settings/status`) und Export (`GET /export` per
+`URLSession.download`, Teilen-Menü, temporäre Datei danach gelöscht). `APIClient.mapErrors` generisch. Tests `OperationsTests.swift`.

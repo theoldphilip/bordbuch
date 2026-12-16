@@ -349,14 +349,14 @@ enum UsageLogic {
     }
 }
 
-/// Einstellungen aus einer Mitteilung öffnen: `url` "/settings" bzw. "/settings/ki".
+/// Einstellungen aus einer Mitteilung öffnen: `url` "/settings", "/settings/ki" bzw. "/settings/status".
 enum SettingsLink {
     /// nil = keine Einstellungs-URL; sonst der Bereich (oder nil-Bereich = nur die Liste).
     static func parse(_ path: String?) -> (open: Bool, section: SettingsSection?) {
         guard let p = path, p == "/settings" || p.hasPrefix("/settings/") else { return (false, nil) }
         let rest = p.dropFirst("/settings".count).trimmingCharacters(in: CharacterSet(charactersIn: "/"))
         let map: [String: SettingsSection] = ["konto": .account, "zeit": .pace, "erinnerungen": .reminders, "geraet": .device,
-                                              "familie": .family, "ki": .ai, "flugstatus": .flightStatus, "ueber": .about]
+                                              "familie": .family, "ki": .ai, "flugstatus": .flightStatus, "status": .status, "ueber": .about]
         return (true, map[rest])
     }
 }

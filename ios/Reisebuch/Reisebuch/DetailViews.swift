@@ -197,6 +197,8 @@ struct ItemDetailView: View {
             if item.paymentStatus == "deposit", let paid = item.paidAmount {
                 rows.append(("Angezahlt", Fmt.money(paid, item.currency)))
             }
+        } else if let marker = CostMarker.text(item.details?.raw) {
+            rows.append(("Preis", marker))
         }
         if let due = item.dueDate, !due.isEmpty { rows.append(("Fällig", Fmt.local(due))) }
         return rows
@@ -207,7 +209,7 @@ struct ItemDetailView: View {
         let order = ["airline", "flightNumber", "trainNumber", "from", "to", "terminal", "checkinDesk", "gate", "baggageBelt",
                      "platform", "desk", "seat", "cabin", "mode", "carClass", "returnLocation", "room", "breakfast", "lot",
                      "plate", "shuttle", "meetingPoint", "bookedVia", "guests", "country", "address", "phone"]
-        let money: Set<String> = ["paymentStatus", "paidAmount", "dueDate"]
+        let money: Set<String> = Set(["paymentStatus", "paidAmount", "dueDate"]).union(CostMarker.keys)
         let entries = item.detailMap.filter { !$0.value.trimmingCharacters(in: .whitespaces).isEmpty && !money.contains($0.key) }
         return entries.sorted { a, b in
             let ia = order.firstIndex(of: a.key) ?? Int.max

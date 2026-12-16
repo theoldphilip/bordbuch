@@ -328,7 +328,7 @@ nonisolated struct APIClient {
     }
 
     /// Netzwerkfehler → APIError.
-    private static func mapErrors(_ work: () async throws -> (Data, URLResponse)) async throws -> (Data, URLResponse) {
+    static func mapErrors<T>(_ work: () async throws -> T) async throws -> T {
         do {
             return try await work()
         } catch let error as URLError {
@@ -347,7 +347,7 @@ nonisolated struct APIClient {
     }
 
     /// Statuscode prüfen: 401 → abgemeldet, sonst Fehlertext des Servers.
-    private static func check(_ response: URLResponse, _ data: Data) throws -> HTTPURLResponse {
+    static func check(_ response: URLResponse, _ data: Data) throws -> HTTPURLResponse {
         guard let http = response as? HTTPURLResponse else { throw APIError.other("Keine gültige Antwort vom Server.") }
         if http.statusCode == 401 { throw APIError.unauthorized }
         guard (200..<300).contains(http.statusCode) else {

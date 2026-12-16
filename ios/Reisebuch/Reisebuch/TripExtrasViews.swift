@@ -62,7 +62,7 @@ struct CostInterviewView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     let tripId: String
-    /// Einträge mit allen `details` (für „In anderem Preis enthalten“).
+    /// Einträge mit allen `details` (für „In anderem Preis enthalten“ und „Keine Kosten“).
     let items: [String: Item]
     let onSaved: () async -> Void
 
@@ -151,6 +151,7 @@ struct CostInterviewView: View {
         Section {
             Button(busy ? "Speichert …" : "Speichern und weiter") { Task { await answer(q) } }.bold().disabled(busy)
             if f.included { Button("In anderem Preis enthalten") { Task { await included(q) } }.disabled(busy) }
+            if InterviewLogic.showsNone(q) { Button("Keine Kosten / nicht stattgefunden") { Task { await none(q) } }.disabled(busy) }
             Button("Überspringen") { next() }.disabled(busy)
         }
     }
@@ -195,6 +196,11 @@ struct CostInterviewView: View {
 
     private func included(_ q: CostQuestion) async {
         await save(q, InterviewLogic.includedBody(details: items[q.id]?.details?.raw ?? [:]))
+    }
+
+    private func none(_ q: CostQuestion) async {
+        await save(q, InterviewLogic.noneBody(q, details: items[q.id]?.details?.raw ?? [:],
+                                              lastCurrency: InterviewLogic.lastCurrency(questions ?? [])))
     }
 
     private func close() {

@@ -143,7 +143,7 @@ enum ShareRights {
 // MARK: - Einstellungen
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case account, pace, reminders, device, family, ai, flightStatus, about
+    case account, pace, reminders, device, family, ai, flightStatus, status, about
     var id: String { rawValue }
 
     var icon: String {
@@ -155,6 +155,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .family: return "👪"
         case .ai: return "✨"
         case .flightStatus: return "🛫"
+        case .status: return "🩺"
         case .about: return "ℹ️"
         }
     }
@@ -168,6 +169,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .family: return "Familie"
         case .ai: return "KI und Dokumente"
         case .flightStatus: return "Live-Flugstatus"
+        case .status: return "Systemstatus"
         case .about: return "Über Reisebuch"
         }
     }
@@ -181,12 +183,13 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .family: return "Konten verwalten"
         case .ai: return "Claude, ChatGPT, Gemini"
         case .flightStatus: return "Schlüssel und Abfragen"
+        case .status: return "Server, Ablaufdaten, Backup"
         case .about: return "Version und Stand"
         }
     }
 
     /// Nur für Admins (wie Settings.tsx: Familie). „KI und Dokumente“ zeigt allen den Stand, Admins zusätzlich die Einrichtung.
-    var adminOnly: Bool { self == .family || self == .flightStatus }
+    var adminOnly: Bool { self == .family || self == .flightStatus || self == .status }
 
     static func visible(isAdmin: Bool) -> [SettingsSection] {
         allCases.filter { !$0.adminOnly || isAdmin }
