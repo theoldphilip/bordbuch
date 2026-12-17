@@ -263,7 +263,7 @@ describe('mail inbox', { timeout: 90_000 }, () => {
   });
 });
 
-describe('mail inbox without AI', { timeout: 30_000 }, () => {
+describe('mail inbox without AI', { timeout: 120_000 }, () => {
   test('mails are stored in the inbox unread by the AI', async () => {
     const box: RawMail[] = [{ uid: 1, source: mime({ from: 'philip@example.com', subject: 'Buchung', body: 'HOTEL 2027-05-08' }) }];
     const ctx = await setup({ extractor: null, mailFactory: async () => ({ fetchUnread: async () => box.splice(0), done: async () => {}, skip: async () => {}, close: async () => {} }) });

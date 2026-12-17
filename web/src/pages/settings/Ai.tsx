@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, errorMessage } from '../../api.ts';
 import { ErrorBox } from '../../components/ui.tsx';
 
-type ProviderId = 'anthropic' | 'openai' | 'gemini';
+type ProviderId = 'anthropic' | 'openai' | 'gemini' | 'ollama';
 interface ProviderState {
   id: ProviderId;
   label: string;
@@ -28,9 +28,11 @@ const WHERE: Record<ProviderId, { site: string; hint: string }> = {
   anthropic: { site: 'console.anthropic.com', hint: 'Settings → API Keys' },
   openai: { site: 'platform.openai.com', hint: 'API keys' },
   gemini: { site: 'aistudio.google.com', hint: 'Get API key' },
+  ollama: { site: '', hint: '' },
 };
+const local = (id: ProviderId) => id === 'ollama';
 
-/** Admin: keys and models of Claude, ChatGPT and Gemini, primary provider and fallback, connection test. */
+/** Admin: keys and models of Claude, ChatGPT and Gemini (Ollama: address), primary provider and fallback, connection test. */
 export function AiAdmin() {
   const [cfg, setCfg] = useState<AiConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,11 +65,13 @@ export function AiAdmin() {
   const saveKey = async (p: ProviderState) => {
     const key = keys[p.id]?.trim();
     if (!key) return;
-    if (await put({ providers: { [p.id]: { key } } }, `key-${p.id}`, `${p.label}: Schlüssel geprüft und gespeichert.`)) setKeys((k) => ({ ...k, [p.id]: '' }));
+    const what = local(p.id) ? 'Adresse' : 'Schlüssel';
+    if (await put({ providers: { [p.id]: { key } } }, `key-${p.id}`, `${p.label}: ${what} geprüft und gespeichert.`)) setKeys((k) => ({ ...k, [p.id]: '' }));
   };
   const removeKey = (p: ProviderState) => {
-    if (!confirm(`Schlüssel von ${p.label} aus den Einstellungen entfernen?`)) return;
-    void put({ providers: { [p.id]: { key: null } } }, `key-${p.id}`, `${p.label}: Schlüssel entfernt.`);
+    const what = local(p.id) ? 'Adresse' : 'Schlüssel';
+    if (!confirm(`${what} von ${p.label} aus den Einstellungen entfernen?`)) return;
+    void put({ providers: { [p.id]: { key: null } } }, `key-${p.id}`, `${p.label}: ${what} entfernt.`);
   };
   const saveModel = (p: ProviderState) => {
     const model = models[p.id]?.trim() ?? '';
@@ -110,7 +114,7 @@ export function AiAdmin() {
             {cfg.providers.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.label}
-                {p.configured ? '' : ' (kein Schlüssel)'}
+                {p.configured ? '' : local(p.id) ? ' (keine Adresse)' : ' (kein Schlüssel)'}
               </option>
             ))}
           </select>
@@ -138,20 +142,44 @@ export function AiAdmin() {
       {cfg.providers.map((p) => (
         <section className="card" key={p.id}>
           <h3>{p.label}</h3>
-          <p className="muted">
-            {p.configured
-              ? `Schlüssel eingerichtet (endet auf ${p.keyHint?.slice(1)}${p.source === 'env' ? ', aus der .env auf dem Server' : ''}).`
-              : `Kein Schlüssel. Einen API-Schlüssel bekommst du auf ${WHERE[p.id].site} unter „${WHERE[p.id].hint}“.`}
-          </p>
+          {local(p.id) ? (
+            <>
+              <p className="muted">
+                {p.configured ? `Eingerichtet: ${p.keyHint}${p.source === 'env' ? ' (aus der .env auf dem Server)' : ''}.` : 'Nicht eingerichtet.'} Ein Modell auf einem
+                Rechner im Heimnetz (z.&nbsp;B. Mac mini): kostenlos, die Unterlagen verlassen das Haus nicht. Ollama liest Buchungsmails, PDFs mit Text,
+                prüft Reisen und schlägt Packlisten vor. Was es nicht kann, übernimmt mit eingeschaltetem Ausweich der nächste Anbieter: Websuche
+                (Recherche, Reisetag-Abfrage), gescannte PDFs, Fotos (außer mit Bild-Modell wie <code>gemma3:12b</code>), und Antworten, die nicht
+                passen. Ist der Rechner aus, springt der Ausweich ebenfalls ein.
+              </p>
+              <p className="muted small-print">
+                Auf dem Mac: Ollama installieren, im Terminal <code>ollama pull {p.defaultModel}</code>, in den Ollama-Einstellungen „Expose Ollama to the
+                network“ einschalten (ältere Versionen: <code>launchctl setenv OLLAMA_HOST 0.0.0.0</code>, Ollama neu starten). Der Mac braucht eine feste
+                IP-Adresse; Adresse hier: <code>http://&lt;IP&gt;:11434</code>.
+              </p>
+            </>
+          ) : (
+            <p className="muted">
+              {p.configured
+                ? `Schlüssel eingerichtet (endet auf ${p.keyHint?.slice(1)}${p.source === 'env' ? ', aus der .env auf dem Server' : ''}).`
+                : `Kein Schlüssel. Einen API-Schlüssel bekommst du auf ${WHERE[p.id].site} unter „${WHERE[p.id].hint}“.`}
+            </p>
+          )}
           {cfg.configurable && (
             <>
               <label className="field">
-                <span className="field-label">{p.configured ? 'Neuer Schlüssel' : 'API-Schlüssel'}</span>
-                <input type="password" autoComplete="off" spellCheck={false} value={keys[p.id] ?? ''} placeholder="wird vor dem Speichern geprüft" onChange={(e) => setKeys((k) => ({ ...k, [p.id]: e.target.value }))} />
+                <span className="field-label">{local(p.id) ? (p.configured ? 'Neue Adresse' : 'Adresse') : p.configured ? 'Neuer Schlüssel' : 'API-Schlüssel'}</span>
+                <input
+                  type={local(p.id) ? 'url' : 'password'}
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={keys[p.id] ?? ''}
+                  placeholder={local(p.id) ? 'http://192.168.1.20:11434' : 'wird vor dem Speichern geprüft'}
+                  onChange={(e) => setKeys((k) => ({ ...k, [p.id]: e.target.value }))}
+                />
               </label>
               <div className="row-buttons">
                 <button className="btn btn-primary" onClick={() => saveKey(p)} disabled={!!busy || !keys[p.id]?.trim()}>{busy === `key-${p.id}` ? 'Prüft…' : 'Prüfen und speichern'}</button>
-                {p.source === 'settings' && <button className="btn btn-danger-ghost" onClick={() => removeKey(p)} disabled={!!busy}>Schlüssel entfernen</button>}
+                {p.source === 'settings' && <button className="btn btn-danger-ghost" onClick={() => removeKey(p)} disabled={!!busy}>{local(p.id) ? 'Adresse entfernen' : 'Schlüssel entfernen'}</button>}
               </div>
               <label className="field">
                 <span className="field-label">Modell (leer = {p.defaultModel})</span>
@@ -236,8 +264,8 @@ function AiUsage() {
       {table(u.current)}
       {u.previous.rows.length > 0 && table(u.previous)}
       <p className="muted small-print">
-        Schätzung aus den gezählten Tokens. Claude-Preise sind hinterlegt (Opus 5.5: 4 $ / 20 $ je Mio. Tokens, Websuche 10 $ je 1000). Maßgeblich ist
-        die Abrechnung des Anbieters.
+        Schätzung aus den gezählten Tokens. Claude-Preise sind hinterlegt (Opus 5.5: 4 $ / 20 $ je Mio. Tokens, Websuche 10 $ je 1000), Ollama kostet
+        nichts. Maßgeblich ist die Abrechnung des Anbieters.
       </p>
       {u.missingPrices.length > 0 && <div className="alert alert-error">Für {u.missingPrices.join(' und ')} fehlen die Preise; deren Kosten zählen noch nicht mit.</div>}
       {(['openai', 'gemini'] as const).map((id) => (

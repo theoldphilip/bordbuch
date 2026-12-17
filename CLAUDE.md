@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 17.12.2026, App-Version 1.3.0, Datenbank-Stand 18, 250 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 17.12.2026, App-Version 1.4.0, Datenbank-Stand 18, 259 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -193,6 +193,11 @@ Anhang weitergeleitete Mails (`.eml`) werden geöffnet (`readParts` in `mailin.t
 Adresse und wird von Hand an das Postfach weitergeleitet. iOS 1.3.1 behebt den nie geladenen Posteingang (leerer Abschnitt in `List`). · **1.3.0**
 Automatisch archivieren (Philips Wunsch „vergangene Reisen nerven“): Einstellung `autoArchive` (Standard an), `runAutoArchiveTick` in
 `routes/extras.ts`, Spalte `trip_members.auto_archived_at` (einmal je Mitglied; Zurückholen einer vergangenen Reise setzt sie, bleibt draußen).
+iOS 1.4.0 (Build 21) bringt den Schalter unter Konto, geliefert. · **1.4.0** Ollama im Heimnetz als vierter KI-Anbieter (`ai/ollama.ts`, Paket
+`unpdf`): statt Schlüssel die Adresse (`providers.ollama.key`, `OLLAMA_URL`), Standardmodell `qwen3:14b`; PDFs als Text, kein Text = Fehler,
+Bilder nur mit Modell-Fähigkeit `vision` (`/api/show`), `think: false` bei Denkmodellen, `num_ctx` 32768, Wartezeit 10 min, keine Websuche
+(Fehler → Ausweich). Philips Entscheidung: Mac mini mit 24 GB, **Ollama Hauptanbieter, Claude nur für das, was Ollama nicht kann**. Gegen ein
+echtes Ollama nicht geprüft (Mac noch nicht da).
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
 
@@ -268,6 +273,8 @@ aufmerksam nachfragen und Philips Rückmeldung (Screenshots) ernst nehmen:
   Dokumentation, nicht gegen echte Geräte. Begrenzung von Apple für Priorität 10 beachten.
 - **Live-Flugstatus (seit 0.15.0) nie echt abgefragt**: AeroDataBox-Antworten nur nachgebaut (beide bekannten Zeitformate); Gratis-Kontingent
   und Preise nicht geprüft. Erste echte Abfragen im Log und unter Einstellungen → Live-Flugstatus (Zähler) beobachten.
+- **Ollama (seit 1.4.0) nie echt aufgerufen**: `/api/chat` mit `format` (JSON-Schema), `/api/show` (capabilities), `/api/tags` nur nachgebaut.
+  Qualität von `qwen3:14b` beim Auslesen echter Buchungen und Dauer auf dem Mac mini unbekannt; KI-Verbrauch zeigt, wie oft Claude einspringt.
 - **ChatGPT und Gemini (seit 0.14.0) nie echt aufgerufen**: Anfrageformat (Responses API mit `web_search`, `json_schema` strict mit Rückfall;
   Gemini `generateContent` mit `responseJsonSchema`, `googleSearch`, `urlContext`, Auflösen der Google-Weiterleitungen) nur mit nachgebauten
   Antworten getestet. Voreingestellte Modelle `gpt-5` und `gemini-2.5-pro` konnten nicht gegen aktuelle Listen geprüft werden (keine Websuche);
@@ -280,5 +287,5 @@ nach 5 Minuten Verspätung nicht mehr gesendet.
 ## 10. Erste Schritte in einer neuen Sitzung
 
 1. `git pull`, diese Datei und `README.md` lesen, `git log --oneline -10` ansehen.
-2. `npm run install:all`, `cd server && npm test` (sollte 250 grün sein), `cd web && npm run build`.
-3. Philip begrüßen, kurz den Stand nennen (Server 1.3.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.
+2. `npm run install:all`, `cd server && npm test` (sollte 259 grün sein), `cd web && npm run build`.
+3. Philip begrüßen, kurz den Stand nennen (Server 1.4.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.

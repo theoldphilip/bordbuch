@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { setup } from './helpers.ts';
 import { createOpenAIExtractor, createOpenAIPrimitives } from '../src/ai/openai.ts';
 import { createGeminiExtractor, createGeminiPrimitives } from '../src/ai/gemini.ts';
+import { createOllamaExtractor, createOllamaPrimitives } from '../src/ai/ollama.ts';
+import { priceFor } from '../src/ai/usage.ts';
 import { chainExtractor, type ExtractorFactory } from '../src/ai/providers.ts';
 import { reviewSchema } from '../src/ai/review.ts';
 import { ExtractionError, type Extractor } from '../src/ai/types.ts';
@@ -123,6 +125,98 @@ describe('Gemini', () => {
   });
 });
 
+/** A small real PDF with one line of text per entry (Helvetica, one page). No lines = a page without text, like a scan. */
+function makePdf(lines: string[]): Buffer {
+  const content = `BT /F1 12 Tf 50 750 Td ${lines.map((l, i) => `${i ? '0 -16 Td ' : ''}(${l.replace(/[()\\]/g, '\\$&')}) Tj`).join(' ')} ET`;
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>', `<< /Length ${content.length} >>\nstream\n${content}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let out = '%PDF-1.4\n';
+  const off: number[] = [];
+  objs.forEach((o, i) => {
+    off.push(out.length);
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const x = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${off.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+  return Buffer.from(out, 'latin1');
+}
+
+describe('Ollama (local)', () => {
+  const url = 'http://192.168.1.20:11434/';
+  const show = (capabilities: string[]) => () => ({ json: { capabilities } });
+  const chat = (obj: unknown, extra: Record<string, unknown> = {}) => () => ({ json: { message: { role: 'assistant', content: JSON.stringify(obj) }, done: true, done_reason: 'stop', prompt_eval_count: 1200, eval_count: 300, ...extra } });
+
+  test('structured answer: /api/chat with JSON schema, larger context, a PDF as its text', async () => {
+    const f = fakeFetch([show(['completion', 'thinking']), chat(review)]);
+    const p = createOllamaPrimitives({ url, model: 'qwen3:14b', fetch: f.fn });
+    const pdf = makePdf(['Buchungsbestaetigung Hotel Roma', 'Check-in 2027-05-08, Check-out 2027-05-11']);
+    const out = await p.structured({ system: 'S', parts: [{ type: 'pdf', data: pdf, filename: 'hotel.pdf' }, { type: 'text', text: 'Kontext' }], schema: reviewSchema, name: 'x', maxTokens: 900 });
+    assert.deepEqual(out, review);
+    assert.equal(f.calls[0]!.url, 'http://192.168.1.20:11434/api/show');
+    const c = f.calls[1]!;
+    assert.equal(c.url, 'http://192.168.1.20:11434/api/chat');
+    assert.equal(c.body.model, 'qwen3:14b');
+    assert.equal(c.body.stream, false);
+    assert.equal(c.body.format.type, 'object');
+    assert.equal(c.body.format.$schema, undefined);
+    assert.equal(c.body.think, false, 'Denkmodus aus, sonst dauert es viel länger');
+    assert.ok(c.body.options.num_ctx >= 32768);
+    assert.equal(c.body.options.num_predict, 900);
+    assert.equal(c.body.messages[0].role, 'system');
+    assert.match(c.body.messages[1].content, /Check-in 2027-05-08/);
+    assert.match(c.body.messages[1].content, /Kontext/);
+    assert.equal(c.body.messages[1].images, undefined);
+  });
+
+  test('a scanned PDF (no text) is refused, so the next provider reads it', async () => {
+    const f = fakeFetch([show(['completion']), chat(review)]);
+    const p = createOllamaPrimitives({ url, model: 'm', fetch: f.fn });
+    await assert.rejects(p.structured({ system: 'S', parts: [{ type: 'pdf', data: makePdf([]), filename: 'scan.pdf' }], schema: reviewSchema, name: 'x', maxTokens: 10 }), /scan\.pdf.*keinen Text/);
+    assert.equal(f.calls.length, 1, 'keine Anfrage an das Modell');
+  });
+
+  test('images only with a model that can see; then sent as images, without think for models that do not think', async () => {
+    const img = { type: 'image' as const, data: Buffer.from('PNGDATA'), mime: 'image/png', filename: 'foto.png' };
+    const blind = fakeFetch([show(['completion'])]);
+    await assert.rejects(createOllamaPrimitives({ url, model: 'qwen3:14b', fetch: blind.fn }).structured({ system: 'S', parts: [img], schema: reviewSchema, name: 'x', maxTokens: 10 }), /kann keine Bilder lesen/);
+    const seeing = fakeFetch([show(['completion', 'vision']), chat(review)]);
+    await createOllamaPrimitives({ url, model: 'gemma3:12b', fetch: seeing.fn }).structured({ system: 'S', parts: [img], schema: reviewSchema, name: 'x', maxTokens: 10 });
+    const c = seeing.calls[1]!;
+    assert.deepEqual(c.body.messages[1].images, [Buffer.from('PNGDATA').toString('base64')]);
+    assert.equal('think' in c.body, false);
+  });
+
+  test('cut off, empty or wrong answers are errors (then Claude steps in)', async () => {
+    const run = (a: () => unknown) => createOllamaPrimitives({ url, model: 'm', fetch: fakeFetch([show([]), a as any]).fn }).structured({ system: 'S', parts: [], schema: reviewSchema, name: 'x', maxTokens: 10 });
+    await assert.rejects(run(chat(review, { done_reason: 'length' })), /abgeschnitten/);
+    await assert.rejects(run(() => ({ json: { message: { content: '' } } })), /leere Antwort/);
+    await assert.rejects(run(chat({ summary: 1 })), /passte nicht/);
+  });
+
+  test('no web search: research and day-of-travel lookup refuse at once', async () => {
+    const f = fakeFetch([show([])]);
+    const e = createOllamaExtractor({ url, model: 'm', fetch: f.fn });
+    await assert.rejects(e.lookupPlace!(flight), /kann nicht im Internet suchen/);
+    assert.equal(f.calls.length, 0);
+  });
+
+  test('check: connection and installed model; readable errors', async () => {
+    const ok = fakeFetch([() => ({ json: { models: [{ name: 'qwen3:14b' }, { name: 'gemma3:12b' }] } })]);
+    await createOllamaPrimitives({ url, model: 'qwen3:14b', fetch: ok.fn }).check();
+    assert.equal(ok.calls[0]!.url, 'http://192.168.1.20:11434/api/tags');
+    const latest = fakeFetch([() => ({ json: { models: [{ name: 'llama3.2:latest' }] } })]);
+    await createOllamaPrimitives({ url, model: 'llama3.2', fetch: latest.fn }).check();
+    await assert.rejects(createOllamaPrimitives({ url, model: 'qwen3:32b', fetch: ok.fn }).check(), /qwen3:32b ist auf dem Mac nicht installiert.*Vorhanden: qwen3:14b, gemma3:12b/);
+    const down = (async () => {
+      throw new TypeError('fetch failed');
+    }) as unknown as typeof fetch;
+    await assert.rejects(createOllamaPrimitives({ url, model: 'm', fetch: down }).check(), /Keine Verbindung zu Ollama unter http:\/\/192\.168\.1\.20:11434\..*OLLAMA_HOST/);
+  });
+
+  test('a local model costs nothing', () => {
+    assert.deepEqual(priceFor('ollama', 'qwen3:14b', {}), { input: 0, output: 0, search: 0 });
+  });
+});
+
 describe('fallback', () => {
   const result: AiResult = { suggestedTripTitle: null, documentKind: 'x', summary: 'x', items: [], cruise: null, warnings: [] };
   const fake = (model: string, fail?: string): Extractor => ({
@@ -146,6 +240,16 @@ describe('fallback', () => {
   test('when all fail, every reason is in the message', async () => {
     const e = chainExtractor([{ id: 'anthropic', extractor: fake('c', 'Guthaben leer') }, { id: 'gemini', extractor: fake('g', 'Gemini: Anfragelimit erreicht.') }])!;
     await assert.rejects(e.extract({ files: [], context: {} as any }), /Claude: Guthaben leer · Gemini: Anfragelimit erreicht\./);
+  });
+
+  test('Ollama first: what it cannot do (search) goes to Claude; what it can do stays local', async () => {
+    const f = fakeFetch([() => ({ json: { capabilities: ['completion'] } }), () => ({ json: { message: { content: JSON.stringify(review) }, done_reason: 'stop' } })]);
+    const claude: Extractor = { ...fake('claude-x'), lookupPlace: async () => ({ summary: 'von Claude', findings: [], searches: 1, queries: [] }) };
+    const e = chainExtractor([{ id: 'ollama', extractor: createOllamaExtractor({ url: 'http://mac:11434', model: 'qwen3:14b', fetch: f.fn }) }, { id: 'anthropic', extractor: claude }])!;
+    assert.equal((await e.lookupPlace!(flight)).summary, 'von Claude');
+    assert.equal(e.model, 'Claude (claude-x)');
+    assert.deepEqual(await e.review!({ outline: 'x', today: '2027-01-01', tripTitle: 'Rom', kind: 'city' } as any), review);
+    assert.equal(e.model, 'Ollama (qwen3:14b)');
   });
 
   test('no provider, no AI', () => assert.equal(chainExtractor([]), null));
@@ -185,7 +289,7 @@ describe('AI settings (admin)', () => {
     const c = (await ctx.call('GET', '/api/ai/config', admin)).body;
     assert.equal(c.primary, 'anthropic');
     assert.equal(c.fallback, true);
-    assert.deepEqual(c.providers.map((p: any) => [p.id, p.configured]), [['anthropic', false], ['openai', false], ['gemini', false]]);
+    assert.deepEqual(c.providers.map((p: any) => [p.id, p.configured]), [['anthropic', false], ['openai', false], ['gemini', false], ['ollama', false]]);
     assert.equal((await ctx.call('GET', '/api/ai/status', admin)).body.enabled, false);
   });
 
@@ -232,6 +336,21 @@ describe('AI settings (admin)', () => {
     const r = await ctx.call('PUT', '/api/ai/config', admin, { providers: { anthropic: { key: null }, openai: { key: null } } });
     assert.deepEqual(r.body.active, []);
     assert.equal((await ctx.call('GET', '/api/ai/status', admin)).body.enabled, false);
+  });
+
+  test('Ollama: address instead of key, checked, shown in full (not secret), no price needed', async () => {
+    const bad = await ctx.call('PUT', '/api/ai/config', admin, { providers: { ollama: { key: 'mac-mini:11434' } } });
+    assert.equal(bad.status, 400);
+    const r = await ctx.call('PUT', '/api/ai/config', admin, { primary: 'ollama', providers: { ollama: { key: 'http://192.168.1.20:11434/', model: 'qwen3:14b' } } });
+    assert.equal(r.status, 200);
+    assert.ok(checked.includes('ollama:http://192.168.1.20:11434'), 'Adresse ohne Schrägstrich am Ende geprüft');
+    const o = r.body.providers.find((p: any) => p.id === 'ollama');
+    assert.deepEqual([o.configured, o.keyHint, o.model], [true, 'http://192.168.1.20:11434', 'qwen3:14b']);
+    assert.equal(r.body.active[0].id, 'ollama');
+    const wrong = await ctx.call('PUT', '/api/ai/config', admin, { providers: { ollama: { key: 'http://falsch:11434' } } });
+    assert.match(wrong.body.error, /^Ollama: Adresse nicht übernommen\./);
+    assert.deepEqual((await ctx.call('GET', '/api/ai/usage', admin)).body.missingPrices, []);
+    await ctx.call('PUT', '/api/ai/config', admin, { primary: 'anthropic', providers: { ollama: { key: null, model: null } } });
   });
 
   test('a key from the .env is shown with its source and used', async () => {

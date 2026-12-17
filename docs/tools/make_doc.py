@@ -337,8 +337,9 @@ S += [P('Der Knopf <b>„Prüfen“</b> (mit Lupe) oben in einer Reise lässt di
 S += CALL('Hinweis', 'Die KI-Einschätzungen können falsch liegen. Sie ersetzen weder Blick auf die Buchungen noch den Puffer-Check, sondern ergänzen ihn.')
 S += H2('Mehrere Dokumente zusammen oder einzeln?')
 S += [P('Die Option <b>Alle zusammen als eine Unterlage auswerten</b> ist nur für Dateien derselben Buchung gedacht (z. B. mehrere Screenshots einer Seite). Verschiedene Buchungen werden einzeln gelesen und nacheinander geprüft. <b>Allgemeine Dokumente</b> wie das Bord-ABC der Reederei (für mehrere Schiffe, ohne Buchung) liest die KI so, dass nur die Nummern und Hinweise <b>deines Schiffs</b> als Zusatzinfos an die Kreuzfahrt kommen, Tagesinfos wie „Verspätete Anreise“ an den Einschiffungstag. Neue Tage oder Einträge entstehen dabei nicht. Die Reihenfolge spielt keine Rolle: Ausflüge werden auch dann dem richtigen Hafentag zugeordnet, wenn die Kreuzfahrt erst später kommt.')]
-S += H2('KI-Anbieter: Claude, ChatGPT, Gemini')
+S += H2('KI-Anbieter: Claude, ChatGPT, Gemini, Ollama')
 S += [P('Unter <i>Einstellungen → KI und Dokumente</i> trägt der Admin API-Schlüssel für <b>Claude</b>, <b>ChatGPT</b> und <b>Gemini</b> ein. Der Server prüft jeden Schlüssel vor dem Speichern und zeigt danach nur die letzten vier Zeichen. Ein <b>Hauptanbieter</b> macht die Arbeit; mit <b>Ausweich</b> springen die anderen ein, wenn er einen Fehler meldet (Schlüssel, Limit, kein Guthaben). Regeln, Prompts und die Quellenprüfung der Recherche sind für alle gleich.')]
+S += [P('<b>Ollama im Heimnetz</b> (seit 1.4.0): ein lokales Modell auf dem Mac mini, statt Schlüssel die Adresse <i>http://IP-des-Mac:11434</i>, Standardmodell <i>qwen3:14b</i>. Kostenlos, die Unterlagen bleiben im Haus. Als Hauptanbieter liest Ollama Buchungsmails und PDFs mit Text, prüft Reisen und schlägt Packlisten vor. Websuche, gescannte PDFs, Fotos und Antworten, die nicht passen, übernimmt über den Ausweich Claude; ebenso alles, wenn der Mac aus ist. Auf dem Mac in den Ollama-Einstellungen „Expose Ollama to the network“ einschalten und dem Mac eine feste IP geben.')]
 S += [P('<b>Verbrauch und Kosten</b>: Dieselbe Seite zeigt je Monat Anfragen, Tokens, Websuchen und die geschätzten Kosten je Anbieter. Claude-Preise sind hinterlegt (Opus 5.5: 4 $ / 20 $ je Million Tokens); für ChatGPT und Gemini trägst du die Preise selbst ein. Mit einem <b>Monatsbudget</b> kommt bei 80 % und 100 % eine Mitteilung.')]
 S += H2('Datenschutz, Modell und Kosten')
 S += B(['Beim Analysieren wird der <b>Inhalt der Unterlage</b> (inklusive Namen und Buchungsnummern) über das Internet an den eingestellten Anbieter gesendet (Anthropic, OpenAI oder Google). Ohne Schlüssel ist die Funktion aus.',
@@ -508,6 +509,7 @@ S += TBL([['Version', 'Neu'],
           ['1.2.0', 'Teilen ohne Reise („Automatisch zuordnen“) wie eine Buchungsmail; IPA-Tool zeigt die Gerätekennung (--udid)'],
           ['1.2.1', 'Als Anhang weitergeleitete Buchungsmails (.eml) werden mitgelesen'],
           ['1.3.0', 'Vergangene Reisen automatisch ins Archiv (je Person abschaltbar)'],
+          ['1.4.0', 'Ollama im Heimnetz als KI-Anbieter, Claude springt für den Rest ein'],
           ['iPhone-App 0.1 – 1.0', 'Lesen und offline, Widget, Push, Erinnerungen am Ort, Bearbeiten, Dokumente und Teilen-Menü, KI-Funktionen, alle Einstellungen, Losgeh-Erinnerung, Sperrbildschirm, Systemstatus und Export']], [3.2, 12.8])
 S += [CondPageBreak(6 * cm), Paragraph('<b>Geplant</b>', body)]
 S += TBL([['Geplant', 'Hinweis'],

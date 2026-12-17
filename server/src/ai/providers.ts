@@ -1,5 +1,5 @@
 /**
- * Which AI provider does the work: Claude, ChatGPT or Gemini. Keys and models are set by an admin in the settings
+ * Which AI provider does the work: Claude, ChatGPT, Gemini or a local Ollama. Keys and models are set by an admin in the settings
  * (stored in the table meta, never returned in full) or come from the environment (.env). One provider is the
  * primary; with fallback on, the others with a key step in when it fails (error, limit, no credit).
  */
@@ -7,13 +7,16 @@ import type { DB } from '../db.ts';
 import type { AppConfig } from '../config.ts';
 import { createAnthropicExtractor, describeAiError } from './anthropic.ts';
 import { createGeminiExtractor } from './gemini.ts';
+import { createOllamaExtractor } from './ollama.ts';
 import { createOpenAIExtractor, type FetchFn } from './openai.ts';
 import { ExtractionError, type Extractor } from './types.ts';
 
-export const PROVIDERS = ['anthropic', 'openai', 'gemini'] as const;
+export const PROVIDERS = ['anthropic', 'openai', 'gemini', 'ollama'] as const;
 export type ProviderId = (typeof PROVIDERS)[number];
-export const PROVIDER_LABEL: Record<ProviderId, string> = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini' };
-export const DEFAULT_MODEL: Record<ProviderId, string> = { anthropic: 'claude-opus-5-5', openai: 'gpt-5', gemini: 'gemini-2.5-pro' };
+export const PROVIDER_LABEL: Record<ProviderId, string> = { anthropic: 'Claude', openai: 'ChatGPT', gemini: 'Gemini', ollama: 'Ollama' };
+export const DEFAULT_MODEL: Record<ProviderId, string> = { anthropic: 'claude-opus-5-5', openai: 'gpt-5', gemini: 'gemini-2.5-pro', ollama: 'qwen3:14b' };
+/** Ollama runs in the home network: instead of a key it has an address (http://…:11434), which is not secret. */
+export const isLocal = (id: ProviderId) => id === 'ollama';
 
 export interface StoredAiConfig {
   primary: ProviderId;
@@ -27,7 +30,7 @@ export interface ProviderState {
   configured: boolean;
   /** Where the key comes from: the settings or the .env file. */
   source: 'settings' | 'env' | null;
-  /** Last four characters, so the admin can tell keys apart. Never the key itself. */
+  /** Last four characters, so the admin can tell keys apart. Never the key itself. For Ollama the address. */
   keyHint: string | null;
   model: string;
   defaultModel: string;
@@ -60,6 +63,7 @@ export function envKeys(config: AppConfig): Record<ProviderId, { key: string | n
     anthropic: { key: config.anthropicApiKey, model: config.aiModel || null },
     openai: { key: config.openaiApiKey ?? null, model: config.openaiModel ?? null },
     gemini: { key: config.geminiApiKey ?? null, model: config.geminiModel ?? null },
+    ollama: { key: config.ollamaUrl ?? null, model: config.ollamaModel ?? null },
   };
 }
 
@@ -83,7 +87,7 @@ export function providerStates(db: DB, config: AppConfig): ProviderState[] {
     label: PROVIDER_LABEL[id],
     configured: !!providers[id].key,
     source: providers[id].source,
-    keyHint: providers[id].key ? `…${providers[id].key!.slice(-4)}` : null,
+    keyHint: providers[id].key ? (isLocal(id) ? providers[id].key : `…${providers[id].key!.slice(-4)}`) : null,
     model: providers[id].model,
     defaultModel: DEFAULT_MODEL[id],
   }));
@@ -92,7 +96,13 @@ export function providerStates(db: DB, config: AppConfig): ProviderState[] {
 export type ExtractorFactory = (id: ProviderId, key: string, model: string) => Extractor;
 
 export const defaultFactory = (fetchFn?: FetchFn): ExtractorFactory => (id, key, model) =>
-  id === 'anthropic' ? createAnthropicExtractor({ apiKey: key, model }) : id === 'openai' ? createOpenAIExtractor({ apiKey: key, model, fetch: fetchFn }) : createGeminiExtractor({ apiKey: key, model, fetch: fetchFn });
+  id === 'anthropic'
+    ? createAnthropicExtractor({ apiKey: key, model })
+    : id === 'openai'
+      ? createOpenAIExtractor({ apiKey: key, model, fetch: fetchFn })
+      : id === 'ollama'
+        ? createOllamaExtractor({ url: key, model, fetch: fetchFn })
+        : createGeminiExtractor({ apiKey: key, model, fetch: fetchFn });
 
 export interface ChainMember {
   id: ProviderId;
@@ -133,7 +143,7 @@ export function chainExtractor(chain: ChainMember[]): Extractor | null {
       }
     }
     if (errors.length === 0) throw new ExtractionError('Keine KI für diese Funktion eingerichtet.');
-    throw new ExtractionError(errors.length === 1 ? errors[0]!.replace(/^(Claude|ChatGPT|Gemini): /, '') : errors.join(' · '));
+    throw new ExtractionError(errors.length === 1 ? errors[0]!.replace(/^(Claude|ChatGPT|Gemini|Ollama): /, '') : errors.join(' · '));
   }
 
   const has = (k: keyof Extractor) => chain.some((m) => typeof m.extractor[k] === 'function');

@@ -87,6 +87,8 @@ export function writePriceSettings(db: DB, v: { prices: PriceSettings; monthlyBu
 /** Price of a model: the admin's entry for the provider wins; Claude has built-in defaults; otherwise unknown (null). */
 export function priceFor(provider: ProviderId, model: string, settings: PriceSettings): Price | null {
   const own = settings[provider];
+  // A local model (Ollama) costs nothing per request.
+  if (provider === 'ollama') return { input: 0, output: 0, search: 0 };
   const builtIn = provider === 'anthropic' ? CLAUDE_PRICES.find(([prefix]) => model.startsWith(prefix))?.[1] ?? null : null;
   if (own && typeof own.input === 'number' && typeof own.output === 'number') return { input: own.input, output: own.output, search: own.search ?? builtIn?.search ?? 0 };
   return builtIn;

@@ -1,12 +1,13 @@
 /**
- * Admin settings for the AI: keys and models of Claude, ChatGPT and Gemini, which one is the primary, and whether
+ * Admin settings for the AI: keys and models of Claude, ChatGPT and Gemini (for a local Ollama: address and model), which one is the primary, and whether
  * the others step in when it fails. A new key is tested before it is saved. Keys are never returned, only "…abcd".
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Ctx } from '../app.ts';
 import { describeAiError } from '../ai/anthropic.ts';
-import { effective, PROVIDER_LABEL, PROVIDERS, providerStates, readAiConfig, writeAiConfig, type ProviderId } from '../ai/providers.ts';
+import { effective, isLocal, PROVIDER_LABEL, PROVIDERS, providerStates, readAiConfig, writeAiConfig, type ProviderId } from '../ai/providers.ts';
+import { ollamaBase } from '../ai/ollama.ts';
 import { requireAdmin } from '../auth.ts';
 import { monthKey, monthUsage, readPriceSettings, writePriceSettings } from '../ai/usage.ts';
 import { HttpError } from '../util.ts';
@@ -29,10 +30,20 @@ const providerInput = z.object({
     .nullish(),
 });
 
+/** Ollama: the address of the computer in the home network instead of a key. */
+const ollamaInput = providerInput.extend({
+  key: z
+    .string()
+    .trim()
+    .max(200)
+    .regex(/^https?:\/\/[A-Za-z0-9.\-\[\]:]+(:\d+)?\/?$/, 'Adresse wie http://192.168.1.20:11434 angeben.')
+    .nullish(),
+});
+
 const configInput = z.object({
   primary: z.enum(PROVIDERS).optional(),
   fallback: z.boolean().optional(),
-  providers: z.object({ anthropic: providerInput.optional(), openai: providerInput.optional(), gemini: providerInput.optional() }).optional(),
+  providers: z.object({ anthropic: providerInput.optional(), openai: providerInput.optional(), gemini: providerInput.optional(), ollama: ollamaInput.optional() }).optional(),
 });
 
 export function registerAiConfigRoutes(app: FastifyInstance, ctx: Ctx) {
@@ -67,15 +78,23 @@ export function registerAiConfigRoutes(app: FastifyInstance, ctx: Ctx) {
       const next = { ...(stored.providers[id] ?? {}) };
       if (p.model !== undefined) next.model = p.model || null;
       if (p.key === null) next.key = null;
-      if (typeof p.key === 'string') {
-        // Test the new key with the model that will be used, before anything is saved.
+      const key = typeof p.key === 'string' && isLocal(id) ? ollamaBase(p.key) : p.key;
+      if (typeof key === 'string') {
+        // Test the new key (or address) with the model that will be used, before anything is saved.
         const model = next.model?.trim() || current[id].model;
         try {
-          await ai.factory(id, p.key, model).check();
+          await ai.factory(id, key, model).check();
         } catch (err) {
-          throw new HttpError(400, `${PROVIDER_LABEL[id]}: Schlüssel nicht übernommen. ${describeAiError(err)}`);
+          throw new HttpError(400, `${PROVIDER_LABEL[id]}: ${isLocal(id) ? 'Adresse' : 'Schlüssel'} nicht übernommen. ${describeAiError(err)}`);
         }
-        next.key = p.key;
+        next.key = key;
+      } else if (isLocal(id) && p.model && (next.key || current[id].key)) {
+        // A new local model is checked too: is it installed on the computer?
+        try {
+          await ai.factory(id, (next.key || current[id].key)!, p.model).check();
+        } catch (err) {
+          throw new HttpError(400, `${PROVIDER_LABEL[id]}: Modell nicht übernommen. ${describeAiError(err)}`);
+        }
       }
       stored.providers[id] = next;
     }
@@ -130,7 +149,7 @@ export function registerAiUsageRoutes(app: FastifyInstance, { db, config }: Ctx)
       prices: settings.prices,
       monthlyBudget: settings.monthlyBudget,
       /** Providers with a key whose prices are not known yet (ChatGPT, Gemini): their cost is not counted until set. */
-      missingPrices: providerStates(db, config).filter((p) => p.configured && p.id !== 'anthropic' && !settings.prices[p.id]).map((p) => p.label),
+      missingPrices: providerStates(db, config).filter((p) => p.configured && p.id !== 'anthropic' && !isLocal(p.id) && !settings.prices[p.id]).map((p) => p.label),
     };
   };
   app.get('/api/ai/usage', async (req) => {

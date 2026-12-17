@@ -19,6 +19,8 @@ services:
       OPENAI_MODEL: ${OPENAI_MODEL:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-}
+      OLLAMA_URL: ${OLLAMA_URL:-}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-}
       # Live-Flugstatus (AeroDataBox über RapidAPI), optional; auch als Admin in den Einstellungen eintragbar.
       FLIGHTDATA_API_KEY: ${FLIGHTDATA_API_KEY:-}
       # Postfach für Buchungsmails (IMAP), optional; auch als Admin in den Einstellungen eintragbar.

@@ -129,8 +129,19 @@ gespeichert. Danach zeigt die Seite nur noch die letzten vier Zeichen.
   gleich; die Qualität kann je Anbieter und Modell abweichen. Funde aus dem Internet zählen nur mit einer Seite, die die Suche wirklich
   geliefert hat (bei Gemini werden die Google-Weiterleitungen dafür aufgelöst).
 
+**Ollama im Heimnetz (seit 1.4.0):** ein lokales Modell, z. B. auf einem Mac mini. Statt eines Schlüssels trägst du die **Adresse** ein
+(`http://<IP des Mac>:11434`), Standardmodell `qwen3:14b` (passt in 24 GB). Kostenlos, die Unterlagen verlassen das Haus nicht. Auf dem Mac:
+Ollama installieren, `ollama pull qwen3:14b`, in den Ollama-Einstellungen „Expose Ollama to the network“ einschalten (ältere Versionen:
+`launchctl setenv OLLAMA_HOST 0.0.0.0`, Ollama neu starten), feste IP für den Mac. Gespeichert wird erst, wenn der Server Ollama erreicht und
+das Modell installiert ist.
+
+- Ollama liest Buchungsmails, Text und PDFs mit Text (der Server wandelt das PDF vorher in Text um), prüft Reisen und schlägt Packlisten vor.
+- Was Ollama nicht kann, übernimmt mit **Ausweich** der nächste Anbieter (z. B. Claude): Websuche (Recherche, Reisetag-Abfrage), gescannte
+  PDFs, Fotos (außer mit einem Bild-Modell wie `gemma3:12b`), Antworten, die nicht zum erwarteten Aufbau passen, und alles, wenn der Mac aus ist.
+- Langsamer als die Cloud (das erste Dokument lädt das Modell); Wartezeit bis 10 Minuten je Anfrage. Im KI-Verbrauch mit 0 $.
+
 **Alternativ über die `.env`** (wie bisher): `ANTHROPIC_API_KEY`, `AI_MODEL`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `GEMINI_API_KEY`,
-`GEMINI_MODEL`. Ein Schlüssel aus den Einstellungen gilt vor dem aus der `.env`; „Schlüssel entfernen“ fällt auf die `.env` zurück. Anlegen
+`GEMINI_MODEL`, `OLLAMA_URL`, `OLLAMA_MODEL`. Ein Schlüssel aus den Einstellungen gilt vor dem aus der `.env`; „Schlüssel entfernen“ fällt auf die `.env` zurück. Anlegen
 ohne Anzeige des Schlüssels:
 
 ```bash
@@ -321,6 +332,7 @@ Für Hyper Backup reicht es, `data/backups/` und `data/uploads/` zu sichern.
 | `AI_MODEL` | `claude-opus-5-5` | Modell für Claude |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | leer, `gpt-5` | ChatGPT |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | leer, `gemini-2.5-pro` | Gemini |
+| `OLLAMA_URL`, `OLLAMA_MODEL` | leer, `qwen3:14b` | Ollama im Heimnetz (`http://<IP>:11434`) |
 | `FLIGHTDATA_API_KEY`, `FLIGHTDATA_HOST` | leer, `aerodatabox.p.rapidapi.com` | Live-Flugstatus |
 | `MAIL_IMAP_HOST`, `MAIL_IMAP_PORT`, `MAIL_IMAP_SECURE`, `MAIL_IMAP_USER`, `MAIL_IMAP_PASSWORD`, `MAIL_IMAP_FOLDER`, `MAIL_ADDRESS` | leer, `993`, `true`, –, –, `INBOX`, Benutzername | Postfach für Buchungsmails (lieber in den Einstellungen) |
 

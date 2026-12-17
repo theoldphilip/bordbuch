@@ -19,7 +19,7 @@ const SECTIONS = [
   { id: 'erinnerungen', icon: '🔔', title: 'Erinnerungen', sub: 'Benachrichtigungen aufs iPhone' },
   { id: 'geraet', icon: '📱', title: 'Dieses Gerät einrichten', sub: 'Zertifikat, Home-Bildschirm' },
   { id: 'familie', icon: '👪', title: 'Familie', sub: 'Konten verwalten', admin: true },
-  { id: 'ki', icon: '✨', title: 'KI und Dokumente', sub: 'Claude, ChatGPT, Gemini', admin: true },
+  { id: 'ki', icon: '✨', title: 'KI und Dokumente', sub: 'Claude, ChatGPT, Gemini, Ollama', admin: true },
   { id: 'postfach', icon: '📧', title: 'Postfach für Buchungen', sub: 'Buchungsmails automatisch einlesen', admin: true },
   { id: 'flugstatus', icon: '🛫', title: 'Live-Flugstatus', sub: 'Verspätung, Gate (AeroDataBox)', admin: true },
   { id: 'status', icon: '🩺', title: 'Systemstatus', sub: 'Backup, Speicher, Ablaufdaten, Fehler', admin: true },
