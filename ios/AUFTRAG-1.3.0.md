@@ -60,3 +60,8 @@ zweites Projekt, keine Mac-Version).
   Tastatur falls vorhanden, PDF aus Mail auf die Liste ziehen, Nummer kopieren statt anrufen, Widget groß; auf dem iPhone: alles wie vorher),
   „Neu in 1.3.0“ in `ios/CLAUDE.md` (Hinweis iPad ergänzen, „Nur iPhone“ im Abschnitt „Worum es geht“ anpassen), Auftrag nach `ios/Auftraege/`,
   committen, pull, push.
+
+## Nachtrag 17.12.2026 (Architekt)
+Philip hat das iPad im Developer-Portal registriert. Die Rückfrage vor dem Archivieren entfällt: Profile mit `-allowProvisioningUpdates` neu
+erzeugen lassen, im `STAND.md` Geräteanzahl (erwartet 4) und Ablaufdatum der Profile nennen. Steht das iPad nicht im Profil, nicht exportieren,
+sondern melden.
