@@ -292,3 +292,105 @@ describe('mail parsing', () => {
     assert.ok(!m.text.includes('<p>'));
   });
 });
+
+describe('documents shared without a trip (iPhone share sheet, "automatically")', { timeout: 90_000 }, () => {
+  const waiting: (() => void)[] = [];
+  let hold = false;
+  const extractor: Extractor = {
+    model: 'fake-model',
+    async extract({ files }) {
+      if (hold) await new Promise<void>((r) => waiting.push(r));
+      const text = files.map((f) => f.data.toString('utf8')).join(' ');
+      if (text.includes('KAPUTT')) throw new ExtractionError('Test: nicht lesbar');
+      return resultFor(text);
+    },
+    async check() {},
+  };
+  const sent: PushMessage[] = [];
+  const apns: ApnsSender = { async send(_t, message) { sent.push(message); return { ok: true }; } };
+  let ctx: Awaited<ReturnType<typeof setup>>;
+  let admin = '';
+  let romId = '';
+
+  before(async () => {
+    ctx = await setup({ extractor, apnsSender: apns });
+    admin = (await ctx.call('POST', '/api/setup', undefined, { username: 'philip', displayName: 'Philip', password: 'geheim123' })).body.token;
+    romId = (await ctx.call('POST', '/api/trips', admin, { title: 'Rom', kind: 'city', startDate: '2027-05-07', endDate: '2027-05-12' })).body.trip.id;
+    await ctx.call('POST', '/api/push/apns', admin, { token: 'ab'.repeat(32), deviceName: 'iPhone-App' });
+    await ctx.call('PATCH', '/api/me/settings', admin, { notifications: { enabled: true } });
+  });
+  after(async () => ctx.cleanup());
+
+  /** Multipart with several "file" parts and an optional "text" field. */
+  const share = async (parts: { filename: string; mime: string; content: string }[], text?: string, query = '') => {
+    const b = '----share-test';
+    const chunks = [
+      ...(text !== undefined ? [`--${b}\r\nContent-Disposition: form-data; name="text"\r\n\r\n${text}\r\n`] : []),
+      ...parts.map((p) => `--${b}\r\nContent-Disposition: form-data; name="file"; filename="${p.filename}"\r\nContent-Type: ${p.mime}\r\n\r\n${p.content}\r\n`),
+      `--${b}--\r\n`,
+    ];
+    const res = await ctx.app.inject({ method: 'POST', url: `/api/mail/inbox${query}`, headers: { authorization: `Bearer ${admin}`, 'content-type': `multipart/form-data; boundary=${b}` }, payload: Buffer.from(chunks.join('')) });
+    return { status: res.statusCode, body: res.json() as any };
+  };
+  const waitFor = async (cond: () => boolean | Promise<boolean>) => {
+    for (let i = 0; i < 500 && !(await cond()); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(await cond(), 'Bedingung nicht erreicht');
+  };
+
+  test('several files go together into the one fitting trip', async () => {
+    sent.length = 0;
+    const r = await share([{ filename: 'seite1.png', mime: 'image/png', content: 'HOTEL 2027-05-08' }, { filename: 'seite2.png', mime: 'image/png', content: 'x' }]);
+    assert.equal(r.status, 201);
+    assert.equal(r.body.outcome, 'assigned');
+    assert.equal(r.body.tripId, romId);
+    const atts = (await ctx.call('GET', `/api/trips/${romId}`, admin)).body.attachments;
+    const lead = atts.find((a: any) => a.id === r.body.documentId);
+    assert.equal(lead.filename, 'seite1.png');
+    assert.equal(lead.analysisStatus, 'done');
+    assert.equal(atts.find((a: any) => a.filename === 'seite2.png').analysisStatus, 'grouped');
+    assert.equal(sent[0]!.title, '📄 Dokument gelesen: Rom');
+    assert.equal(sent[0]!.documentId, r.body.documentId);
+  });
+
+  test('in the background: 202 at once, "pending" in the inbox, then the inbox with source "share"', async () => {
+    sent.length = 0;
+    hold = true;
+    const r = await share([], 'SCHIFF 2028-03-01 Buchung', '?background=1');
+    assert.equal(r.status, 202);
+    let inbox = (await ctx.call('GET', '/api/mail/inbox', admin)).body;
+    assert.equal(inbox[0].status, 'pending');
+    assert.equal((await ctx.call('DELETE', `/api/mail/inbox/${r.body.id}`, admin)).status, 409, 'nicht während des Lesens');
+    await waitFor(() => waiting.length > 0);
+    hold = false;
+    waiting.shift()!();
+    await waitFor(() => sent.length === 1);
+    inbox = (await ctx.call('GET', '/api/mail/inbox', admin)).body;
+    assert.equal(inbox.length, 1);
+    assert.equal(inbox[0].source, 'share');
+    assert.equal(inbox[0].status, 'analyzed');
+    assert.deepEqual(inbox[0].files, ['Geteilter Text.txt']);
+    assert.equal(inbox[0].subject, 'SCHIFF 2028-03-01 Buchung');
+    assert.equal(sent[0]!.title, '📥 Dokument im Posteingang');
+    await ctx.call('DELETE', `/api/mail/inbox/${inbox[0].id}`, admin);
+  });
+
+  test('wrong input is refused and leaves no files behind', async () => {
+    const before = fs.readdirSync(path.join(ctx.dataDir, 'uploads')).length;
+    assert.equal((await share([])).status, 400);
+    const bad = await share([{ filename: 'hotel.pdf', mime: 'application/pdf', content: 'x' }, { filename: 'programm.exe', mime: 'application/octet-stream', content: 'x' }]);
+    assert.equal(bad.status, 400);
+    assert.match(bad.body.error, /programm\.exe/);
+    const many = await share(Array.from({ length: 11 }, (_, n) => ({ filename: `s${n}.png`, mime: 'image/png', content: 'x' })));
+    assert.equal(many.status, 413);
+    const big = await share([{ filename: 'gross.pdf', mime: 'application/pdf', content: 'x'.repeat(1024 * 1024 + 10) }]);
+    assert.equal(big.status, 413);
+    assert.equal(fs.readdirSync(path.join(ctx.dataDir, 'uploads')).length, before);
+    assert.deepEqual((await ctx.call('GET', '/api/mail/inbox', admin)).body, []);
+  });
+
+  test('works without a mailbox and needs a login', async () => {
+    assert.equal((await ctx.call('GET', '/api/mail/info', admin)).body.enabled, false);
+    const res = await ctx.app.inject({ method: 'POST', url: '/api/mail/inbox', headers: { 'content-type': 'multipart/form-data; boundary=x' }, payload: '--x--\r\n' });
+    assert.equal(res.statusCode, 401);
+  });
+});

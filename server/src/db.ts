@@ -263,6 +263,9 @@ const migrations: string[] = [
   );
   CREATE INDEX mail_inbox_user ON mail_inbox(user_id, status);
   `,
+  `
+  ALTER TABLE mail_inbox ADD COLUMN source TEXT NOT NULL DEFAULT 'mail';
+  `,
 ];
 
 export function openDb(file: string): DB {

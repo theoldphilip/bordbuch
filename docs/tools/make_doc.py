@@ -312,6 +312,7 @@ S += H2('Buchungsmails weiterleiten')
 S += [P('Buchungsbestätigungen musst du nicht hochladen: Leite die Mail an das <b>Reisebuch-Postfach</b> weiter (Adresse unter <i>Einstellungen → Konto</i>). Der Server schaut alle 3 Minuten nach, die KI liest Mailtext und Anhänge und legt sie in die Reise, deren Daten passen. Du bekommst die Mitteilung „📧 Buchungsmail gelesen“ und prüfst die Vorschläge wie bei jedem Dokument.')]
 S += B(['Passt keine oder mehr als eine Reise, steht die Mail im <b>Posteingang</b> oben auf der Startseite: Reise wählen, <i>Neue Reise</i> daraus anlegen oder löschen.',
         'Gelesen werden nur Mails von Adressen, die du unter <i>Einstellungen → Konto</i> als deine eingetragen hast (höchstens 5). Alles andere ignoriert der Server.',
+        'Ohne Mail: In der iPhone-App im Teilen-Menü <b>Automatisch zuordnen</b> wählen. Die Dokumente laufen genauso: passende Reise oder Posteingang (mit Büroklammer markiert).',
         'Einrichten (Admin): eigenes Postfach anlegen, IMAP einschalten, unter <i>Einstellungen → Postfach für Buchungen</i> Server, Benutzer und Passwort eintragen. Die Verbindung wird vor dem Speichern geprüft; der letzte Abruf steht dort mit Ergebnis.'])
 S += H2('Reise direkt aus Dokumenten starten')
 S += [P('<i>Reisen → Neue Reise → Mit KI aus Dokumenten</i>: Buchung der Kreuzfahrt plus Flüge, Hotel, Parkplatz und Ausflüge auswählen. Die KI schlägt den Reisenamen vor und baut die Reise auf. '
@@ -504,10 +505,12 @@ S += TBL([['Version', 'Neu'],
           ['0.19.0', 'Bordzeit, Bereit für die Reise, Kosten-Interview, Suche, Vorlage, Rückblick, Statistik, Notfall-Seite'],
           ['1.0.0', 'Systemstatus, Erinnerung an Ablaufdaten, tägliche Backup-Prüfung, Export als ZIP; Kosten-Interview mit „Keine Kosten / nicht stattgefunden“'],
           ['1.1.0', 'Buchungsmails: eigenes Postfach, KI ordnet der passenden Reise zu, sonst Posteingang'],
+          ['1.2.0', 'Teilen ohne Reise („Automatisch zuordnen“) wie eine Buchungsmail; IPA-Tool zeigt die Gerätekennung (--udid)'],
           ['iPhone-App 0.1 – 1.0', 'Lesen und offline, Widget, Push, Erinnerungen am Ort, Bearbeiten, Dokumente und Teilen-Menü, KI-Funktionen, alle Einstellungen, Losgeh-Erinnerung, Sperrbildschirm, Systemstatus und Export']], [3.2, 12.8])
 S += [CondPageBreak(6 * cm), Paragraph('<b>Geplant</b>', body)]
 S += TBL([['Geplant', 'Hinweis'],
-          ['iPhone-App 1.1', 'Posteingang für Buchungsmails, eigene Adressen, Postfach-Einstellungen (Auftrag 1.1.0)'],
+          ['iPhone-App 1.1 und 1.2', 'Posteingang, eigene Adressen, Postfach-Einstellungen; Teilen „Automatisch zuordnen“ (Aufträge 1.1.0, 1.2.0)'],
+          ['iPad-Version 1.3', 'Eigene iPad-Ansicht: zweispaltig, quer, Tastatur, Ziehen und Ablegen (Auftrag 1.3.0, iPad vorher registrieren)'],
           ['Automatisch übernehmen, wenn die KI sicher ist', 'Heute immer mit Prüfung'],
           ['Dokument an mehrere Einträge hängen', 'Heute am ersten Eintrag'],
           ['Bordzeit gegenüber Ortszeit', 'Schiffe stellen die Uhr nicht immer um'],

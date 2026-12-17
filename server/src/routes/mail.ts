@@ -8,7 +8,9 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Ctx } from '../app.ts';
 import { requireAdmin, requireTripRole, requireUser } from '../auth.ts';
-import { assignToTrip, candidateTrips, completeConfig, effectiveMail, readMailConfig, readMailStatus, writeMailConfig, type MailConfig } from '../mailin.ts';
+import { assignToTrip, candidateTrips, completeConfig, createIncoming, effectiveMail, processIncoming, readMailConfig, readMailStatus, writeMailConfig, type MailConfig, type StoredFile } from '../mailin.ts';
+import { classifyFile } from '../ai/files.ts';
+import { pipeline } from 'node:stream/promises';
 import type { NormalizedExtraction } from '../ai/types.ts';
 import { HttpError, newId, nowIso } from '../util.ts';
 
@@ -29,7 +31,10 @@ const configInput = z
   .nullable();
 
 export function registerMailRoutes(app: FastifyInstance, ctx: Ctx) {
-  const { db, uploadDir, mail } = ctx;
+  const { db, uploadDir, mail, config, ai, sender, apns } = ctx;
+
+  // Entries still "pending" after a restart were interrupted: they stay in the inbox to be assigned by hand.
+  db.prepare("UPDATE mail_inbox SET status = 'failed', error = 'Das Lesen wurde unterbrochen. Bitte die Reise selbst wählen.' WHERE status = 'pending'").run();
 
   const adminView = () => {
     const stored = readMailConfig(db) as Partial<MailConfig> & { address?: string | null };
@@ -94,6 +99,7 @@ export function registerMailRoutes(app: FastifyInstance, ctx: Ctx) {
     const analysis = r.analysis ? (JSON.parse(r.analysis) as NormalizedExtraction) : null;
     return {
       id: r.id,
+      source: (r.source ?? 'mail') as 'mail' | 'share',
       subject: r.subject,
       receivedAt: r.received_at,
       status: r.status as 'pending' | 'analyzed' | 'stored' | 'failed',
@@ -119,6 +125,55 @@ export function registerMailRoutes(app: FastifyInstance, ctx: Ctx) {
     const user = requireUser(req);
     const rows = db.prepare("SELECT * FROM mail_inbox WHERE user_id = ? AND status != 'assigned' ORDER BY received_at DESC").all(user.id) as Row[];
     return rows.map((r) => inboxView(r, user.id));
+  });
+
+  /**
+   * Documents without a trip (iPhone share sheet, "automatically"): multipart with up to 10 "file" parts and an optional
+   * "text" field (shared text or link). They are read together like one booking mail: one fitting trip gets them, otherwise
+   * they wait in the inbox. ?background=1 answers at once with 202 and notifies the user when done.
+   */
+  app.post<{ Querystring: { background?: string } }>('/api/mail/inbox', async (req, reply) => {
+    const user = requireUser(req);
+    const maxBytes = config.maxUploadMb * 1024 * 1024;
+    const files: StoredFile[] = [];
+    let text = '';
+    const cleanup = () => files.forEach((f) => fs.rmSync(path.join(uploadDir, f.storedName), { force: true }));
+    try {
+      for await (const part of req.parts({ limits: { files: 10, fileSize: maxBytes, fields: 5, fieldSize: 200_000 } })) {
+        if (part.type === 'field') {
+          if (part.fieldname === 'text' && typeof part.value === 'string') text = part.value.trim().slice(0, 100_000);
+          continue;
+        }
+        const id = newId();
+        const target = path.join(uploadDir, id);
+        await pipeline(part.file, fs.createWriteStream(target));
+        const filename = path.basename(part.filename || 'Dokument').slice(0, 200);
+        files.push({ storedName: id, filename, mime: part.mimetype || 'application/octet-stream', size: fs.statSync(target).size });
+        if (part.file.truncated) throw new HttpError(413, `Datei ist größer als ${config.maxUploadMb} MB`);
+        if (!classifyFile(part.mimetype, filename)) throw new HttpError(400, `„${filename}“ kann nicht automatisch gelesen werden (unterstützt: PDF, Bilder, E-Mail/Text).`);
+      }
+    } catch (err) {
+      cleanup();
+      if ((err as { code?: string }).code === 'FST_FILES_LIMIT') throw new HttpError(413, 'Höchstens 10 Dateien auf einmal.');
+      throw err;
+    }
+    if (text) {
+      const id = newId();
+      fs.writeFileSync(path.join(uploadDir, id), text, 'utf8');
+      files.unshift({ storedName: id, filename: 'Geteilter Text.txt', mime: 'text/plain', size: Buffer.byteLength(text) });
+    }
+    if (!files.length) throw new HttpError(400, 'Keine Datei übermittelt');
+    const subject = files.find((f) => f.filename !== 'Geteilter Text.txt')?.filename ?? text.split('\n')[0]!.slice(0, 80);
+    const id = createIncoming(db, { userId: user.id, subject, receivedAt: nowIso(), files, source: 'share' });
+    const run = () => processIncoming({ db, uploadDir, defaultTz: config.defaultTz, extractor: ai.current(), senders: { sender, apns } }, id);
+    if (req.query.background === '1') {
+      void run();
+      return reply.status(202).send({ id, status: 'pending' });
+    }
+    const outcome = await run();
+    const row = db.prepare('SELECT trip_id FROM mail_inbox WHERE id = ?').get(id) as Row;
+    const lead = outcome === 'assigned' ? (JSON.parse(db.prepare('SELECT files FROM mail_inbox WHERE id = ?').get(id)!.files as string) as StoredFile[])[0]!.storedName : null;
+    return reply.status(201).send({ id, outcome, tripId: row.trip_id ?? null, documentId: lead });
   });
 
   app.post<P>('/api/mail/inbox/:id/assign', async (req) => {

@@ -212,6 +212,71 @@ export function assignToTrip(db: DB, mailId: string, tripId: string): string {
   return lead;
 }
 
+// ---------- reading one incoming booking (mail or shared from the iPhone) ----------
+
+export interface StoredFile {
+  storedName: string;
+  filename: string;
+  mime: string;
+  size: number;
+}
+export type IncomingSource = 'mail' | 'share';
+
+/** Records an incoming booking (files already in uploadDir) as "pending" in the user's inbox. */
+export function createIncoming(db: DB, v: { userId: string; subject: string; receivedAt: string; files: StoredFile[]; source: IncomingSource }): string {
+  const id = newId();
+  db.prepare("INSERT INTO mail_inbox (id, user_id, subject, received_at, files, status, created_at, source) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)").run(
+    id, v.userId, v.subject.slice(0, 200), v.receivedAt, JSON.stringify(v.files), nowIso(), v.source,
+  );
+  return id;
+}
+
+const TEXTS: Record<IncomingSource, { done: string; inbox: string }> = {
+  mail: { done: '📧 Buchungsmail gelesen', inbox: '📥 Buchungsmail im Posteingang' },
+  share: { done: '📄 Dokument gelesen', inbox: '📥 Dokument im Posteingang' },
+};
+
+/**
+ * Reads a pending inbox entry with the AI (no trip context), then puts it into the one trip whose dates fit or leaves
+ * it in the inbox, and tells the user. Never throws.
+ */
+export async function processIncoming(
+  { db, uploadDir, defaultTz, extractor, senders }: { db: DB; uploadDir: string; defaultTz: string; extractor: Extractor | null; senders: Senders },
+  id: string,
+): Promise<'assigned' | 'inbox'> {
+  const row = db.prepare('SELECT * FROM mail_inbox WHERE id = ?').get(id) as Row;
+  const files = JSON.parse(row.files) as StoredFile[];
+  const userId = row.user_id as string;
+  const texts = TEXTS[(row.source as IncomingSource) ?? 'mail'] ?? TEXTS.mail;
+  let analysis: NormalizedExtraction | null = null;
+  if (extractor) {
+    try {
+      const context = { today: new Date().toISOString().slice(0, 10), defaultTz, tripTitle: '(noch keiner Reise zugeordnet)', cruiseDays: [], ships: [] };
+      const ai = await extractor.extract({ files: files.map((f) => ({ data: fs.readFileSync(path.join(uploadDir, f.storedName)), mime: f.mime, filename: f.filename })), context });
+      analysis = normalizeExtraction(ai, context, extractor.model);
+      db.prepare("UPDATE mail_inbox SET analysis = ?, status = 'analyzed' WHERE id = ?").run(JSON.stringify(analysis), id);
+    } catch (err) {
+      db.prepare("UPDATE mail_inbox SET status = 'failed', error = ? WHERE id = ?").run(describeAiError(err).slice(0, 300), id);
+    }
+  } else {
+    db.prepare("UPDATE mail_inbox SET status = 'stored' WHERE id = ?").run(id);
+  }
+  // Deleted while the AI was reading: nothing more to do.
+  if (!db.prepare('SELECT 1 FROM mail_inbox WHERE id = ?').get(id)) return 'inbox';
+
+  const candidates = analysis ? candidateTrips(db, userId, analysis) : [];
+  const notify = readSettings(db, userId).notifications.enabled;
+  const send = (m: Parameters<typeof deliverToUser>[3]) => (notify ? deliverToUser(db, senders, userId, m).catch(() => {}) : Promise.resolve());
+  if (candidates.length === 1) {
+    const lead = assignToTrip(db, id, candidates[0]!.id);
+    const n = analysis!.items.length + (analysis!.cruise ? 1 : 0);
+    await send({ title: `${texts.done}: ${loadTrip(db, candidates[0]!.id).title}`, body: `${row.subject}: ${n} ${n === 1 ? 'Vorschlag' : 'Vorschläge'} zum Prüfen.`, url: `/trips/${candidates[0]!.id}`, tag: `mail:${id}`, documentId: lead });
+    return 'assigned';
+  }
+  await send({ title: texts.inbox, body: `${row.subject}: ${candidates.length > 1 ? 'passt zu mehreren Reisen' : analysis ? 'keine passende Reise gefunden' : 'bitte Reise wählen'}.`, url: '/', tag: `mail:${id}` });
+  return 'inbox';
+}
+
 // ---------- one pass ----------
 
 export interface MailTickResult {
@@ -240,7 +305,7 @@ export async function runMailTick(
       }
       result.read++;
       // Files: the mail text first (it leads the group), then PDFs and pictures from the mail.
-      const files: { storedName: string; filename: string; mime: string; size: number }[] = [];
+      const files: StoredFile[] = [];
       const store = (filename: string, mime: string, data: Buffer) => {
         if (data.length > maxBytes) return;
         const id = newId();
@@ -249,35 +314,11 @@ export async function runMailTick(
       };
       store(`${mail.subject.replace(/[\\/:*?"<>|]/g, '_').slice(0, 80) || 'Mail'}.txt`, 'text/plain', Buffer.from(mail.text, 'utf8'));
       for (const a of mail.attachments) store(a.filename, a.mime, a.data);
-      const id = newId();
-      db.prepare("INSERT INTO mail_inbox (id, user_id, subject, received_at, files, status, created_at) VALUES (?, ?, ?, ?, ?, 'pending', ?)").run(id, userId, mail.subject, mail.date, JSON.stringify(files), nowIso());
-
-      let analysis: NormalizedExtraction | null = null;
-      if (extractor) {
-        try {
-          const context = { today: new Date().toISOString().slice(0, 10), defaultTz, tripTitle: '(noch keiner Reise zugeordnet)', cruiseDays: [], ships: [] };
-          const ai = await extractor.extract({ files: files.map((f) => ({ data: fs.readFileSync(path.join(uploadDir, f.storedName)), mime: f.mime, filename: f.filename })), context });
-          analysis = normalizeExtraction(ai, context, extractor.model);
-          db.prepare("UPDATE mail_inbox SET analysis = ?, status = 'analyzed' WHERE id = ?").run(JSON.stringify(analysis), id);
-        } catch (err) {
-          db.prepare("UPDATE mail_inbox SET status = 'failed', error = ? WHERE id = ?").run(describeAiError(err).slice(0, 300), id);
-        }
-      } else {
-        db.prepare("UPDATE mail_inbox SET status = 'stored' WHERE id = ?").run(id);
-      }
+      const id = createIncoming(db, { userId, subject: mail.subject, receivedAt: mail.date, files, source: 'mail' });
+      const outcome = await processIncoming({ db, uploadDir, defaultTz, extractor, senders }, id);
       await source.done(raw.uid);
-
-      const candidates = analysis ? candidateTrips(db, userId, analysis) : [];
-      const notify = readSettings(db, userId).notifications.enabled;
-      if (candidates.length === 1) {
-        const lead = assignToTrip(db, id, candidates[0]!.id);
-        result.assigned++;
-        const n = analysis!.items.length + (analysis!.cruise ? 1 : 0);
-        if (notify) await deliverToUser(db, senders, userId, { title: `📧 Buchungsmail gelesen: ${loadTrip(db, candidates[0]!.id).title}`, body: `${mail.subject}: ${n} ${n === 1 ? 'Vorschlag' : 'Vorschläge'} zum Prüfen.`, url: `/trips/${candidates[0]!.id}`, tag: `mail:${id}`, documentId: lead });
-      } else {
-        result.inbox++;
-        if (notify) await deliverToUser(db, senders, userId, { title: '📥 Buchungsmail im Posteingang', body: `${mail.subject}: ${candidates.length > 1 ? 'passt zu mehreren Reisen' : analysis ? 'keine passende Reise gefunden' : 'bitte Reise wählen'}.`, url: '/', tag: `mail:${id}` });
-      }
+      if (outcome === 'assigned') result.assigned++;
+      else result.inbox++;
     }
   } finally {
     await source.close().catch(() => {});

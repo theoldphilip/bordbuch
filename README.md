@@ -267,7 +267,7 @@ bash /tmp/reisebuch-ipa.sh --einrichten   # kopiert nach ~/.local/bin, Eintrag �
 ```
 
 Danach im Startmenü „Reisebuch-IPA“ starten, iPhone per Kabel anschließen und entsperren. Weitere Aufrufe: `--terminal` (ohne Fenster),
-`--nur-laden` (nur laden und prüfen). Das Tool aktualisiert sich nicht selbst; eine neue Fassung holt der `gh api`-Befehl oben.
+`--nur-laden` (nur laden und prüfen), `--udid` (Gerätekennung des angeschlossenen iPhone oder iPad zum Registrieren im Developer-Portal). Das Tool aktualisiert sich nicht selbst; eine neue Fassung holt der `gh api`-Befehl oben.
 
 ### Live-Flugstatus und Check-in-Erinnerung
 
@@ -287,6 +287,9 @@ Ein eigenes Postfach nur für Buchungen anlegen (z. B. bei GMX, IMAP in dessen E
 3 Minuten nach, die KI liest die Mail samt Anhängen und legt sie in die Reise, deren Daten passen (Prüfdialog wie bei jedem Dokument).
 Ist das nicht eindeutig, steht die Mail im **Posteingang** auf der Startseite: Reise wählen, neue Reise daraus anlegen oder löschen. Mails von
 fremden Adressen werden nicht gelesen. Alternativ `MAIL_IMAP_*` in der `.env`.
+
+Dasselbe ohne Mail (seit 1.2.0, iPhone-App ab 1.2): im Teilen-Menü **„Automatisch zuordnen“** wählen. Die KI sucht die Reise, sonst
+landet das Dokument im Posteingang. Dafür braucht es kein Postfach.
 
 ### Sperrbildschirm am Reisetag (iPhone-App)
 

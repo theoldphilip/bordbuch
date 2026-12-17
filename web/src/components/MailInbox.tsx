@@ -6,6 +6,7 @@ import { ErrorBox } from './ui.tsx';
 
 export interface InboxMail {
   id: string;
+  source?: 'mail' | 'share';
   subject: string;
   receivedAt: string;
   status: 'analyzed' | 'stored' | 'failed' | 'pending';
@@ -64,7 +65,7 @@ export function MailInbox({ trips, onChanged }: { trips: TripSummary[]; onChange
   return (
     <section className="card mail-inbox">
       <h2 className="section-title">📥 Posteingang ({mails.length})</h2>
-      <p className="muted small-print">Weitergeleitete Buchungsmails, die keiner Reise eindeutig zugeordnet werden konnten.</p>
+      <p className="muted small-print">Weitergeleitete Buchungsmails und vom iPhone geteilte Dokumente, die keiner Reise eindeutig zugeordnet werden konnten.</p>
       <ul className="plain-list">
         {mails.map((m) => {
           const options = m.candidates.length ? [...m.candidates, ...editable.filter((t) => !m.candidates.some((c) => c.id === t.id))] : editable;
@@ -72,7 +73,7 @@ export function MailInbox({ trips, onChanged }: { trips: TripSummary[]; onChange
           return (
             <li key={m.id} className="mail-item">
               <div>
-                <strong>{m.subject}</strong> <small className="muted">{when(m.receivedAt)}</small>
+                <span aria-hidden>{m.source === 'share' ? '📎' : '📧'}</span> <strong>{m.subject}</strong> <small className="muted">{when(m.receivedAt)}</small>
               </div>
               <div className="muted small-print">
                 {m.status === 'analyzed' && `${m.summary ?? ''} · ${m.proposals} ${m.proposals === 1 ? 'Vorschlag' : 'Vorschläge'}`}

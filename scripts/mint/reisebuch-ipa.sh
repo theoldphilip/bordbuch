@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Reisebuch-IPA: holt die neueste signierte IPA aus dem Repository, prüft die SHA-256-Prüfsumme
-# und installiert sie per USB auf dem iPhone (Linux Mint, libimobiledevice).
+# und installiert sie per USB auf dem iPhone oder iPad (Linux Mint, libimobiledevice).
 #
 # Benötigt: gh (angemeldet mit `gh auth login`), curl, python3, sha256sum, zenity,
 #           ideviceinstaller, libimobiledevice-utils (idevice_id, idevicepair, ideviceinfo).
@@ -11,6 +11,7 @@
 #   reisebuch-ipa.sh --terminal     dasselbe ohne Fenster, Rückfragen im Terminal
 #   reisebuch-ipa.sh --nur-laden    nur laden und prüfen, nichts installieren
 #   reisebuch-ipa.sh --einrichten   Eintrag „Reisebuch-IPA“ im Startmenü anlegen
+#   reisebuch-ipa.sh --udid         Gerätekennung (UDID) des angeschlossenen Geräts anzeigen (zum Registrieren)
 #
 # Das GitHub-Token kommt aus `gh auth token` (oder der Umgebungsvariablen GH_TOKEN) und wird nirgends gespeichert.
 # Ablage der Downloads: ~/Downloads/Reisebuch/<Version>-b<Build>/
@@ -27,12 +28,14 @@ TITLE="Reisebuch-IPA"
 
 MODE="gui"
 ONLY_DOWNLOAD=0
+SHOW_UDID=0
 for arg in "$@"; do
   case "$arg" in
     --terminal) MODE="tty" ;;
     --nur-laden) ONLY_DOWNLOAD=1; MODE="tty" ;;
     --einrichten) MODE="setup" ;;
-    -h|--help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --udid) SHOW_UDID=1 ;;
+    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $arg (siehe --help)" >&2; exit 2 ;;
   esac
 done
@@ -87,7 +90,7 @@ if [[ "$MODE" == "setup" ]]; then
 [Desktop Entry]
 Type=Application
 Name=Reisebuch-IPA
-Comment=Neueste Reisebuch-App laden, prüfen und aufs iPhone installieren
+Comment=Neueste Reisebuch-App laden, prüfen und auf iPhone oder iPad installieren
 Exec=${target}
 Icon=phone
 Terminal=false
@@ -95,6 +98,25 @@ Categories=Utility;
 EOF
   echo "Eingerichtet: ${target}"
   echo "Startmenü-Eintrag „Reisebuch-IPA“ angelegt (ggf. einmal ab- und anmelden)."
+  exit 0
+fi
+
+# ---------- Gerätekennung anzeigen (zum Registrieren im Developer-Portal) ----------
+if [[ "$SHOW_UDID" -eq 1 ]]; then
+  for tool in idevice_id ideviceinfo idevicepair; do
+    command -v "$tool" >/dev/null || { info "${tool} fehlt: sudo apt install libimobiledevice-utils usbmuxd"; exit 1; }
+  done
+  udid="$(idevice_id -l 2>/dev/null | head -n1 || true)"
+  if [[ -z "$udid" ]]; then info "Kein Gerät gefunden. iPhone oder iPad per USB anschließen, entsperren und „Vertrauen“ tippen."; exit 1; fi
+  idevicepair -u "$udid" validate >/dev/null 2>&1 || idevicepair -u "$udid" pair >/dev/null 2>&1 || true
+  name="$(ideviceinfo -u "$udid" -k DeviceName 2>/dev/null || echo Gerät)"
+  type="$(ideviceinfo -u "$udid" -k ProductType 2>/dev/null || echo ?)"
+  echo "$udid"
+  info "${name} (${type})
+
+UDID: ${udid}
+
+Im Developer-Portal unter Certificates, IDs & Profiles → Devices → + eintragen (Plattform iOS)."
   exit 0
 fi
 
@@ -174,26 +196,26 @@ Datei: ${dir}/${ipa_name}"
   exit 0
 fi
 
-# ---------- iPhone finden ----------
+# ---------- iPhone oder iPad finden ----------
 while :; do
   udid="$(idevice_id -l 2>/dev/null | head -n1 || true)"
   if [[ -z "$udid" ]]; then
-    ask "Kein iPhone gefunden.
+    ask "Kein iPhone oder iPad gefunden.
 
-iPhone per USB-Kabel anschließen und entsperren." "Erneut suchen" || exit 0
+Gerät per USB-Kabel anschließen und entsperren." "Erneut suchen" || exit 0
     continue
   fi
   if ! idevicepair -u "$udid" validate >/dev/null 2>&1; then
     idevicepair -u "$udid" pair >/dev/null 2>&1 || true
-    ask "Das iPhone muss diesem Rechner vertrauen.
+    ask "Das Gerät muss diesem Rechner vertrauen.
 
-Auf dem iPhone „Vertrauen“ tippen und den Code eingeben, dann hier weiter." "Weiter" || exit 0
+Auf dem Gerät „Vertrauen“ tippen und den Code eingeben, dann hier weiter." "Weiter" || exit 0
     continue
   fi
   break
 done
 
-device="$(ideviceinfo -u "$udid" -k DeviceName 2>/dev/null || echo iPhone)"
+device="$(ideviceinfo -u "$udid" -k DeviceName 2>/dev/null || echo Gerät)"
 ios="$(ideviceinfo -u "$udid" -k ProductVersion 2>/dev/null || echo ?)"
 current="$(ideviceinstaller -u "$udid" -l 2>/dev/null | grep -F "${BUNDLE_ID}," | head -n1 | cut -d, -f2 | tr -d '" ' || true)"
 if [[ -n "$current" ]]; then current="Reisebuch installiert (${current})"; else current="Reisebuch nicht installiert"; fi
@@ -211,12 +233,12 @@ log="${dir}/installation.log"
 install_ipa() { ideviceinstaller -u "$udid" -i "${dir}/${ipa_name}" >"$log" 2>&1; }
 
 if busy "Installiere Reisebuch ${version} auf ${device} …
-iPhone entsperrt lassen." install_ipa && ! grep -qiE '^ERROR|error:' "$log"; then
+Gerät entsperrt lassen." install_ipa && ! grep -qiE '^ERROR|error:' "$log"; then
   info "Fertig: Reisebuch ${version} (Build ${build}) ist auf ${device} installiert."
 else
   fail "Installation fehlgeschlagen. Letzte Meldungen:
 
 $(tail -n 6 "$log")
 
-Häufige Ursachen: iPhone gesperrt, Gerät nicht im Ad-hoc-Profil, Profil abgelaufen."
+Häufige Ursachen: Gerät gesperrt, Gerät nicht im Ad-hoc-Profil, Profil abgelaufen."
 fi

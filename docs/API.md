@@ -435,10 +435,13 @@ Erledigte Mails werden gelesen markiert und in den IMAP-Ordner „Reisebuch“ v
 | GET | `/mail/config` | Admin | `{enabled, fromEnv, address, host, port, secure, user, folder, hasPassword, status: {lastPoll, lastError, lastResult: {read, unknownSender, assigned, inbox}}}` (nie das Passwort) |
 | PUT | `/mail/config` | Admin | `{host, port=993, secure=true, user, password?, folder="INBOX", address?}`; leeres Passwort = bisheriges. Die Verbindung wird vor dem Speichern geprüft (400 mit Grund). `null` entfernt die Einstellungen |
 | POST | `/mail/poll` | Admin | Jetzt abrufen; Antwort wie `GET /mail/config`. 409 ohne Postfach |
-| GET | `/mail/inbox` | – | Eigene, noch nicht zugeordnete Mails: `[{id, subject, receivedAt, status: analyzed\|stored\|failed\|pending, error, files[], summary, proposals, suggestedTripTitle, cruise, candidates: [{id, title}]}]` |
+| POST | `/mail/inbox` | – | (seit 1.2.0) Dokumente ohne Reise, z. B. aus dem Teilen-Menü „Automatisch zuordnen“: multipart mit bis zu 10 Teilen `file` (PDF, Bilder, Text, `.eml`) und optional Feld `text` (wird `Geteilter Text.txt`). Gelesen wie eine Buchungsmail (zusammen, ohne Reisebezug, Zuordnung nach Datum, sonst Posteingang). `?background=1` → 202 `{id, status: "pending"}`, danach Mitteilung „📄 Dokument gelesen: Reise“ (mit `documentId`) bzw. „📥 Dokument im Posteingang“; ohne → 201 `{id, outcome: assigned\|inbox, tripId, documentId}`. 400 bei unlesbarem Dateityp, 413 bei mehr als 10 Dateien oder zu großer Datei. Braucht kein Postfach |
+| GET | `/mail/inbox` | – | Eigene, noch nicht zugeordnete Mails und geteilte Dokumente: `[{id, source: mail\|share, subject, receivedAt, status: analyzed\|stored\|failed\|pending, error, files[], summary, proposals, suggestedTripTitle, cruise, candidates: [{id, title}]}]` |
 | POST | `/mail/inbox/:id/assign` | Editor der Reise | `{tripId}` → `{tripId, documentId}`; danach Prüfdialog des Dokuments wie bei jedem Upload |
 | POST | `/mail/inbox/:id/new-trip` | – | `{title?}` → 201 `{tripId, documentId}`; Titel sonst Vorschlag der KI oder Betreff, Art `cruise` bei Kreuzfahrt, sonst `roundtrip` |
-| DELETE | `/mail/inbox/:id` | – | Mail und ihre Dateien löschen (204) |
+| DELETE | `/mail/inbox/:id` | – | Mail und ihre Dateien löschen (204); 409 solange sie gelesen wird |
+
+Einträge, die bei einem Neustart noch gelesen wurden, stehen danach als `failed` („unterbrochen“) im Posteingang.
 
 Alternativ zur Einstellung: `MAIL_IMAP_HOST`, `MAIL_IMAP_PORT`, `MAIL_IMAP_SECURE`, `MAIL_IMAP_USER`, `MAIL_IMAP_PASSWORD`, `MAIL_IMAP_FOLDER`,
 `MAIL_ADDRESS` in der `.env` (Einstellungen gehen vor).
