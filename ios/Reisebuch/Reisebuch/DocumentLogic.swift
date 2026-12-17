@@ -243,6 +243,95 @@ nonisolated enum Upload {
     }
 }
 
+// MARK: - Automatisch zuordnen (1.2.0, POST /mail/inbox)
+
+nonisolated enum InboxUpload {
+    /// Grenze des Servers je Aufruf.
+    static let maxFiles = 10
+    static let tooManyText = "Höchstens 10 Dateien auf einmal."
+    static let doneText = "Wird gelesen, du bekommst eine Mitteilung."
+
+    /// Fehlertext, wenn zu viele Dateien geteilt wurden; nil = in Ordnung.
+    static func limitError(fileCount: Int) -> String? {
+        fileCount > maxFiles ? tooManyText : nil
+    }
+
+    /// „Automatisch zuordnen“ nur mit eingeschalteter KI.
+    static func showsAuto(_ status: AIStatus?) -> Bool {
+        status?.enabled == true
+    }
+
+    static func textHeader(boundary: String) -> Data {
+        Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"text\"\r\n\r\n".utf8)
+    }
+
+    /// Mehrteil-Body mit allen Dateien (Teile `file`, Reihenfolge wie übergeben) und optional dem Feld `text`, als temporäre Datei.
+    static func writeBody(files: [(url: URL, filename: String)], text: String?, boundary: String) throws -> URL {
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("upload-\(UUID().uuidString).bin")
+        FileManager.default.createFile(atPath: out.path, contents: nil)
+        let writer = try FileHandle(forWritingTo: out)
+        defer { try? writer.close() }
+        var first = true
+        func separator() throws {
+            if !first { try writer.write(contentsOf: Data("\r\n".utf8)) }
+            first = false
+        }
+        for f in files {
+            try separator()
+            try writer.write(contentsOf: Upload.header(boundary: boundary, filename: f.filename, mime: Upload.mime(for: f.filename)))
+            let reader = try FileHandle(forReadingFrom: f.url)
+            defer { try? reader.close() }
+            while let chunk = try reader.read(upToCount: 512 * 1024), !chunk.isEmpty {
+                try writer.write(contentsOf: chunk)
+            }
+        }
+        if let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            try separator()
+            try writer.write(contentsOf: textHeader(boundary: boundary))
+            try writer.write(contentsOf: Data(text.utf8))
+        }
+        try writer.write(contentsOf: Upload.footer(boundary: boundary))
+        return out
+    }
+}
+
+/// Zuletzt gewählte Art in der Teilen-Erweiterung (App Group, Schlüssel `share_last_choice`: `auto` oder Reise-ID).
+nonisolated enum ShareChoice: Equatable {
+    case auto
+    case trip(String)
+
+    static let key = "share_last_choice"
+
+    var stored: String {
+        switch self {
+        case .auto: return "auto"
+        case let .trip(id): return id
+        }
+    }
+
+    init?(stored: String?) {
+        guard let stored, !stored.isEmpty else { return nil }
+        self = stored == "auto" ? .auto : .trip(stored)
+    }
+
+    /// Vorwahl: gemerkte Wahl, wenn noch möglich; sonst erste kommende Reise.
+    static func preselect(stored: String?, autoAvailable: Bool, tripIds: [String], fallback: String?) -> ShareChoice? {
+        switch ShareChoice(stored: stored) {
+        case .auto? where autoAvailable: return .auto
+        case let .trip(id)? where tripIds.contains(id): return .trip(id)
+        default: return fallback.map { .trip($0) }
+        }
+    }
+
+    static func load(_ defaults: UserDefaults? = UserDefaults(suiteName: Keychain.group)) -> String? {
+        defaults?.string(forKey: key)
+    }
+
+    static func save(_ choice: ShareChoice, _ defaults: UserDefaults? = UserDefaults(suiteName: Keychain.group)) {
+        defaults?.set(choice.stored, forKey: key)
+    }
+}
+
 // MARK: - Wallet (0.13.0, auch in der Teilen-Erweiterung)
 
 nonisolated enum WalletPass {

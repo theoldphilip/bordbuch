@@ -233,6 +233,26 @@ nonisolated struct APIClient {
         return .background
     }
 
+    /// „Automatisch zuordnen“ (1.2.0): alle Dateien und der geteilte Text in einem Aufruf POST /mail/inbox?background=1.
+    func uploadInbox(files: [(url: URL, filename: String)], text: String?) async throws -> Upload.Outcome {
+        if let error = InboxUpload.limitError(fileCount: files.count) { throw APIError.other(error) }
+        for f in files where Upload.fileSize(f.url) > Upload.maxBytes {
+            throw APIError.other("„\(f.filename)“ ist größer als 25 MB.")
+        }
+        guard let url = URL(string: baseURL.absoluteString + "/api/mail/inbox?background=1") else { throw APIError.invalidAddress }
+        let boundary = "Reisebuch-\(UUID().uuidString)"
+        let body = try InboxUpload.writeBody(files: files, text: text, boundary: boundary)
+        defer { try? FileManager.default.removeItem(at: body) }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        let (data, response) = try await Self.mapErrors { try await Self.longSession.upload(for: request, fromFile: body) }
+        let http = try Self.check(response, data)
+        return Upload.outcome(status: http.statusCode, response: nil)
+    }
+
     private func uploadMultipart(path: String, file: URL, filename: String) async throws -> (Int, Data) {
         guard Upload.fileSize(file) <= Upload.maxBytes else {
             throw APIError.other("„\(filename)“ ist größer als 25 MB.")

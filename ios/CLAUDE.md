@@ -244,3 +244,8 @@ Web, Marke „abgeschlossen“ in der Liste.
 Posteingang `MailInboxSection` oben in der Reiseliste (nicht zwischengespeichert), Zuordnen/Neue Reise öffnen die Reise über `pendingTripId` und
 `pendingDocumentId`. Eigene Adressen unter Konto (`PATCH /me/settings` nur `mailAddresses`). Postfach für Admins (`SettingsSection.mail`, Passwort nur
 im Formular). Mitteilung mit `url` "/" → `AppSession.openListRequest`. Systemstatus-Zeile aus `mail`.
+
+**Neu in 1.2.0** (Build 18, Auftrag in `ios/Auftraege/AUFTRAG-1.2.0.md`): Teilen „✨ Automatisch zuordnen“ (nur bei `ai/status.enabled`): alle Dateien
+und geteilter Text/Link in einem `POST /mail/inbox?background=1` (`InboxUpload` in `DocumentLogic.swift`, `APIClient.uploadInbox`, höchstens 10
+Dateien). Letzte Wahl in der App Group unter `share_last_choice` (`ShareChoice`). Links aus dem Teilen-Menü werden als Text gelesen. Posteingang
+mit 📎/📧 nach `source`. Profile seit 17.12.2026 mit 4 Geräten (iPad). Tests `ShareInboxTests.swift`.

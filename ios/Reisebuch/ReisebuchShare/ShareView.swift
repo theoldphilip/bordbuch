@@ -3,7 +3,8 @@
 //  ReisebuchShare
 //
 //  Oberfläche und Ablauf der Teilen-Erweiterung: Dateien aus dem Teilen-Menü einsammeln (einzeln in temporäre Dateien, nichts
-//  doppelt im Speicher), Reise wählen oder neu anlegen, hochladen, Ergebnis zeigen, schließen.
+//  doppelt im Speicher), Reise wählen oder neu anlegen oder „Automatisch zuordnen“ (1.2.0, POST /mail/inbox), hochladen, Ergebnis
+//  zeigen, schließen.
 //
 
 import Observation
@@ -16,6 +17,8 @@ struct SharedFile: Identifiable {
     let id = UUID()
     let url: URL
     let filename: String
+    /// Geteilter Text oder Link: bei „Automatisch zuordnen“ als Feld `text`, sonst als Datei „Text.txt“.
+    var text: String? = nil
     var size: Int { Upload.fileSize(url) }
 }
 
@@ -34,7 +37,10 @@ final class ShareModel {
     private weak var context: NSExtensionContext?
     var phase: Phase = .loading
     var trips: [TripSummary] = []
-    var selectedTripId: String?
+    /// Gewählt: „Automatisch zuordnen“ oder eine Reise.
+    var choice: ShareChoice?
+    /// „Automatisch zuordnen“ anbieten (nur mit KI).
+    var autoAvailable = false
     var newTripTitle = ""
     var files: [SharedFile] = []
     var errorText: String?
@@ -65,9 +71,14 @@ final class ShareModel {
         guard let client else { phase = .needsLogin; return }
         phase = .loading
         do {
+            async let status = try? client.aiStatus()
             let all = try await client.tripsRaw().trips
             trips = all.filter { $0.role == "owner" || $0.role == "editor" }
-            if selectedTripId == nil { selectedTripId = upcoming.first?.id }
+            autoAvailable = InboxUpload.showsAuto(await status)
+            if choice == nil {
+                choice = ShareChoice.preselect(stored: ShareChoice.load(), autoAvailable: autoAvailable, tripIds: trips.map(\.id),
+                                               fallback: upcoming.first?.id)
+            }
             phase = .ready
         } catch APIError.unreachable {
             phase = .offline
@@ -99,6 +110,25 @@ final class ShareModel {
         trips.filter(isPast).sorted { ($0.effectiveEndDate ?? "") > ($1.effectiveEndDate ?? "") }
     }
 
+    /// Dateien ohne geteilten Text (für „Automatisch zuordnen“).
+    var realFiles: [SharedFile] { files.filter { $0.text == nil } }
+
+    /// Geteilter Text und Links zusammen.
+    var sharedText: String? {
+        let texts = files.compactMap(\.text)
+        return texts.isEmpty ? nil : texts.joined(separator: "\n\n")
+    }
+
+    /// Fehler vor dem Hochladen bei „Automatisch zuordnen“.
+    var autoLimitError: String? {
+        choice == .auto ? InboxUpload.limitError(fileCount: realFiles.count) : nil
+    }
+
+    var canUpload: Bool {
+        guard choice != nil, !files.isEmpty else { return false }
+        return autoLimitError == nil
+    }
+
     // MARK: Dateien einsammeln
 
     private func collectFiles() async {
@@ -115,12 +145,16 @@ final class ShareModel {
             } else if provider.hasItemConformingToTypeIdentifier(WalletPass.uti), let type = UTType(WalletPass.uti) {
                 // Bordkarte für Wallet (0.13.0): Endung .pkpass sicherstellen, sonst erkennt die App sie nicht.
                 if let f = await loadFile(provider, type: type) { files.append(SharedFile(url: f.url, filename: WalletPass.filename(f.filename))) }
+            } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier),
+                      !provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+                // Link (z. B. aus Safari): wie geteilter Text.
+                if let f = await loadText(provider, type: .url) { files.append(f) }
             } else if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier)
                         || provider.hasItemConformingToTypeIdentifier(UTType.data.identifier)
                         && !provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
                 if let f = await loadFile(provider, type: .data) { files.append(f) }
             } else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
-                if let f = await loadText(provider) { files.append(f) }
+                if let f = await loadText(provider, type: .plainText) { files.append(f) }
             }
         }
         for f in files where f.size > Upload.maxBytes {
@@ -170,19 +204,19 @@ final class ShareModel {
         return SharedFile(url: target, filename: name)
     }
 
-    /// Text wird als „Text.txt“ hochgeladen.
-    private func loadText(_ provider: NSItemProvider) async -> SharedFile? {
+    /// Text oder Link wird als „Text.txt“ hochgeladen (bei „Automatisch zuordnen“ als Feld `text`).
+    private func loadText(_ provider: NSItemProvider, type: UTType) async -> SharedFile? {
         await withCheckedContinuation { (c: CheckedContinuation<SharedFile?, Never>) in
-            provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { item, _ in
+            provider.loadItem(forTypeIdentifier: type.identifier, options: nil) { item, _ in
                 let text: String?
                 if let s = item as? String { text = s }
                 else if let d = item as? Data { text = String(data: d, encoding: .utf8) }
-                else if let u = item as? URL { text = try? String(contentsOf: u, encoding: .utf8) }
+                else if let u = item as? URL { text = type == .url ? u.absoluteString : try? String(contentsOf: u, encoding: .utf8) }
                 else { text = nil }
                 guard let text, !text.isEmpty else { c.resume(returning: nil); return }
                 let target = Self.tempURL("Text.txt")
                 guard (try? Data(text.utf8).write(to: target)) != nil else { c.resume(returning: nil); return }
-                c.resume(returning: SharedFile(url: target, filename: "Text.txt"))
+                c.resume(returning: SharedFile(url: target, filename: "Text.txt", text: text))
             }
         }
     }
@@ -201,7 +235,7 @@ final class ShareModel {
                 trips.insert(TripSummary(id: t.id, title: t.title, kind: t.kind, startDate: t.startDate, endDate: t.endDate,
                                          effectiveStartDate: t.startDate, effectiveEndDate: t.endDate, role: "owner",
                                          ships: [], memberCount: 1, updatedAt: nil), at: 0)
-                selectedTripId = t.id
+                choice = .trip(t.id)
                 newTripTitle = ""
             }
         } catch APIError.unreachable {
@@ -212,7 +246,9 @@ final class ShareModel {
     }
 
     func upload() async {
-        guard let tripId = selectedTripId, let client, !files.isEmpty else { return }
+        guard let choice, let client, canUpload else { return }
+        ShareChoice.save(choice)
+        guard case let .trip(tripId) = choice else { await uploadAuto(client); return }
         errorText = nil
         phase = .uploading
         var outcomes: [Upload.Outcome] = []
@@ -259,6 +295,28 @@ final class ShareModel {
         }
         files = remaining
         finishUpload(outcomes: outcomes, remaining: remaining)
+    }
+
+    /// „Automatisch zuordnen“: alles in einem Aufruf, der Server liest zusammen wie eine Buchungsmail.
+    private func uploadAuto(_ client: APIClient) async {
+        errorText = nil
+        phase = .uploading
+        do {
+            let outcome = try await client.uploadInbox(files: realFiles.map { ($0.url, $0.filename) }, text: sharedText)
+            for f in files { try? FileManager.default.removeItem(at: f.url) }
+            files = []
+            phase = .done(outcome == .background ? InboxUpload.doneText : "Gespeichert.")
+            Task {
+                try? await Task.sleep(for: .seconds(1.5))
+                finish()
+            }
+        } catch APIError.unreachable {
+            errorText = "Server nicht erreichbar (VPN an?)."
+            phase = .ready
+        } catch {
+            errorText = error.localizedDescription
+            phase = .ready
+        }
     }
 
     private func finishUpload(outcomes: [Upload.Outcome], remaining: [SharedFile]) {
@@ -321,7 +379,7 @@ struct ShareView: View {
                         ProgressView()
                     } else if model.phase == .ready {
                         Button("Hochladen") { Task { await model.upload() } }
-                            .disabled(model.selectedTripId == nil || model.files.isEmpty)
+                            .disabled(!model.canUpload)
                     }
                 }
             }
@@ -336,14 +394,33 @@ struct ShareView: View {
             ForEach(model.files) { f in
                 LabeledContent(f.filename, value: ByteCountFormatter.string(fromByteCount: Int64(f.size), countStyle: .file))
             }
-            if model.files.count > 1 {
+            if model.files.count > 1 && model.choice != .auto {
                 Toggle("Gehören zu einer Buchung (zusammen auswerten)", isOn: $model.grouped)
+            }
+            if let limit = model.autoLimitError {
+                Text(limit).foregroundStyle(.red)
             }
         }
     }
 
     @ViewBuilder
     private var tripsSection: some View {
+        if model.autoAvailable {
+            Section {
+                Button {
+                    model.choice = .auto
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text("✨ Automatisch zuordnen").foregroundStyle(.primary)
+                            Text("Die KI wählt die passende Reise, sonst Posteingang").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if model.choice == .auto { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                    }
+                }
+            }
+        }
         Section("Neue Reise …") {
             HStack {
                 TextField("Name der neuen Reise", text: $model.newTripTitle)
@@ -368,7 +445,7 @@ struct ShareView: View {
 
     private func tripRow(_ t: TripSummary) -> some View {
         Button {
-            model.selectedTripId = t.id
+            model.choice = .trip(t.id)
         } label: {
             HStack {
                 VStack(alignment: .leading) {
@@ -376,7 +453,7 @@ struct ShareView: View {
                     if let s = t.effectiveStartDate { Text(String(s.prefix(10))).font(.caption).foregroundStyle(.secondary) }
                 }
                 Spacer()
-                if model.selectedTripId == t.id { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                if model.choice == .trip(t.id) { Image(systemName: "checkmark").foregroundStyle(.tint) }
             }
         }
     }

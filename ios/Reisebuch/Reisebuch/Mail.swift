@@ -19,6 +19,8 @@ nonisolated struct MailCandidate: Codable, Hashable {
 
 nonisolated struct InboxMail: Codable, Hashable, Identifiable {
     let id: String
+    /// mail oder share (seit Server 1.2.0); fehlend = mail.
+    var source: String? = nil
     var subject: String? = nil
     var receivedAt: String? = nil
     /// analyzed, stored, failed, pending
@@ -69,7 +71,16 @@ nonisolated struct MailConfig: Codable, Equatable {
 // MARK: - Logik
 
 nonisolated enum MailLogic {
-    static let inboxNote = "Weitergeleitete Buchungsmails, die keiner Reise eindeutig zugeordnet werden konnten."
+    static let inboxNote = "Weitergeleitete Buchungsmails und vom iPhone geteilte Dokumente, die keiner Reise eindeutig zugeordnet werden konnten."
+
+    /// Zeichen vor dem Betreff: 📎 geteilt, 📧 Mail (auch ohne Angabe).
+    static func sourceIcon(_ m: InboxMail) -> String {
+        m.source == "share" ? "📎" : "📧"
+    }
+
+    static func title(_ m: InboxMail) -> String {
+        "\(sourceIcon(m)) \(m.subject ?? "(ohne Betreff)")"
+    }
     static let maxAddresses = 5
 
     static func statusText(_ m: InboxMail) -> String {
@@ -283,7 +294,7 @@ struct MailInboxSection: View {
     private func row(_ m: InboxMail) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
-                Text(m.subject ?? "(ohne Betreff)").bold()
+                Text(MailLogic.title(m)).bold()
                 Spacer()
                 Text(MailLogic.when(m.receivedAt)).font(.caption).foregroundStyle(.secondary)
             }
