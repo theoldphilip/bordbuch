@@ -102,6 +102,9 @@ in der Zukunft. Der Vorlauf ist der eingestellte, verlängert um den persönlich
 | DELETE | `/trips/:id/members/:userId` | owner / selbst | entfernen bzw. Reise verlassen |
 
 **Archiv:** je Mitglied. Eine archivierte Reise erscheint in der Liste mit `archived: true`, löst für diese Person keine Erinnerungen und keinen Sperrbildschirm aus und soll in der App nicht offline vorgehalten werden. Gelöscht wird nichts.
+**Automatisch (seit 1.3.0):** Einstellung `autoArchive` in `/me/settings` (Standard `true`). Am Tag nach dem letzten Reisetag (Standard-Zeitzone)
+archiviert der Server die Reise für jedes Mitglied mit `autoArchive`, je Mitglied nur einmal. Wer eine vergangene Reise zurückholt (`DELETE …/archive`),
+behält sie; eine noch kommende, zurückgeholte Reise wird nach ihrem Ende trotzdem archiviert. Reisen ohne Datum bleiben.
 
 **Sync:** `trip.updatedAt` ändert sich bei jeder Änderung an der Reise, ihren Einträgen,
 Kreuzfahrten, Dokumenten oder Mitgliedern. Clients vergleichen `GET /trips` mit ihrem Cache und

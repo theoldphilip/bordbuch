@@ -27,7 +27,7 @@ import type { Extractor } from './ai/types.ts';
 import { buildChain, chainExtractor, defaultFactory, PROVIDER_LABEL, type ChainMember, type ExtractorFactory } from './ai/providers.ts';
 import { registerAiConfigRoutes, registerAiUsageRoutes } from './routes/aiConfig.ts';
 import { registerPackingRoutes, registerWeatherRoutes } from './routes/packing.ts';
-import { registerExtraRoutes, runReadinessTick } from './routes/extras.ts';
+import { registerExtraRoutes, runAutoArchiveTick, runReadinessTick } from './routes/extras.ts';
 import { registerOpsRoutes } from './routes/ops.ts';
 import { recordProblem, runBackupCheck, runExpiryTick } from './ops.ts';
 import { monthKey, monthUsage, readPriceSettings, setUsageSink, writeUsage } from './ai/usage.ts';
@@ -296,6 +296,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
         ticking = true;
         runReminderTick({ db, config, sender, apns })
           .then(() => runLiveActivityTick({ db, apns, defaultTz: config.defaultTz }))
+          .then(() => runAutoArchiveTick({ db, defaultTz: config.defaultTz }))
           .then(() => runReadinessTick({ db, defaultTz: config.defaultTz, senders: { sender, apns }, aiReview: typeof ai.current()?.review === 'function' }))
           .then(() => runExpiryTick({ db, dataDir: config.dataDir, defaultTz: config.defaultTz, senders: { sender, apns } }))
           .then(() => runBackupCheck({ db, dataDir: config.dataDir, senders: { sender, apns } }))

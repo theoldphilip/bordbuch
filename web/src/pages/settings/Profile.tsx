@@ -62,6 +62,7 @@ export function ProfileSettings() {
       {msg && <div className="alert alert-ok wide">{msg}</div>}
       <ErrorBox error={error} />
       <p className="muted small-print wide">Angemeldet als {user.username}</p>
+      <AutoArchive />
       <MailAddresses />
       <div className="wide stack">
         <h3>Meine Reisen exportieren</h3>
@@ -105,6 +106,37 @@ function MailAddresses() {
       <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="name@example.com" spellCheck={false} />
       <div><button className="btn" onClick={save}>Adressen speichern</button></div>
       {msg && <div className="alert alert-ok">{msg}</div>}
+      <ErrorBox error={error} />
+    </div>
+  );
+}
+
+/** Past trips to the archive automatically (own setting, default on). */
+function AutoArchive() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.get<{ autoArchive?: boolean }>('/api/me/settings').then((s) => setOn(s.autoArchive ?? true)).catch(() => setOn(null));
+  }, []);
+  if (on === null) return null;
+  const toggle = async (v: boolean) => {
+    setOn(v);
+    setError(null);
+    try {
+      await api.patch('/api/me/settings', { autoArchive: v });
+    } catch (err) {
+      setOn(!v);
+      setError(errorMessage(err));
+    }
+  };
+  return (
+    <div className="wide stack">
+      <h3>Vergangene Reisen</h3>
+      <label className="check">
+        <input type="checkbox" checked={on} onChange={(e) => toggle(e.target.checked)} />
+        Automatisch ins Archiv, am Tag nach dem letzten Reisetag
+      </label>
+      <p className="muted small-print">Nur für dich; Mitreisende entscheiden selbst. Im Archiv bleibt alles erhalten (Kosten nachtragen, Rückblick). Holst du eine Reise zurück, bleibt sie draußen.</p>
       <ErrorBox error={error} />
     </div>
   );

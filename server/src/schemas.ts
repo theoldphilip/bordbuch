@@ -106,6 +106,8 @@ export const userSettingsInput = z.object({
   }),
   /** Own mail addresses: booking mails from these senders to the Reisebuch mailbox are read for this person. */
   mailAddresses: z.array(z.string().trim().toLowerCase().email('Keine gültige Mail-Adresse').max(200)).max(5).default([]),
+  /** Trips that are over go to this person's archive the day after the last day (once; bringing back is kept). */
+  autoArchive: z.boolean().default(true),
 });
 export type UserSettings = z.infer<typeof userSettingsInput>;
 

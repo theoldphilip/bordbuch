@@ -8,6 +8,7 @@ import { unlinkAttachmentFiles } from '../files.ts';
 import { loadCruises, loadItems, loadMembers, loadTrip, loadTripDetail, touchTrip, tripFromRow } from '../model.ts';
 import { memberInput, tripInput } from '../schemas.ts';
 import { buildTimeline, warningKey } from '../timeline.ts';
+import { tripSpan } from '../extras.ts';
 import { HttpError, newId, nowIso } from '../util.ts';
 import { readSettings } from '../settings.ts';
 
@@ -54,7 +55,15 @@ export function registerTripRoutes(app: FastifyInstance, { db, config, uploadDir
   const setArchived = (userId: string, tripIds: string[], archived: boolean) => {
     for (const id of tripIds) requireTripRole(db, id, userId, 'viewer');
     tx(db, () => {
-      for (const id of tripIds) db.prepare('UPDATE trip_members SET archived_at = ? WHERE trip_id = ? AND user_id = ?').run(archived ? nowIso() : null, id, userId);
+      // Bringing back a trip that is over is a decision: the automatic archive leaves it alone from then on (auto_archived_at set).
+      for (const id of tripIds) {
+        if (archived) db.prepare('UPDATE trip_members SET archived_at = ? WHERE trip_id = ? AND user_id = ?').run(nowIso(), id, userId);
+        else {
+          const end = tripSpan(db, id).end;
+          const over = !!end && end < new Intl.DateTimeFormat('en-CA', { timeZone: config.defaultTz }).format(new Date());
+          db.prepare('UPDATE trip_members SET archived_at = NULL, auto_archived_at = CASE WHEN ? THEN coalesce(auto_archived_at, ?) ELSE auto_archived_at END WHERE trip_id = ? AND user_id = ?').run(over ? 1 : 0, nowIso(), id, userId);
+        }
+      }
     });
   };
   app.post('/api/trips/archive', async (req) => {

@@ -427,6 +427,9 @@ export interface NotificationPrefs {
 export interface UserSettings {
   pace: Pace;
   notifications: NotificationPrefs;
+  mailAddresses?: string[];
+  /** Trips that are over go to the archive the day after (default on). */
+  autoArchive?: boolean;
 }
 
 export interface ReviewFinding {

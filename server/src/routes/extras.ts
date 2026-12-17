@@ -63,6 +63,27 @@ export function registerExtraRoutes(app: FastifyInstance, { db, config, ai }: Ct
 }
 
 /**
+ * Trips that are over (last day before today in the default time zone) go to the archive of every member who has
+ * `autoArchive` on. Only once per member: who brings a trip back keeps it (auto_archived_at stays set). Returns the count.
+ */
+export function runAutoArchiveTick({ db, defaultTz }: { db: DB; defaultTz: string }, now = Date.now()): number {
+  const today = todayIn(defaultTz, now);
+  const rows = db.prepare('SELECT trip_id, user_id FROM trip_members WHERE archived_at IS NULL AND auto_archived_at IS NULL').all() as { trip_id: string; user_id: string }[];
+  const ends = new Map<string, string | null>();
+  let count = 0;
+  for (const { trip_id: tripId, user_id: userId } of rows) {
+    if (!ends.has(tripId)) ends.set(tripId, tripSpan(db, tripId).end);
+    const end = ends.get(tripId);
+    if (!end || end >= today) continue;
+    if (!readSettings(db, userId).autoArchive) continue;
+    const at = new Date(now).toISOString();
+    db.prepare('UPDATE trip_members SET archived_at = ?, auto_archived_at = ? WHERE trip_id = ? AND user_id = ?').run(at, at, tripId, userId);
+    count++;
+  }
+  return count;
+}
+
+/**
  * 7 days and 1 day before a trip (09:00 in the default time zone): members get "3 Punkte offen vor der Reise", only when
  * something needs attention (errors or warnings of the check). Once per trip, member and stage.
  */

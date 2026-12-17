@@ -288,7 +288,7 @@ S += B(['<b>Bereit für die Reise?</b> Über dem Ablauf einer kommenden Reise: w
         '<b>Notfall:</b> Knopf 🆘 in der Reise: Schiff, Kabine, Notruf- und Telefonnummern, Buchungsnummern; in der iPhone-App auch offline.',
         '<b>Rückblick:</b> Knopf 🖨️: Route, Ablauf und Kosten als druckbare Seite, zum Drucken oder als PDF sichern.',
         '<b>Als Vorlage:</b> kopiert eine Reise auf ein neues Datum, ohne Preise, Buchungsnummern, Gate, Kabine, Dokumente und Mitreisende.',
-        '<b>Archiv:</b> Vergangene Reisen archivierst du für dich; sie stehen dann unten unter „Archiv“, lösen nichts mehr aus und bleiben für die anderen sichtbar.',
+        '<b>Archiv:</b> Vergangene Reisen wandern am Tag nach dem letzten Reisetag automatisch in dein Archiv (abschaltbar unter <i>Einstellungen → Konto</i>). Sie stehen dann unten unter „Archiv“, lösen nichts mehr aus und bleiben für die anderen sichtbar. Holst du eine zurück, bleibt sie draußen.',
         '<b>Suche und Statistik</b> auf der Reiseliste: Buchungsnummer, Hotel, Hafen oder Dokument über alle Reisen finden; Zahlen zu Reisen, Nächten, Häfen, Ländern und Kosten je Jahr.'])
 S += H2('Live-Flugstatus')
 S += [P('Für Flüge mit Flugnummer fragt der Server ab 6 h vor Abflug bei <b>AeroDataBox</b> Verspätung, Terminal, Schalter, Gate und Kofferband ab. Unter dem Flug steht „Live: +45 min, Abflug 10:25 · Stand 07:42 (AeroDataBox)“, rot ab 15 Minuten Verspätung. Neue Angaben trägt der Server in den Flug ein; alle Mitreisenden bekommen dann die Mitteilung „… Laut Live-Flugstatus“. Verspätungen ab 15 min, Annullierung und Umleitung kommen als eigene Mitteilung. Die geplanten Zeiten bleiben stehen.')]
@@ -507,6 +507,7 @@ S += TBL([['Version', 'Neu'],
           ['1.1.0', 'Buchungsmails: eigenes Postfach, KI ordnet der passenden Reise zu, sonst Posteingang'],
           ['1.2.0', 'Teilen ohne Reise („Automatisch zuordnen“) wie eine Buchungsmail; IPA-Tool zeigt die Gerätekennung (--udid)'],
           ['1.2.1', 'Als Anhang weitergeleitete Buchungsmails (.eml) werden mitgelesen'],
+          ['1.3.0', 'Vergangene Reisen automatisch ins Archiv (je Person abschaltbar)'],
           ['iPhone-App 0.1 – 1.0', 'Lesen und offline, Widget, Push, Erinnerungen am Ort, Bearbeiten, Dokumente und Teilen-Menü, KI-Funktionen, alle Einstellungen, Losgeh-Erinnerung, Sperrbildschirm, Systemstatus und Export']], [3.2, 12.8])
 S += [CondPageBreak(6 * cm), Paragraph('<b>Geplant</b>', body)]
 S += TBL([['Geplant', 'Hinweis'],

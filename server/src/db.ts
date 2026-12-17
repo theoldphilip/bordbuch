@@ -266,6 +266,9 @@ const migrations: string[] = [
   `
   ALTER TABLE mail_inbox ADD COLUMN source TEXT NOT NULL DEFAULT 'mail';
   `,
+  `
+  ALTER TABLE trip_members ADD COLUMN auto_archived_at TEXT;
+  `,
 ];
 
 export function openDb(file: string): DB {

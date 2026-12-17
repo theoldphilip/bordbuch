@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 17.12.2026, App-Version 1.2.1, Datenbank-Stand 17, 244 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 17.12.2026, App-Version 1.3.0, Datenbank-Stand 18, 250 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -190,7 +190,9 @@ Postfach bei mailbox.org (eingerichtet 17.12.2026). · **1.2.0** `POST /mail/inb
 `mailin.ts`, Spalte `mail_inbox.source`), IPA-Tool `--udid`. iOS-Aufträge: 1.1.0 (Posteingang), 1.2.0 (Teilen automatisch), **1.3.0 eigene
 iPad-Version** (Philips Entscheidung 17.12.2026; iPad registriert, Profile mit 4 Geräten); alle drei vom Mac geliefert. · **1.2.1** Als
 Anhang weitergeleitete Mails (`.eml`) werden geöffnet (`readParts` in `mailin.ts`). Normaler Weg laut Philip: Bestätigung kommt an die private
-Adresse und wird von Hand an das Postfach weitergeleitet.
+Adresse und wird von Hand an das Postfach weitergeleitet. iOS 1.3.1 behebt den nie geladenen Posteingang (leerer Abschnitt in `List`). · **1.3.0**
+Automatisch archivieren (Philips Wunsch „vergangene Reisen nerven“): Einstellung `autoArchive` (Standard an), `runAutoArchiveTick` in
+`routes/extras.ts`, Spalte `trip_members.auto_archived_at` (einmal je Mitglied; Zurückholen einer vergangenen Reise setzt sie, bleibt draußen).
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
 
@@ -278,5 +280,5 @@ nach 5 Minuten Verspätung nicht mehr gesendet.
 ## 10. Erste Schritte in einer neuen Sitzung
 
 1. `git pull`, diese Datei und `README.md` lesen, `git log --oneline -10` ansehen.
-2. `npm run install:all`, `cd server && npm test` (sollte 244 grün sein), `cd web && npm run build`.
-3. Philip begrüßen, kurz den Stand nennen (Server 1.2.1; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.
+2. `npm run install:all`, `cd server && npm test` (sollte 250 grün sein), `cd web && npm run build`.
+3. Philip begrüßen, kurz den Stand nennen (Server 1.3.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.
