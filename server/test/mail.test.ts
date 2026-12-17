@@ -394,3 +394,29 @@ describe('documents shared without a trip (iPhone share sheet, "automatically")'
     assert.equal(res.statusCode, 401);
   });
 });
+
+describe('mail forwarded as attachment (.eml)', () => {
+  test('the attached original counts: its sender, subject, text and PDF', async () => {
+    const original = mime({ from: 'Reederei <buchung@reederei.example>', subject: 'Ihre Buchungsbestätigung', body: 'SCHIFF 2027-06-01 Kabine 8123', pdf: true });
+    const b = 'OUTER7';
+    const outer = Buffer.from(
+      `From: Philip <philip@example.com>\r\nTo: reisen@example.org\r\nSubject: Fwd: Ihre Buchungsbestätigung\r\nDate: Wed, 16 Dec 2026 10:00:00 +0100\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary="${b}"\r\n\r\n` +
+        `--${b}\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nSiehe Anhang.\r\n` +
+        `--${b}\r\nContent-Type: message/rfc822; name="Buchung.eml"\r\nContent-Disposition: attachment; filename="Buchung.eml"\r\n\r\n${original.toString()}\r\n--${b}--\r\n`,
+    );
+    const m = await parseMail(outer);
+    assert.deepEqual(m.from, ['philip@example.com'], 'Absender bleibt der Weiterleitende');
+    assert.match(m.text, /Siehe Anhang\./);
+    assert.match(m.text, /----- Weitergeleitete Nachricht -----\nVon: .*buchung@reederei\.example/);
+    assert.match(m.text, /Betreff: Ihre Buchungsbestätigung/);
+    assert.match(m.text, /SCHIFF 2027-06-01 Kabine 8123/);
+    assert.deepEqual(m.attachments.map((a) => a.filename), ['buchung.pdf'], 'PDF aus der Originalmail, keine .eml-Datei');
+    assert.equal(m.attachments[0]!.data.toString(), '%PDF-1.4 test');
+  });
+
+  test('a mail forwarded inline keeps working as before', async () => {
+    const m = await parseMail(mime({ from: 'philip@example.com', subject: 'WG: Buchung', body: '-------- Weitergeleitete Nachricht --------\nVon: buchung@reederei.example\nSCHIFF 2027-06-01', pdf: true }));
+    assert.match(m.text, /SCHIFF 2027-06-01/);
+    assert.deepEqual(m.attachments.map((a) => a.filename), ['buchung.pdf']);
+  });
+});

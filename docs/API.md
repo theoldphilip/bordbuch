@@ -422,7 +422,8 @@ Protokolls seit dem Start (nur im Speicher).
 
 Ein eigenes Postfach (IMAP), an das die Familie Buchungsbestätigungen weiterleitet. Der Server ruft es alle 3 Minuten ab (höchstens 10 Mails je
 Runde). Gelesen werden nur Mails, deren Absender ein Mitglied unter `mailAddresses` eingetragen hat; andere werden nur als gelesen markiert.
-Aus jeder Mail entsteht `Betreff.txt` (Betreff, Datum, Text; HTML wird zu Text) plus PDF- und Bild-Anhänge. Die KI liest alles zusammen ohne
+Aus jeder Mail entsteht `Betreff.txt` (Betreff, Datum, Text; HTML wird zu Text) plus PDF- und Bild-Anhänge. Eine als Anhang
+weitergeleitete Mail (`message/rfc822`, `.eml`) wird geöffnet: ihr Absender, Betreff, Text und Anhänge zählen mit (seit 1.2.1). Die KI liest alles zusammen ohne
 Reisebezug. Passt genau eine Reise des Absenders (Rolle owner/editor, nicht archiviert; Daten ±2 Tage, bei mehreren entscheidet das Schiff),
 landen die Dateien dort als Dokumentgruppe (Mailtext führt, Analyse `done`) und es kommt die Mitteilung „📧 Buchungsmail gelesen: Reise“ mit
 `documentId`. Sonst wartet die Mail im Posteingang des Absenders („📥 Buchungsmail im Posteingang“, `url` `/`). Ohne KI immer Posteingang.

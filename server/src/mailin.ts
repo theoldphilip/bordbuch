@@ -130,10 +130,38 @@ const htmlToText = (html: string) =>
     .replace(/\n\s*\n+/g, '\n\n')
     .trim();
 
-export async function parseMail(source: Buffer): Promise<ParsedMail> {
+type Attachment = ParsedMail['attachments'][number];
+
+const isMessage = (mime: string, filename: string) => /^message\/rfc822$/i.test(mime) || /\.eml$/i.test(filename);
+
+/**
+ * Body text and readable attachments of one mail. A mail forwarded "as attachment" (message/rfc822, .eml) is opened:
+ * its sender, subject, text and attachments count as part of this mail (up to 3 levels deep).
+ */
+async function readParts(source: Buffer, depth: number): Promise<{ m: Awaited<ReturnType<typeof simpleParser>>; body: string; attachments: Attachment[] }> {
   const m = await simpleParser(source);
+  let body = (m.text && m.text.trim()) || (typeof m.html === 'string' ? htmlToText(m.html) : '');
+  const attachments: Attachment[] = [];
+  for (const a of m.attachments ?? []) {
+    const filename = (a.filename ?? 'Anhang').slice(0, 200);
+    const mime = a.contentType || 'application/octet-stream';
+    if (isMessage(mime, filename) && depth < 3) {
+      const inner = await readParts(a.content as Buffer, depth + 1);
+      const from = (Array.isArray(inner.m.from) ? inner.m.from : inner.m.from ? [inner.m.from] : []).map((f) => f.text).join(', ');
+      body += `\n\n----- Weitergeleitete Nachricht -----\nVon: ${from}\nBetreff: ${inner.m.subject ?? ''}\nDatum: ${inner.m.date?.toISOString().slice(0, 10) ?? ''}\n\n${inner.body}`;
+      attachments.push(...inner.attachments);
+      continue;
+    }
+    if (a.contentDisposition === 'inline' && !/pdf/i.test(mime)) continue;
+    const kind = classifyFile(mime, filename);
+    if (kind && kind !== 'text') attachments.push({ filename, mime, data: a.content as Buffer });
+  }
+  return { m, body, attachments };
+}
+
+export async function parseMail(source: Buffer): Promise<ParsedMail> {
+  const { m, body, attachments } = await readParts(source, 0);
   const from = (Array.isArray(m.from) ? m.from : m.from ? [m.from] : []).flatMap((a) => a.value.map((v: { address?: string }) => (v.address ?? '').toLowerCase())).filter(Boolean);
-  const body = (m.text && m.text.trim()) || (typeof m.html === 'string' ? htmlToText(m.html) : '');
   const subject = (m.subject ?? '(ohne Betreff)').slice(0, 200);
   const date = (m.date ?? new Date()).toISOString();
   return {
@@ -141,10 +169,7 @@ export async function parseMail(source: Buffer): Promise<ParsedMail> {
     subject,
     date,
     text: `Betreff: ${subject}\nDatum: ${date.slice(0, 10)}\n\n${body}`.slice(0, MAX_TEXT_CHARS),
-    attachments: (m.attachments ?? [])
-      .filter((a) => a.contentDisposition !== 'inline' || /pdf/i.test(a.contentType))
-      .map((a) => ({ filename: (a.filename ?? 'Anhang').slice(0, 200), mime: a.contentType || 'application/octet-stream', data: a.content as Buffer }))
-      .filter((a) => classifyFile(a.mime, a.filename) && classifyFile(a.mime, a.filename) !== 'text'),
+    attachments,
   };
 }
 
