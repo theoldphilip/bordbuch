@@ -137,6 +137,9 @@ struct AccountSettingsView: View {
     @State private var loggingOut = false
     @State private var mailInfo: MailInfo?
     @State private var mailAddresses: [String] = []
+    /// nil = noch nicht geladen oder Fehler: Abschnitt ausgeblendet. Geladen wird hier, nicht im Abschnitt (Lehre aus 1.3.1).
+    @State private var autoArchive: Bool?
+    @State private var autoArchiveError: String?
 
     var body: some View {
         Form {
@@ -154,6 +157,16 @@ struct AccountSettingsView: View {
                 Text("Eine andere Adresse gibst du nach dem Abmelden bei der Anmeldung ein.").font(.footnote).foregroundStyle(.secondary)
             }
             MailAddressesSection(info: mailInfo, addresses: $mailAddresses)
+            if let on = autoArchive {
+                Section {
+                    Toggle(AutoArchive.title, isOn: Binding(get: { on }, set: { v in Task { await setAutoArchive(v) } }))
+                    if let autoArchiveError { NoticeRow(ok: false, text: autoArchiveError) }
+                } header: {
+                    Text("Vergangene Reisen")
+                } footer: {
+                    Text(AutoArchive.note)
+                }
+            }
             ExportSection()
             Section {
                 Button(role: .destructive) {
@@ -177,6 +190,22 @@ struct AccountSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if displayName.isEmpty { displayName = session.displayName } }
         .task { (mailInfo, mailAddresses) = await MailAddressesSection.load(session) }
+        .task {
+            if let s = try? await session.call({ try await $0.settings() }) { autoArchive = AutoArchive.isOn(s) }
+        }
+    }
+
+    /// Sofort umstellen, nur `autoArchive` senden; bei Fehler zurück und Servertext zeigen (wie Profile.tsx).
+    private func setAutoArchive(_ on: Bool) async {
+        autoArchive = on
+        autoArchiveError = nil
+        do {
+            let s = try await session.call { try await $0.patchSettings(AutoArchive.body(on)) }
+            autoArchive = AutoArchive.isOn(s)
+        } catch {
+            autoArchive = !on
+            autoArchiveError = SaveError.text(error)
+        }
     }
 
     private func save() async {

@@ -228,6 +228,8 @@ nonisolated struct UserSettings: Decodable {
     let notifications: NotificationPrefs
     /// Eigene Adressen für Buchungsmails (Server 1.1.0).
     var mailAddresses: [String]? = nil
+    /// Vergangene Reisen automatisch archivieren (Server 1.3.0); fehlt = an.
+    var autoArchive: Bool? = nil
 }
 
 enum PaceLogic {

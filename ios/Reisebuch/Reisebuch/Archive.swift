@@ -93,6 +93,25 @@ extension APIClient {
     }
 }
 
+/// Automatisch archivieren (Auftrag 1.4.0, Server 1.3.0, wie `AutoArchive` in Profile.tsx). Der Server archiviert selbst; die App zeigt
+/// die Einstellung und räumt Offline-Dateien neu archivierter Reisen weg.
+nonisolated enum AutoArchive {
+    static let title = "Automatisch ins Archiv, am Tag nach dem letzten Reisetag"
+    static let note = "Nur für dich; Mitreisende entscheiden selbst. Im Archiv bleibt alles erhalten (Kosten nachtragen, Rückblick). Holst du eine Reise zurück, bleibt sie draußen."
+
+    /// Fehlt der Wert (älterer Server), gilt an.
+    static func isOn(_ s: UserSettings) -> Bool { s.autoArchive ?? true }
+
+    /// `PATCH /me/settings` nur mit `autoArchive`.
+    static func body(_ on: Bool) -> [String: JSONValue] { ["autoArchive": .bool(on)] }
+
+    /// Reisen, die in der alten Liste nicht archiviert waren und in der neuen archiviert sind (nur deren Dateien löschen).
+    static func newlyArchived(old: [TripSummary], new: [TripSummary]) -> [String] {
+        let wasActive = Set(old.filter { !TripArchive.isArchived($0) }.map(\.id))
+        return new.filter { TripArchive.isArchived($0) && wasActive.contains($0.id) }.map(\.id)
+    }
+}
+
 extension AppSession {
     /// Archivieren bzw. zurückholen; beim Archivieren alle Dateien dieser Reisen vom Gerät löschen. Danach Liste neu laden.
     func archive(_ tripIds: [String], _ archived: Bool) async throws {

@@ -265,3 +265,7 @@ an. Ebenso behoben: „Bereit für die Reise?“ (lädt `TripTimelineView`) und 
 Abschnitt in `List`/`Form`, der anfangs nichts zeigt, wird nicht aufgebaut; ein `.task`/`.onAppear` daran läuft nie. Laden immer in der
 umgebenden Ansicht oder an einer Ansicht, die von Anfang an etwas zeigt. Texte „auf diesem iPad/iPhone“ über `DeviceInfo.deviceName`.
 Tests `InboxReloadTests.swift`.
+
+**Neu in 1.4.0** (Build 21, Auftrag in `ios/Auftraege/AUFTRAG-1.4.0.md`, Server 1.3.0): vergangene Reisen archiviert der Server selbst. `AutoArchive`
+in `Archive.swift` (`isOn`: fehlt = an, `body` nur `autoArchive`, `newlyArchived` alter gegen neuer Liste). Schalter unter Konto → „Vergangene
+Reisen“ (geladen in `AccountSettingsView`). `AppSession.fetchTrips` löscht Offline-Dateien neu archivierter Reisen. Tests `AutoArchiveTests.swift`.

@@ -1,7 +1,7 @@
 # STAND (iOS), 17.12.2026
 
-Auftrag: `ios/AUFTRAG-1.3.1.md` (1.3.1, Build 20, Posteingang wird nie geladen), erledigt und nach `ios/Auftraege/` verschoben. Rückgabe zu 1.3.0
-steht in der Git-Historie dieser Datei (Commit `cdef345`).
+Auftrag: `ios/AUFTRAG-1.4.0.md` (1.4.0, Build 21, vergangene Reisen automatisch archivieren), erledigt und nach `ios/Auftraege/` verschoben.
+Rückgabe zu 1.3.1 steht in der Git-Historie dieser Datei (Commit `3d890df`).
 
 ## Trennungsprüfung (Ausgabe der Befehle, gekürzt)
 ```
@@ -14,54 +14,43 @@ git ls-files | grep -ci gym    -> 0
 Ergebnis: bestanden. `git config user.email` → `noreply@anthropic.com`.
 
 ## Was ich getan habe
-- Version 1.3.1 / Build 20 in allen 10 Vorkommen je Schlüssel.
-- **Teil A:** Befund bestätigt: `MailInboxSection` lud in `.task(id:)` an einer `Group`, die bei leerem Posteingang nichts enthält; in der `List`
-  wird sie dann nicht aufgebaut, `.task` lief nie. Jetzt lädt `TripListView` den Posteingang selbst (`@State inbox`, `loadInbox()`): beim ersten
-  Erscheinen, beim Herunterziehen und ⌘R, bei der Mitteilung mit `url` "/", beim Wechsel in den Vordergrund (`scenePhase == .active`), beim
-  Zurückkehren aus einer Reise und nach Zuordnen/Neue Reise/Löschen. Die Entscheidung steht als reine Funktion `InboxReload.reloads` in `Mail.swift`.
-  `MailInboxSection` bekommt die Mails und einen Rückruf und zeigt nur an. Offline/Fehler: leer, kein Text. Die linke Spalte auf dem iPad nutzt
-  dieselben `listRows`.
-- **Gleiches Muster an weiteren Stellen gesucht** (alle `.task`/`.onAppear` im App- und Erweiterungs-Code durchgesehen):
-  - `ReadinessSection` („Bereit für die Reise?“, `TripExtrasViews.swift`): `.task` an einer anfangs leeren `Group` im Ablauf. **Lud nie, behoben:**
-    `TripTimelineView` lädt `readiness` (vor Beginn, nicht im Archiv, neu bei geänderter Reise), der Abschnitt zeigt nur an.
-  - `MailAddressesSection` („Buchungsmails weiterleiten“ unter Konto, `Mail.swift`): `.task` an einer anfangs leeren `Group` in der `Form`. **Lud nie,
-    behoben:** `AccountSettingsView` lädt über `MailAddressesSection.load`.
-  - `AIUsageSection` (`AISettingsView.swift`): hatte schon eine leere Trägerzeile (`Color.clear … .task`), lädt; unverändert.
-  - Alle übrigen Stellen hängen an `List`/`Form`/`NavigationStack` selbst oder an Ansichten, die von Anfang an etwas zeigen (meist `ProgressView`): unkritisch.
-- **Teil B:** `DeviceInfo.deviceName(isPad:)` und daraus die drei Texte „Losgehen (auf diesem iPad)“, „Am Ort (auf diesem iPad)“, „Alle
-  Offline-Dokumente auf diesem iPad löschen? …“; auf dem iPhone wie bisher.
-- **Teil C:** „Über Reisebuch“ zeigt App 1.3.1 (Build 20) und Server-Version (aus der Bundle-Version, keine Änderung nötig).
+- Version 1.4.0 / Build 21 in allen 10 Vorkommen je Schlüssel.
+- **Teil A:** `UserSettings.autoArchive` (optional). `AutoArchive` in `Archive.swift` (rein): `isOn` (fehlt = an), `body` (PATCH nur mit
+  `autoArchive`), Titel und Satz wie `Profile.tsx`. Einstellungen → Konto: Abschnitt „Vergangene Reisen“ mit Schalter und Satz. Geladen in
+  `AccountSettingsView` selbst (nicht im Abschnitt, Lehre aus 1.3.1); offline/Fehler beim Laden: Abschnitt ausgeblendet. Umschalten sofort, bei
+  Fehler zurück und Servertext.
+- **Teil B:** `AppSession.fetchTrips` vergleicht die alte gespeicherte mit der neuen Liste (`AutoArchive.newlyArchived`) und löscht für neu
+  archivierte Reisen die Offline-Dateien wie beim Archivieren von Hand (`ResponseCache.removeTrip`, `offlineDocs.removeTrip`). Liste, Widget und
+  Erinnerungen folgen schon `archived`/`TripArchive.isActive`. Zurückholen unverändert (`DELETE /trips/:id/archive`).
+- **Teil C:** „Über Reisebuch“ zeigt App 1.4.0 (Build 21) und Server-Version (aus der Bundle-Version).
 
 ## Build-Ergebnis
 - Grün für alle Targets (sauberer Build und Archiv), keine Warnungen; nur die bekannte Meldung `appintentsmetadataprocessor`.
-- Unit-Tests **130/130** grün (2 neue in `ReisebuchTests/InboxReloadTests.swift`). Gegenprobe: „Reise geöffnet“ lädt doch neu, Gerätename immer
-  iPhone → beide Tests rot, danach zurück und grün.
+- Unit-Tests **133/133** grün (3 neue in `ReisebuchTests/AutoArchiveTests.swift`). Gegenprobe: fehlender Wert = aus, PATCH-Body mit zusätzlichem
+  Feld, „neu archiviert“ ohne Vergleich mit der alten Liste → alle drei Tests rot, danach zurück und grün.
 
 ## IPA
-- `ios/Installation/1.3.1-b20/Reisebuch-1.3.1-b20.ipa`, 2 179 154 Bytes, App, Widget und Erweiterung je 1.3.1 (20), `UIDeviceFamily` 1, 2.
-- SHA256: `bbfd6085e9abb8e8c5b41b3dddc079760e0451a52366d51fa2ba30481c261625`
+- `ios/Installation/1.4.0-b21/Reisebuch-1.4.0-b21.ipa`, 2 181 856 Bytes, App, Widget und Erweiterung je 1.4.0 (21).
+- SHA256: `150c89c032214383d0fae00300137411e8b5e05ab9ed6a2919db192e02c64ee3`
 - Profile: alle drei mit **4 Geräten**, **gültig bis 01.11.2027**. App mit `aps-environment` = `production`, App Group nur
   `group.de.theoldphilip.Reisebuch`. `project.pbxproj` nach Archiv und Export nur mit der Version geändert.
-- Im Ordner 1.2.0-b18, 1.3.0-b19, 1.3.1-b20; 1.1.0-b17 entfernt.
+- Im Ordner 1.3.0-b19, 1.3.1-b20, 1.4.0-b21; 1.2.0-b18 entfernt.
 
 ## Geänderte Dateien
-- Neu: `ReisebuchTests/InboxReloadTests.swift`
-- Geändert: `Mail.swift`, `TripListView.swift`, `TripExtrasViews.swift`, `TripTimelineView.swift`, `SettingsView.swift`, `iPad.swift`,
-  `project.pbxproj`, `ios/Installation/`, `ios/STAND.md`, `ios/CLAUDE.md`
+- Neu: `ReisebuchTests/AutoArchiveTests.swift`
+- Geändert: `Archive.swift`, `AppSession.swift`, `SettingsLogic.swift`, `SettingsView.swift`, `project.pbxproj`, `ios/Installation/`,
+  `ios/STAND.md`, `ios/CLAUDE.md`
 
 ## Commits (Hashes)
-- folgende: iOS 1.3.1 (20): Posteingang lädt; IPA
+- folgende: iOS 1.4.0 (21): automatisch archivieren; IPA
 
 ## Offene Fragen an den Architekten
 - Keine.
 
 ## Was Philip testen soll
-Auf dem iPhone:
-1. App öffnen: oben „📥 Posteingang (1)“ mit der Testmail „Buchungsbestätigung Hotel Seeblick“.
-2. „+ Neue Reise“ an der Mail → Reise öffnet sich mit dem Prüfdialog; der Posteingang ist danach leer und verschwindet.
-3. Mitteilung „📥 Buchungsmail im Posteingang“ antippen → Liste mit Posteingang.
-4. Neu: Bei einer kommenden Reise steht oben im Ablauf „Bereit für die Reise?“ (vorher nie sichtbar).
-5. Neu: Einstellungen → Konto zeigt „Buchungsmails weiterleiten“ mit der Weiterleitungsadresse und den eigenen Adressen (vorher nie sichtbar).
-
-Auf dem iPad: Posteingang links über den Reisen ebenso. Einstellungen → Erinnerungen: „Losgehen (auf diesem iPad)“, „Am Ort (auf diesem iPad)“;
-Dieses Gerät → Offline-Dokumente löschen fragt „… auf diesem iPad …“. Einstellungen → „Über Reisebuch“: App 1.3.1 (Build 20).
+1. Einstellungen → Konto: Abschnitt „Vergangene Reisen“, Schalter sichtbar und an. Aus- und wieder einschalten, Konto verlassen und neu öffnen:
+   der Wert bleibt.
+2. Am Tag nach dem letzten Reisetag einer Reise: Liste herunterziehen bzw. App öffnen → die Reise steht im Bereich „Archiv“.
+3. Im Archiv „Zurückholen“: die Reise steht wieder oben bzw. unter „Vergangen“ und wandert nicht erneut ins Archiv.
+4. Einstellungen → „Über Reisebuch“: App 1.4.0 (Build 21).
+Server 1.3.0 muss eingespielt sein (sonst fehlt `autoArchive`, der Schalter zeigt „an“, archiviert wird nichts).

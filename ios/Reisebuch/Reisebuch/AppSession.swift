@@ -189,7 +189,13 @@ final class AppSession {
     /// Lädt die Reiseliste vom Server, speichert sie und räumt Abläufe gelöschter Reisen weg.
     func fetchTrips() async throws -> [TripSummary] {
         let result = try await call { try await $0.tripsRaw() }
+        let previous = cachedTrips()?.value ?? []
         ResponseCache.save(result.data, as: ResponseCache.tripsFile)
+        // Vom Server automatisch archiviert (1.4.0): Dateien wie beim Archivieren von Hand löschen.
+        for id in AutoArchive.newlyArchived(old: previous, new: result.trips) {
+            ResponseCache.removeTrip(id)
+            offlineDocs.removeTrip(id)
+        }
         // Archivierte Reisen werden nicht offline gehalten (0.12.0).
         ResponseCache.pruneTimelines(keeping: result.trips.filter { !TripArchive.isArchived($0) }.map(\.id))
         tripsVersion += 1
