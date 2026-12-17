@@ -22,7 +22,7 @@ Fachbegriffe, Code und Fehlermeldungen bleiben im Original. Kurz und sachlich, k
 ## Worum es geht
 **Reisebuch** ist ein selbst betriebener Reiseplaner für Philips Familie (Kreuzfahrten mit An- und Abreise, Städtetrips, Rundreisen). Es läuft
 als Docker-Container auf Philips Synology und ist nur im Heimnetz oder über WireGuard-VPN erreichbar. Heute gibt es eine Web-App (PWA). Diese
-native iPhone-App nutzt **dieselbe REST-API**. Sie wird **nie veröffentlicht** (kein App Store). Nur iPhone, vorerst **keine Watch**.
+native iPhone-App nutzt **dieselbe REST-API**. Sie wird **nie veröffentlicht** (kein App Store). iPhone und iPad (eine App, seit 1.3.0), **keine Watch**, keine Mac-Version.
 
 Geplante Etappen (jede Etappe ein oder mehrere Aufträge):
 1. **Lesen und Unterwegs:** Anmeldung, Reisen, Ablauf mit Puffer-Hinweisen, Gate/Schalter/Gleis, Zusatzinfos mit Anrufen, später offline lesbar.
@@ -249,3 +249,12 @@ im Formular). Mitteilung mit `url` "/" → `AppSession.openListRequest`. Systems
 und geteilter Text/Link in einem `POST /mail/inbox?background=1` (`InboxUpload` in `DocumentLogic.swift`, `APIClient.uploadInbox`, höchstens 10
 Dateien). Letzte Wahl in der App Group unter `share_last_choice` (`ShareChoice`). Links aus dem Teilen-Menü werden als Text gelesen. Posteingang
 mit 📎/📧 nach `source`. Profile seit 17.12.2026 mit 4 Geräten (iPad). Tests `ShareInboxTests.swift`.
+
+**Neu in 1.3.0** (Build 19, Auftrag in `ios/Auftraege/AUFTRAG-1.3.0.md`): eigene iPad-Version. `TARGETED_DEVICE_FAMILY = "1,2"` in allen 10
+Vorkommen, iPad alle Ausrichtungen, kein `UIRequiresFullScreen`. `iPad.swift`: `LayoutLogic` (zweispaltig nur bei `.regular`, Vorwahl laufend vor
+kommend, lesbare Breite 700 pt über `.readableWidth()`, Reiter per Kürzel), `CallLogic`/`PhoneLink` (ohne Telefon Nummer kopieren; Info.plist
+`LSApplicationQueriesSchemes` `tel`), `DropUpload`/`.acceptsDrops` (Liste = `/mail/inbox`, Reise = Upload), `DeviceInfo`. Reiseliste und
+Einstellungen bei großer Breite `NavigationSplitView`, Eintragsdetail dann als Formblatt; Kontextmenüs an Reise und Eintrag. Kürzel als
+`ReisebuchCommands` (Zähler in `AppSession`). Push-Name „iPad-App“ (`PushLogic.deviceName`), Sperrbildschirm auf dem iPad nur mit erlaubten
+Live-Aktivitäten, Widget `.systemLarge` nur auf dem iPad (`WidgetAuswahl.gross`, höchstens 6). Hinweis: Bei sehr langen `body`-Ketten bricht der
+Compiler ab („unable to type-check“), dann in Funktionen aufteilen. Tests `iPadTests.swift`.

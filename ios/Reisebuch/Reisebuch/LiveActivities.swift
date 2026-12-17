@@ -59,7 +59,8 @@ final class LiveActivityController {
     func startObserving(pushOn: Bool) {
         guard session.isLoggedIn, pushOn else { return }
         for activity in Activity<ReisebuchActivityAttributes>.activities { observe(activity) }
-        guard !observingStart else { return }
+        // Ohne erlaubte Live-Aktivitäten (z. B. iPad mit ausgeschalteter Erlaubnis) kein Push-to-start-Token melden.
+        guard !observingStart, Self.activitiesEnabled else { return }
         observingStart = true
         Task {
             for await data in Activity<ReisebuchActivityAttributes>.pushToStartTokenUpdates {

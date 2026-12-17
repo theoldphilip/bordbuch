@@ -118,7 +118,7 @@ struct ItemDetailView: View {
                     ForEach(details, id: \.0) { key, value in
                         if Labels.isPhoneDetail(key), let url = Fmt.telURL(value) {
                             LabeledContent(Labels.detailKey(key)) {
-                                Link(value, destination: url)
+                                PhoneLink(number: value, url: url) { Text(value) }
                             }
                         } else {
                             LabeledContent(Labels.detailKey(key)) {
@@ -396,7 +396,7 @@ private struct InfoRow: View {
         switch info.kind {
         case "phone", "emergency":
             if let url = Fmt.telURL(info.value) {
-                Link(destination: url) { Label(info.value, systemImage: "phone.fill") }
+                PhoneLink(number: info.value, url: url) { Label(info.value, systemImage: "phone.fill") }
             } else {
                 Text(info.value)
             }

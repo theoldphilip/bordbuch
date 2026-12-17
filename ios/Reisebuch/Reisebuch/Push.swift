@@ -16,6 +16,11 @@ import UserNotifications
 
 /// Reine Hilfsfunktionen, getestet in PushTests.
 enum PushLogic {
+    /// Gerätename beim Anmelden für Mitteilungen (1.3.0: das iPad meldet sich als „iPad-App“).
+    static func deviceName(isPad: Bool) -> String {
+        isPad ? "iPad-App" : "iPhone-App"
+    }
+
     /// Geräte-Token als Hex-Text, klein geschrieben.
     static func hexToken(_ data: Data) -> String {
         data.map { String(format: "%02x", $0) }.joined()
@@ -141,7 +146,8 @@ final class PushController {
     private func send(token: String) async {
         guard session.isLoggedIn, isOn else { busy = false; return }
         do {
-            try await session.call { try await $0.registerAPNs(token: token) }
+            let name = PushLogic.deviceName(isPad: DeviceInfo.isPad)
+            try await session.call { try await $0.registerAPNs(token: token, deviceName: name) }
             if let old = lastToken, old != token {
                 _ = try? await session.call { try await $0.unregisterAPNs(token: old) }
             }

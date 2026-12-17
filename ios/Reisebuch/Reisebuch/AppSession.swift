@@ -77,6 +77,12 @@ final class AppSession {
     var openSettingsRequest = 0
     /// Mitteilung mit `url` "/": zur Reiseliste zurück (Posteingang).
     var openListRequest = 0
+    /// Tastaturkürzel (1.3.0): ⌘N neue Reise, ⌘F Suche, ⌘R neu laden, ⌘1 … ⌘5 Reiter (Nummer in `tabShortcut`).
+    var newTripRequest = 0
+    var searchRequest = 0
+    var reloadRequest = 0
+    var tabShortcut = 0
+    var tabShortcutRequest = 0
     var pendingSettingsSection: SettingsSection?
     /// Dokument, dessen Vorschläge geöffnet werden sollen (Antippen der Mitteilung „Dokument gelesen“).
     var pendingDocumentId: String?

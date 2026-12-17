@@ -48,7 +48,13 @@ struct ReisebuchWidget: Widget {
         }
         .configurationDisplayName("Nächster Termin")
         .description("Der aktuelle oder nächste Termin deiner Reisen mit Gate, Schalter oder Gleis.")
-        .supportedFamilies([.accessoryRectangular, .accessoryInline, .systemSmall, .systemMedium])
+        .supportedFamilies(Self.families)
+    }
+
+    /// Auf dem iPad zusätzlich groß (1.3.0) mit den nächsten Terminen.
+    static var families: [WidgetFamily] {
+        let base: [WidgetFamily] = [.accessoryRectangular, .accessoryInline, .systemSmall, .systemMedium]
+        return UIDevice.current.userInterfaceIdiom == .pad ? base + [.systemLarge] : base
     }
 }
 
@@ -79,6 +85,7 @@ struct TerminWidgetView: View {
         case .accessoryInline: inline
         case .accessoryRectangular: rectangular
         case .systemMedium: medium
+        case .systemLarge: large
         default: small
         }
     }
@@ -154,6 +161,39 @@ struct TerminWidgetView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
+    // Home-Bildschirm, groß (iPad): bis zu 6 Termine, jeder öffnet seine Reise.
+    private var large: some View {
+        let termine = WidgetAuswahl.gross(entry.stand?.termine ?? [], now: entry.date)
+        return VStack(alignment: .leading, spacing: 6) {
+            kopf(termine.first)
+            if termine.isEmpty {
+                leer
+            }
+            ForEach(Array(termine.enumerated()), id: \.offset) { i, t in
+                if i > 0 { Divider() }
+                Link(destination: Self.tripURL(t.reiseId)) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 4) {
+                            Text(WidgetAuswahl.zeitText(t, now: entry.date)).font(.subheadline.bold().monospacedDigit())
+                            if let live = t.live { Text(live).font(.caption.bold()).foregroundStyle(.red) }
+                            Spacer(minLength: 0)
+                            Text(t.reise).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Text("\(t.symbol) \(t.titel)").font(.subheadline).lineLimit(1)
+                        if let ort = t.ort { Text(ort).font(.caption.bold()).lineLimit(1) }
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    static func tripURL(_ id: String) -> URL {
+        let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? id
+        return URL(string: "reisebuch://trip/\(encoded)") ?? URL(string: "reisebuch://")!
+    }
+
     /// Kopfzeile: Kompass klein und, falls Platz, der Reisetitel.
     private func kopf(_ t: WidgetTermin?) -> some View {
         HStack(spacing: 4) {
@@ -227,6 +267,12 @@ enum WidgetBeispiel {
 }
 
 #Preview("Mittel", as: .systemMedium) {
+    ReisebuchWidget()
+} timeline: {
+    TerminEntry(date: .now, stand: WidgetBeispiel.stand(now: .now))
+}
+
+#Preview("Groß", as: .systemLarge) {
     ReisebuchWidget()
 } timeline: {
     TerminEntry(date: .now, stand: WidgetBeispiel.stand(now: .now))

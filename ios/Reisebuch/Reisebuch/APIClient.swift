@@ -284,10 +284,10 @@ nonisolated struct APIClient {
         try await send("GET", "/api/push/apns")
     }
 
-    /// Meldet dieses iPhone an. Bewusst fester Gerätename statt des iOS-Namens (der enthält oft einen Personennamen).
-    func registerAPNs(token: String) async throws {
+    /// Meldet dieses Gerät an. Bewusst fester Gerätename („iPhone-App“/„iPad-App“) statt des iOS-Namens (der enthält oft einen Personennamen).
+    func registerAPNs(token: String, deviceName: String) async throws {
         struct Body: Encodable { let token: String; let deviceName: String }
-        let _: EmptyResponse = try await send("POST", "/api/push/apns", body: Body(token: token, deviceName: "iPhone-App"))
+        let _: EmptyResponse = try await send("POST", "/api/push/apns", body: Body(token: token, deviceName: deviceName))
     }
 
     func unregisterAPNs(token: String) async throws {

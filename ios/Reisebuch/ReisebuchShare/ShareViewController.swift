@@ -17,6 +17,11 @@ final class ShareViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        // iPad (1.3.0): als Formblatt, Inhalt wie auf dem iPhone.
+        if traitCollection.userInterfaceIdiom == .pad {
+            modalPresentationStyle = .formSheet
+            preferredContentSize = CGSize(width: 540, height: 620)
+        }
         let host = UIHostingController(rootView: ShareView(model: model))
         addChild(host)
         host.view.translatesAutoresizingMaskIntoConstraints = false

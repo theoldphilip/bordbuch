@@ -84,6 +84,14 @@ nonisolated enum WidgetAuswahl {
         return (offen.first, offen.dropFirst().first)
     }
 
+    /// Großes Widget (iPad, 1.3.0): die nächsten offenen Termine, höchstens 6.
+    static let grossMax = 6
+
+    static func gross(_ termine: [WidgetTermin], now: Date) -> [WidgetTermin] {
+        let nowMs = WidgetTermin.ms(now)
+        return Array(termine.filter { $0.ende >= nowMs }.prefix(grossMax))
+    }
+
     /// Läuft der Termin schon? Nur, wenn er eine Dauer hat (Zeitpunkte wie „Alle an Bord“ laufen nie).
     static func laeuft(_ t: WidgetTermin, now: Date) -> Bool {
         let nowMs = WidgetTermin.ms(now)

@@ -5,6 +5,7 @@
 //  Einstellungen wie in der Web-App (Auftrag 0.9.0, Settings.tsx): Liste der Bereiche mit Symbol, Titel und Untertitel, je Bereich
 //  eine Seite. Konto, Persönlicher Zeitbedarf, Erinnerungen (Server-Einstellungen, Push auf diesem iPhone, Erinnerungen am Ort, Geräte),
 //  Dieses Gerät (Erlaubnisse, Offline-Daten, Zertifikat), Familie (nur Admin), KI und Dokumente, Über Reisebuch.
+//  Bei großer Breite (iPad, 1.3.0) zweispaltig: Bereiche links, Seite rechts.
 //
 
 import AVFoundation
@@ -18,47 +19,73 @@ struct SettingsView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var path: [SettingsSection] = []
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// iPad: gewählter Bereich rechts.
+    @State private var selected: SettingsSection? = .account
+
+    private var split: Bool { LayoutLogic.split(sizeClass) }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                if case .missingEntitlement = session.keychainMigration {
-                    Section {
-                        Text("Teilen-Erweiterung: Die Anmeldung ließ sich nicht freigeben (Schlüsselbund-Gruppe fehlt, -34018).")
-                            .font(.footnote).foregroundStyle(.red)
+        if split {
+            NavigationSplitView {
+                decorated(List(selection: $selected) { rows })
+            } detail: {
+                NavigationStack {
+                    if let s = selected {
+                        page(s).readableWidth()
+                    } else {
+                        ContentUnavailableView("Bereich links wählen", systemImage: "gearshape")
                     }
-                } else if case let .failed(status) = session.keychainMigration {
-                    Section {
-                        Text("Teilen-Erweiterung: Die Anmeldung ließ sich nicht freigeben (Fehler \(status)).")
-                            .font(.footnote).foregroundStyle(.red)
-                    }
-                }
-                Section {
-                    ForEach(SettingsSection.visible(isAdmin: session.isAdmin)) { s in
-                        NavigationLink(value: s) {
-                            HStack(spacing: 12) {
-                                Text(s.icon).font(.title3)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(s.title)
-                                    Text(s == .about ? "Version \(Fmt.appVersion())" : s.subtitle)
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                } footer: {
-                    Text("Reisebuch · angemeldet als \(session.displayName)")
                 }
             }
+        } else {
+            NavigationStack(path: $path) {
+                decorated(List { rows })
+                    .navigationDestination(for: SettingsSection.self) { page($0) }
+            }
+        }
+    }
+
+    private func decorated(_ list: some View) -> some View {
+        list
             .navigationTitle("Einstellungen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } }
             }
-            .navigationDestination(for: SettingsSection.self) { page($0) }
             .task { await session.refreshAIStatus() }
             .onAppear { openPending() }
             .onChange(of: session.openSettingsRequest) { _, _ in openPending() }
+    }
+
+    @ViewBuilder
+    private var rows: some View {
+        if case .missingEntitlement = session.keychainMigration {
+            Section {
+                Text("Teilen-Erweiterung: Die Anmeldung ließ sich nicht freigeben (Schlüsselbund-Gruppe fehlt, -34018).")
+                    .font(.footnote).foregroundStyle(.red)
+            }
+        } else if case let .failed(status) = session.keychainMigration {
+            Section {
+                Text("Teilen-Erweiterung: Die Anmeldung ließ sich nicht freigeben (Fehler \(status)).")
+                    .font(.footnote).foregroundStyle(.red)
+            }
+        }
+        Section {
+            ForEach(SettingsSection.visible(isAdmin: session.isAdmin)) { s in
+                NavigationLink(value: s) {
+                    HStack(spacing: 12) {
+                        Text(s.icon).font(.title3)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(s.title)
+                            Text(s == .about ? "Version \(Fmt.appVersion())" : s.subtitle)
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        } footer: {
+            Text("Reisebuch · angemeldet als \(session.displayName)")
         }
     }
 
@@ -66,7 +93,7 @@ struct SettingsView: View {
     private func openPending() {
         guard let s = session.pendingSettingsSection else { return }
         session.pendingSettingsSection = nil
-        path = [s]
+        if split { selected = s } else { path = [s] }
     }
 
     @ViewBuilder
@@ -348,9 +375,12 @@ struct ReminderSettingsView: View {
                    hint: "Ab 15 Minuten Verspätung und bei jeder Änderung um 15 Minuten. Nur wenn der Admin den Flugstatus eingerichtet hat.")
             toggle("Bereit für die Reise?", n.readiness ?? true, key: "readiness",
                    hint: "7 Tage und 1 Tag vor der Abreise um 9 Uhr, nur wenn noch etwas offen ist (Hinweise, Zahlungen, Vorschläge, Packliste).")
-            toggle("Sperrbildschirm am Reisetag", n.lockScreen ?? true, key: "lockScreen",
-                   hint: "Nächster Schritt mit Countdown, Gate und Verspätung auf dem Sperrbildschirm und in der Dynamic Island. Startet 3 h vor dem ersten Termin.")
-            if (n.lockScreen ?? true) && !LiveActivityController.activitiesEnabled {
+            // iPad (1.3.0): nur anbieten, wenn Live-Aktivitäten erlaubt sind.
+            if DeviceInfo.offersLiveActivity(enabled: LiveActivityController.activitiesEnabled, isPad: DeviceInfo.isPad) {
+                toggle("Sperrbildschirm am Reisetag", n.lockScreen ?? true, key: "lockScreen",
+                       hint: "Nächster Schritt mit Countdown, Gate und Verspätung auf dem Sperrbildschirm und in der Dynamic Island. Startet 3 h vor dem ersten Termin.")
+            }
+            if (n.lockScreen ?? true) && !LiveActivityController.activitiesEnabled && !DeviceInfo.isPad {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Live-Aktivitäten sind für Reisebuch in den iOS-Einstellungen ausgeschaltet.").font(.caption).foregroundStyle(.orange)
                     Button("In iOS-Einstellungen öffnen") {
@@ -432,7 +462,7 @@ struct ReminderSettingsView: View {
         } header: {
             Text("Losgehen (auf diesem iPhone)")
         } footer: {
-            Text("Die Fahrzeit wird beim Öffnen der App und bei Hintergrundaktualisierungen neu berechnet. Verkehr nach dem letzten Öffnen kennt die Erinnerung nicht. Dein Standort verlässt das iPhone nicht.")
+            Text("Die Fahrzeit wird beim Öffnen der App und bei Hintergrundaktualisierungen neu berechnet. Verkehr nach dem letzten Öffnen kennt die Erinnerung nicht. Dein Standort verlässt das iPhone nicht." + (DeviceInfo.isPad ? " " + DeviceInfo.padLocationNote : ""))
         }
     }
 
@@ -459,7 +489,7 @@ struct ReminderSettingsView: View {
         } header: {
             Text("Zurück zum Schiff")
         } footer: {
-            Text("An Hafentagen: rechtzeitig vor „Alle an Bord“ mit Fahrzeit vom Standort (Verkehrsmittel und Vorlauf wie bei der Losgeh-Erinnerung, Tender 30 min mehr). Ohne „Immer“ rechnet die App nur, wenn sie offen war oder im Hintergrund aktualisiert wurde.")
+            Text("An Hafentagen: rechtzeitig vor „Alle an Bord“ mit Fahrzeit vom Standort (Verkehrsmittel und Vorlauf wie bei der Losgeh-Erinnerung, Tender 30 min mehr). Ohne „Immer“ rechnet die App nur, wenn sie offen war oder im Hintergrund aktualisiert wurde." + (DeviceInfo.isPad ? " " + DeviceInfo.padLocationNote : ""))
         }
     }
 
@@ -495,7 +525,7 @@ struct ReminderSettingsView: View {
         } header: {
             Text("Am Ort (auf diesem iPhone)")
         } footer: {
-            Text("Erinnerungen am Ort funktionieren, wenn die App in den letzten Stunden vor der Abreise einmal geöffnet war oder iOS sie im Hintergrund aktualisieren durfte. Dein Standort verlässt das iPhone nicht.")
+            Text("Erinnerungen am Ort funktionieren, wenn die App in den letzten Stunden vor der Abreise einmal geöffnet war oder iOS sie im Hintergrund aktualisieren durfte. Dein Standort verlässt das iPhone nicht." + (DeviceInfo.isPad ? " " + DeviceInfo.padLocationNote : ""))
         }
     }
 }

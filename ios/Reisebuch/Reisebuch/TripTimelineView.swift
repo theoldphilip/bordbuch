@@ -5,6 +5,7 @@
 //  Ablauf einer Reise: Hinweise des Puffer-Checks oben (mit Quittieren), dann Abschnitte → Tage → Einträge.
 //  Aufbau wie GET /api/trips/:id/timeline (docs/API.md „Timeline“). Seit 0.6.0 mit Bearbeiten für owner/editor und
 //  Ansichtsmodus wie in der Web-App (ab dem ersten begonnenen Punkt gesperrt, bis zum Beenden der App entsperrbar).
+//  Bei großer Breite (iPad, 1.3.0): Eintragsdetail als Formblatt, Inhalt höchstens etwa 700 pt breit.
 //
 
 import SwiftUI
@@ -15,7 +16,17 @@ struct TripTimelineView: View {
     @Environment(ShipReminderController.self) private var ship
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let trip: TripSummary
+
+    /// Eintrag im Formblatt (iPad).
+    private struct EntrySheet: Identifiable {
+        let entry: TimelineEntry
+        var id: String { entry.itemId }
+    }
+    @State private var entrySheet: EntrySheet?
+    @State private var itemToEdit: Item?
+    @State private var itemToDelete: Item?
 
     @State private var timeline: Timeline?
     @State private var detail: TripDetail?
@@ -75,6 +86,11 @@ struct TripTimelineView: View {
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active { now = Date() }
                 }
+                .onChange(of: session.reloadRequest) { _, _ in Task { await load() } }
+                .onChange(of: session.tabShortcutRequest) { _, _ in
+                    if let t = LayoutLogic.tab(shortcut: session.tabShortcut, tabs: tabs) { tab = t }
+                }
+                .acceptsDrops(.trip(trip.id))
                 .task(id: timeline.map(TimelineFlights.has) ?? false) {
                     // Live-Flugstatus: zuerst aus dem Zwischenspeicher, dann alle 2 min neu, solange die Reise offen ist.
                     guard let timeline, TimelineFlights.has(timeline) else { return }
@@ -120,6 +136,7 @@ struct TripTimelineView: View {
 
     private var list: some View {
         tabContent
+            .readableWidth()
             .safeAreaInset(edge: .top, spacing: 0) { tabBar }
             .navigationTitle(detail?.trip?.title ?? trip.title)
             .navigationBarTitleDisplayMode(.inline)
@@ -193,7 +210,9 @@ struct TripTimelineView: View {
         let context = TimelineContext(timeline: timeline, now: now, tripRole: role,
                                       warningsByItem: openWarningsByItem(timeline.warnings),
                                       reload: { await load() }, edit: editContext(timeline), live: flightLive,
-                                      weather: weather, shipLines: ship.lines)
+                                      weather: weather, shipLines: ship.lines,
+                                      openEntry: LayoutLogic.split(sizeClass) ? { entrySheet = EntrySheet(entry: $0) } : nil,
+                                      editEntry: { itemToEdit = $0 }, deleteEntry: { itemToDelete = $0 })
         if isEditor && started(timeline) {
             ViewModeRow(locked: locked(timeline), finished: isFinished, onUnlock: { confirmUnlock = true },
                         onLock: { session.unlockedTrips.remove(trip.id) })
@@ -212,35 +231,52 @@ struct TripTimelineView: View {
         content
             .sheet(isPresented: $showTripForm) {
                 TripFormView(trip: tripInfo) { _ in Task { await load() } }
+                    .presentationSizing(.form)
             }
             .sheet(isPresented: $showNewItem) {
-                if let timeline { ItemFormView(ctx: editContext(timeline)) { _ in } }
+                if let timeline { ItemFormView(ctx: editContext(timeline)) { _ in }.presentationSizing(.form) }
             }
             .sheet(item: $cruiseToEdit) { cruise in
-                if let timeline { CruiseFormView(cruise: cruise, ctx: editContext(timeline)) }
+                if let timeline { CruiseFormView(cruise: cruise, ctx: editContext(timeline)).presentationSizing(.form) }
             }
             .sheet(item: $cruiseForNewDay) { cruise in
-                if let timeline { CruiseDayFormView(cruise: cruise, ctx: editContext(timeline)) }
+                if let timeline { CruiseDayFormView(cruise: cruise, ctx: editContext(timeline)).presentationSizing(.form) }
             }
             .sheet(isPresented: $showTripReview) {
                 if let timeline {
                     TripReviewView(edit: editContext(timeline),
                                    items: Dictionary(timeline.phases.flatMap(\.days).flatMap(\.entries).map { ($0.itemId, $0.item) },
                                                      uniquingKeysWith: { a, _ in a }))
+                    .presentationSizing(.form)
                 }
             }
             .sheet(item: $reviewDoc) { target in
-                if let timeline { DocReviewView(attachmentId: target.id, edit: editContext(timeline)) { Task { await load() } } }
+                if let timeline { DocReviewView(attachmentId: target.id, edit: editContext(timeline)) { Task { await load() } }.presentationSizing(.form) }
             }
             .sheet(isPresented: $showInterview) {
                 CostInterviewView(tripId: trip.id, items: timeline.map(itemMap) ?? [:]) { await load() }
+                    .presentationSizing(.form)
             }
             .sheet(isPresented: $showCopy) {
                 CopyTripView(tripId: trip.id, title: detail?.trip?.title ?? trip.title) { newId in
                     session.pendingTripId = newId
                 }
             }
-            .sheet(isPresented: $showEmergency) { EmergencyView(tripId: trip.id) }
+            .sheet(isPresented: $showEmergency) { EmergencyView(tripId: trip.id).presentationSizing(.form) }
+            .sheet(item: $entrySheet) { s in
+                NavigationStack {
+                    ItemDetailView(item: s.entry.item, warnings: timeline.map { openWarningsByItem($0.warnings)[s.entry.itemId] ?? [] } ?? [],
+                                   tripRole: role, onChanged: { await load() }, edit: timeline.map(editContext),
+                                   live: flightLive[s.entry.itemId])
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Fertig") { entrySheet = nil } }
+                        }
+                }
+                .presentationSizing(.form)
+            }
+            .sheet(item: $itemToEdit) { item in
+                if let timeline { ItemFormView(ctx: editContext(timeline), item: item) { _ in }.presentationSizing(.form) }
+            }
             .sheet(item: $reportFile) { f in ActivitySheet(items: [f.url]) }
             .onChange(of: session.pendingDocumentId) { _, _ in openPendingDocument() }
             .onChange(of: session.pendingEmergencyTripId) { _, _ in openPendingEmergency() }
@@ -259,6 +295,15 @@ struct TripTimelineView: View {
                 Button("Reise löschen", role: .destructive) { Task { await deleteTrip() } }
             } message: {
                 Text("Alle Einträge, Kreuzfahrten und Dokumente dieser Reise werden mit gelöscht. Das lässt sich nicht rückgängig machen.")
+            }
+            .confirmationDialog("„\(itemToDelete?.title ?? "")“ wirklich löschen?",
+                                isPresented: Binding(get: { itemToDelete != nil }, set: { if !$0 { itemToDelete = nil } }),
+                                titleVisibility: .visible) {
+                Button("Löschen", role: .destructive) {
+                    if let item = itemToDelete { Task { await deleteItem(item) } }
+                }
+            } message: {
+                Text("Angehängte Dokumente werden mit gelöscht.")
             }
             .confirmationDialog("Ansichtsmodus verlassen?", isPresented: $confirmUnlock, titleVisibility: .visible) {
                 Button("Bearbeiten entsperren") { session.unlockedTrips.insert(trip.id) }
@@ -308,7 +353,9 @@ struct TripTimelineView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if live.runningTrips.contains(trip.id) || (lockState != nil && !isArchived) {
+        if live.runningTrips.contains(trip.id)
+            || (lockState != nil && !isArchived
+                && DeviceInfo.offersLiveActivity(enabled: LiveActivityController.activitiesEnabled, isPad: DeviceInfo.isPad)) {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     if live.runningTrips.contains(trip.id) {
@@ -474,6 +521,17 @@ struct TripTimelineView: View {
         await load()
     }
 
+    /// Eintrag aus dem Kontextmenü löschen (1.3.0).
+    private func deleteItem(_ item: Item) async {
+        actionError = nil
+        do {
+            try await session.call { try await $0.deleteItem(itemId: item.id) }
+        } catch {
+            actionError = SaveError.text(error)
+        }
+        await load()
+    }
+
     private func deleteTrip() async {
         actionError = nil
         do {
@@ -546,6 +604,11 @@ struct TimelineContext {
     var weather: [String: DayWeather] = [:]
     /// „Zurück zum Schiff: los um 16:40 (35 min Fahrt)“ je Kreuzfahrt-Tag.
     var shipLines: [String: String] = [:]
+    /// Gesetzt bei großer Breite: Eintrag als Formblatt öffnen statt in den Stapel zu schieben.
+    var openEntry: ((TimelineEntry) -> Void)? = nil
+    /// Kontextmenü am Eintrag (nur mit Bearbeiten-Recht).
+    var editEntry: ((Item) -> Void)? = nil
+    var deleteEntry: ((Item) -> Void)? = nil
 
     var defaultTz: String { timeline.defaultTimezone ?? "Europe/Zurich" }
     var nowElement: NowLogic.Element? { NowLogic.nowElement(timeline, now: now) }
@@ -766,20 +829,45 @@ private struct PhaseSection: View {
                     if let el = nowElement, el.key == key, !(markerBeforeHeader && key == keys.first) {
                         NowMarkerRow(now: context.now, timezone: el.timezone)
                     }
-                    NavigationLink {
-                        ItemDetailView(item: entry.item, warnings: context.warningsByItem[entry.itemId] ?? [],
-                                       tripRole: context.tripRole, onChanged: context.reload, edit: context.edit,
-                                       live: context.live[entry.itemId])
-                    } label: {
-                        EntryRow(entry: entry, warnings: context.warningsByItem[entry.itemId] ?? [],
-                                 live: entry.item.type == "flight" && entry.role != "end" && FlightLiveLogic.shows(context.live[entry.itemId], past: context.isPast(entry))
-                                    ? context.live[entry.itemId] : nil)
-                            .opacity(context.isPast(entry) ? 0.45 : 1)
-                    }
+                    entryLink(entry)
+                        .contextMenu {
+                            if context.edit.canEdit {
+                                Button("Bearbeiten", systemImage: "pencil") { context.editEntry?(entry.item) }
+                                Button("Löschen", systemImage: "trash", role: .destructive) { context.deleteEntry?(entry.item) }
+                            }
+                        }
                 }
             }
         } header: {
             Text(phase.title)
+        }
+    }
+
+    /// iPhone: in den Stapel; iPad: Formblatt über `openEntry`.
+    @ViewBuilder
+    private func entryLink(_ entry: TimelineEntry) -> some View {
+        let row = EntryRow(entry: entry, warnings: context.warningsByItem[entry.itemId] ?? [],
+                           live: entry.item.type == "flight" && entry.role != "end" && FlightLiveLogic.shows(context.live[entry.itemId], past: context.isPast(entry))
+                              ? context.live[entry.itemId] : nil)
+            .opacity(context.isPast(entry) ? 0.45 : 1)
+        if let open = context.openEntry {
+            Button { open(entry) } label: {
+                HStack {
+                    row
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        } else {
+            NavigationLink {
+                ItemDetailView(item: entry.item, warnings: context.warningsByItem[entry.itemId] ?? [],
+                               tripRole: context.tripRole, onChanged: context.reload, edit: context.edit,
+                               live: context.live[entry.itemId])
+            } label: {
+                row
+            }
         }
     }
 

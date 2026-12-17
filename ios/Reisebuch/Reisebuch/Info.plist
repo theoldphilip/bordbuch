@@ -19,6 +19,10 @@
 	<array>
 		<string>de.theoldphilip.Reisebuch.refresh</string>
 	</array>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>tel</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Zum Scannen von Reiseunterlagen.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

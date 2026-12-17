@@ -4,12 +4,14 @@
 //
 //  Reiseliste: laufende und kommende Reisen oben, vergangene unter „Vergangen“, archivierte unten im Bereich „Archiv“ (0.12.0).
 //  Zeigt sofort die gespeicherte Liste, lädt dann vom Server; offline bleibt die gespeicherte Liste mit Band stehen.
+//  Bei großer Breite (iPad, 1.3.0) zweispaltig: links die Liste, rechts der Ablauf der gewählten Reise.
 //
 
 import SwiftUI
 
 struct TripListView: View {
     @Environment(AppSession.self) private var session
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var trips: [TripSummary] = []
     @State private var loaded = false
@@ -27,6 +29,17 @@ struct TripListView: View {
     @State private var query = ""
     /// Zählt hoch, wenn der Posteingang neu laden soll.
     @State private var inboxReload = 0
+    @FocusState private var searchFocused: Bool
+    /// iPad: Reise beim Start einmal vorwählen.
+    @State private var didPreselect = false
+    @State private var columns: NavigationSplitViewVisibility = .all
+
+    private var split: Bool { LayoutLogic.split(sizeClass) }
+
+    /// Auswahl der linken Spalte = erste geöffnete Reise.
+    private var selection: Binding<TripSummary?> {
+        Binding(get: { path.first }, set: { path = $0.map { [$0] } ?? [] })
+    }
 
     private var today: String { Fmt.todayISO() }
 
@@ -39,6 +52,7 @@ struct TripListView: View {
             Section {
                 ForEach(sec.upcoming) { trip in
                     NavigationLink(value: trip) { TripRow(trip: trip, finished: ViewMode.finished(lastDate: trip.effectiveEndDate ?? trip.effectiveStartDate, today: today)) }
+                        .contextMenu { tripMenu(trip) }
                 }
             }
         }
@@ -58,6 +72,7 @@ struct TripListView: View {
                             Button("Archivieren", systemImage: "archivebox") { Task { await archive([trip.id], true) } }
                                 .tint(.indigo)
                         }
+                        .contextMenu { tripMenu(trip) }
                 }
             } header: {
                 Text("Vergangen")
@@ -74,6 +89,7 @@ struct TripListView: View {
                                 .tint(.green)
                         }
                         .contextMenu {
+                            Button("Öffnen", systemImage: "arrow.right.circle") { path = [trip] }
                             Button("Zurückholen", systemImage: "tray.and.arrow.up") { Task { await archive([trip.id], false) } }
                         }
                     }
@@ -81,6 +97,15 @@ struct TripListView: View {
             }
         }
         if !trips.isEmpty { StatsSection() }
+    }
+
+    /// Kontextmenü einer Reise (1.3.0): Öffnen, Archivieren (je Person, alle Rollen, wie das Menü „…“ der Reise).
+    @ViewBuilder
+    private func tripMenu(_ trip: TripSummary) -> some View {
+        Button("Öffnen", systemImage: "arrow.right.circle") { path = [trip] }
+        if TripArchive.showsMenu(archived: false, lastDate: trip.effectiveEndDate ?? trip.effectiveStartDate, today: today) {
+            Button("Archivieren", systemImage: "archivebox") { Task { await archive([trip.id], true) } }
+        }
     }
 
     /// Treffer der Suche: Reise öffnen (bei Dokument den Reiter Dokumente).
@@ -92,39 +117,137 @@ struct TripListView: View {
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                if let offlineSince {
-                    OfflineBanner(savedAt: offlineSince)
-                }
-                if let errorText {
-                    Section {
-                        Label(errorText, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+        requests(presentations(navigation))
+    }
+
+    @ViewBuilder
+    private var navigation: some View {
+            if split {
+                NavigationSplitView(columnVisibility: $columns) {
+                    decorated(List(selection: selection) { listRows })
+                } detail: {
+                    NavigationStack {
+                        if let trip = path.first {
+                            TripTimelineView(trip: trip).id(trip.id)
+                        } else {
+                            ContentUnavailableView("Reise links wählen", systemImage: "suitcase")
+                        }
                     }
                 }
-                if loaded && trips.isEmpty && errorText == nil {
-                    Section {
-                        Text("Noch keine Reisen. Mit + legst du eine neue an.")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                if !query.isEmpty {
-                    SearchResultsView(query: query) { openHit($0) }
-                } else {
-                    MailInboxSection(trips: trips, reload: inboxReload) { tripId, documentId in
-                        await openFromMail(tripId: tripId, documentId: documentId)
-                    }
-                    tripSections
+            } else {
+                NavigationStack(path: $path) {
+                    decorated(List { listRows })
+                        .navigationDestination(for: TripSummary.self) { trip in
+                            TripTimelineView(trip: trip)
+                        }
                 }
             }
+    }
+
+    private func presentations(_ content: some View) -> some View {
+        content
+        .sheet(isPresented: $showSettings) {
+            SettingsView()
+                .presentationSizing(.page)
+        }
+        .sheet(isPresented: $showNewTrip) {
+            TripFormView { info in
+                let summary = TripSummary(id: info.id, title: info.title, kind: info.kind, startDate: info.startDate,
+                                          endDate: info.endDate, effectiveStartDate: info.startDate,
+                                          effectiveEndDate: info.endDate, role: "owner", ships: [], memberCount: 1,
+                                          updatedAt: nil)
+                path = [summary]
+            }
+            .presentationSizing(.form)
+        }
+    }
+
+    private func requests(_ content: some View) -> some View {
+        content
+        .onChange(of: session.openSettingsRequest) { _, _ in
+            if !split { path = [] }
+            showSettings = true
+        }
+        .onChange(of: session.tripsVersion) { _, _ in
+            if let cached = session.cachedTrips() { trips = cached.value }
+            // iPad: gelöschte oder verlassene Reise nicht weiter rechts zeigen.
+            if split, let open = path.first, !trips.contains(where: { $0.id == open.id }) { path = [] }
+            openPendingTrip()
+        }
+        .onChange(of: session.openListRequest) { _, _ in
+            if split { columns = .all } else { path = [] }
+            showSettings = false
+            inboxReload += 1
+        }
+        .onChange(of: session.newTripRequest) { _, _ in showNewTrip = true }
+        .onChange(of: session.searchRequest) { _, _ in
+            if split { columns = .all } else { path = [] }
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                searchFocused = true
+            }
+        }
+        .onChange(of: session.reloadRequest) { _, _ in
+            guard path.isEmpty || split else { return }
+            inboxReload += 1
+            Task { await load() }
+        }
+        .onChange(of: path) { _, new in
+            if new.isEmpty { inboxReload += 1 }
+        }
+        .task {
+            if !startedUp {
+                startedUp = true
+                if let cached = session.cachedTrips() {
+                    trips = cached.value
+                    loaded = true
+                }
+                session.refreshWidget()
+                openPendingTrip()
+                preselectIfNeeded()
+                Task { await session.refreshAIStatus() }
+            }
+            await load()
+        }
+        .onChange(of: session.pendingTripId) { _, _ in openPendingTrip() }
+    }
+
+    /// Inhalt der Liste (iPhone und linke Spalte gleich).
+    @ViewBuilder
+    private var listRows: some View {
+        if let offlineSince {
+            OfflineBanner(savedAt: offlineSince)
+        }
+        if let errorText {
+            Section {
+                Label(errorText, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+            }
+        }
+        if loaded && trips.isEmpty && errorText == nil {
+            Section {
+                Text("Noch keine Reisen. Mit + legst du eine neue an.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        if !query.isEmpty {
+            SearchResultsView(query: query) { openHit($0) }
+        } else {
+            MailInboxSection(trips: trips, reload: inboxReload) { tripId, documentId in
+                await openFromMail(tripId: tripId, documentId: documentId)
+            }
+            tripSections
+        }
+    }
+
+    /// Gemeinsame Ausstattung der Liste: Suche, Titel, Knöpfe, Herunterziehen, Drag & Drop (= Automatisch zuordnen).
+    private func decorated(_ list: some View) -> some View {
+        list
             .searchable(text: $query, prompt: "Buchungsnummer, Hotel, Hafen, Dokument …")
+            .searchFocused($searchFocused)
             .overlay {
                 if !loaded && errorText == nil { ProgressView() }
             }
             .navigationTitle("Reisen")
-            .navigationDestination(for: TripSummary.self) { trip in
-                TripTimelineView(trip: trip)
-            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button {
@@ -143,52 +266,19 @@ struct TripListView: View {
                     .accessibilityLabel("Einstellungen")
                 }
             }
-            .sheet(isPresented: $showSettings) {
-                SettingsView()
-            }
-            .sheet(isPresented: $showNewTrip) {
-                TripFormView { info in
-                    let summary = TripSummary(id: info.id, title: info.title, kind: info.kind, startDate: info.startDate,
-                                              endDate: info.endDate, effectiveStartDate: info.startDate,
-                                              effectiveEndDate: info.endDate, role: "owner", ships: [], memberCount: 1,
-                                              updatedAt: nil)
-                    path = [summary]
-                }
-            }
-            .onChange(of: session.openSettingsRequest) { _, _ in
-                path = []
-                showSettings = true
-            }
-            .onChange(of: session.tripsVersion) { _, _ in
-                if let cached = session.cachedTrips() { trips = cached.value }
-                openPendingTrip()
-            }
-            .onChange(of: session.openListRequest) { _, _ in
-                path = []
-                showSettings = false
-                inboxReload += 1
-            }
-            .onChange(of: path) { _, new in
-                if new.isEmpty { inboxReload += 1 }
-            }
             .refreshable {
                 inboxReload += 1
                 await load()
             }
-            .task {
-                if !startedUp {
-                    startedUp = true
-                    if let cached = session.cachedTrips() {
-                        trips = cached.value
-                        loaded = true
-                    }
-                    session.refreshWidget()
-                    openPendingTrip()
-                    Task { await session.refreshAIStatus() }
-                }
-                await load()
-            }
-            .onChange(of: session.pendingTripId) { _, _ in openPendingTrip() }
+            .acceptsDrops(.inbox)
+    }
+
+    /// iPad: beim Start die laufende, sonst die nächste Reise rechts zeigen.
+    private func preselectIfNeeded() {
+        guard split, !didPreselect, path.isEmpty, session.pendingTripId == nil, !trips.isEmpty else { return }
+        didPreselect = true
+        if let id = LayoutLogic.preselect(trips, today: today), let trip = trips.first(where: { $0.id == id }) {
+            path = [trip]
         }
     }
 
@@ -230,6 +320,7 @@ struct TripListView: View {
             offlineSince = nil
             loaded = true
             openPendingTrip()
+            preselectIfNeeded()
             // Abläufe laufender und kommender Reisen für offline vorladen, ohne die Liste warten zu lassen.
             Task { await session.prefetchTimelines(for: fresh) }
         } catch is CancellationError {

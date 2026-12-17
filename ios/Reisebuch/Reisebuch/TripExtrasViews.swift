@@ -389,7 +389,7 @@ struct EmergencyView: View {
                         }
                         Spacer()
                         if let url = EmergencyLogic.tel(i.value) {
-                            Link(destination: url) { Label("Anrufen", systemImage: "phone.fill").labelStyle(.iconOnly) }
+                            PhoneLink(number: i.value, url: url) { Label("Anrufen", systemImage: "phone.fill").labelStyle(.iconOnly) }
                                 .buttonStyle(.borderedProminent)
                         }
                     }
@@ -412,7 +412,8 @@ struct EmergencyView: View {
                 Text(EmergencyLogic.cardBlock)
                 Spacer()
                 if let url = EmergencyLogic.tel("116116") {
-                    Link(destination: url) { Label("Anrufen", systemImage: "phone.fill").labelStyle(.iconOnly) }.buttonStyle(.bordered)
+                    PhoneLink(number: "116 116", url: url) { Label("Anrufen", systemImage: "phone.fill").labelStyle(.iconOnly) }
+                        .buttonStyle(.bordered)
                 }
             }
         } footer: {
