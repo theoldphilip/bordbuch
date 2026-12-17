@@ -79,6 +79,15 @@ enum DeviceInfo {
         enabled || !isPad
     }
 
+    /// „iPad“ oder „iPhone“ für Texte wie „auf diesem iPhone“.
+    static func deviceName(isPad: Bool) -> String { isPad ? "iPad" : "iPhone" }
+
+    static func losgehHeader(isPad: Bool) -> String { "Losgehen (auf diesem \(deviceName(isPad: isPad)))" }
+    static func amOrtHeader(isPad: Bool) -> String { "Am Ort (auf diesem \(deviceName(isPad: isPad)))" }
+    static func clearDocsQuestion(isPad: Bool) -> String {
+        "Alle Offline-Dokumente auf diesem \(deviceName(isPad: isPad)) löschen? Auf dem Server bleiben sie."
+    }
+
     /// Zusatz in den Einstellungen zu Ort-Erinnerungen auf dem iPad.
     static let padLocationNote = "Auf dem iPad ohne Mobilfunk ungenauer."
 }

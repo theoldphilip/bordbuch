@@ -255,15 +255,44 @@ extension APIClient {
 
 // MARK: - Posteingang (Reiseliste)
 
+/// Wann der Posteingang neu geladen wird (Auftrag 1.3.1). Geladen wird in `TripListView`, nie an einem Abschnitt, der leer sein kann:
+/// Ein leerer Abschnitt in einer `List` wird nicht aufgebaut, sein `.task` liefe dann nie.
+nonisolated enum InboxReload {
+    enum Trigger: Equatable {
+        /// Liste erscheint zum ersten Mal (mit den Reisen).
+        case firstAppear
+        /// Herunterziehen oder ⌘R.
+        case pullToRefresh
+        /// Mitteilung mit `url` "/" (`openListRequest`).
+        case notificationList
+        /// App kommt wieder in den Vordergrund.
+        case foreground
+        /// Zuordnen, Neue Reise oder Löschen.
+        case afterAction
+        /// Zurück aus einer Reise in die Liste.
+        case backToList
+        /// Reise geöffnet, ohne Aktion im Posteingang.
+        case tripOpened
+    }
+
+    static func reloads(_ t: Trigger) -> Bool {
+        switch t {
+        case .firstAppear, .pullToRefresh, .notificationList, .foreground, .afterAction, .backToList: true
+        case .tripOpened: false
+        }
+    }
+}
+
+/// Zeigt den Posteingang nur an; laden tut `TripListView` (siehe `InboxReload`). Leer: nichts.
 struct MailInboxSection: View {
     @Environment(AppSession.self) private var session
+    let mails: [InboxMail]
     let trips: [TripSummary]
-    /// Zählt hoch, wenn die Liste neu laden soll.
-    let reload: Int
+    /// Nach Zuordnen/Neue Reise/Löschen: Posteingang neu laden.
+    let onChanged: () async -> Void
     /// Zugeordnet oder neue Reise: Reise öffnen (mit Dokument für den Prüfdialog).
     let onOpen: (_ tripId: String, _ reviewDocumentId: String?) async -> Void
 
-    @State private var mails: [InboxMail] = []
     @State private var choice: [String: String] = [:]
     @State private var busy: String?
     @State private var errorText: String?
@@ -281,7 +310,6 @@ struct MailInboxSection: View {
                 }
             }
         }
-        .task(id: reload) { await load() }
         .confirmationDialog("„\(toDelete?.subject ?? "")“ löschen?", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } }),
                             titleVisibility: .visible) {
             Button("Löschen", role: .destructive) {
@@ -334,18 +362,13 @@ struct MailInboxSection: View {
         .padding(.vertical, 2)
     }
 
-    /// Offline oder Fehler: Bereich ausblenden (nicht zwischengespeichert).
-    private func load() async {
-        mails = (try? await session.call { try await $0.mailInbox() }) ?? []
-    }
-
     private func act(_ m: InboxMail, _ work: @escaping (APIClient) async throws -> MailAssignResult?) async {
         busy = m.id
         errorText = nil
         defer { busy = nil }
         do {
             let r = try await session.call { try await work($0) }
-            await load()
+            await onChanged()
             if let r { await onOpen(r.tripId, MailLogic.reviewDocument(m, r)) }
         } catch {
             errorText = SaveError.text(error)
@@ -355,10 +378,12 @@ struct MailInboxSection: View {
 
 // MARK: - Eigene Adressen (Einstellungen → Konto)
 
+/// Zeigt nur an; geladen wird in `AccountSettingsView` über `load` (1.3.1: ein anfangs leerer Abschnitt in einer `Form` wird nicht
+/// aufgebaut, sein `.task` liefe nie).
 struct MailAddressesSection: View {
     @Environment(AppSession.self) private var session
-    @State private var info: MailInfo?
-    @State private var addresses: [String] = []
+    let info: MailInfo?
+    @Binding var addresses: [String]
     @State private var input = ""
     @State private var notice: (ok: Bool, text: String)?
     @State private var busy = false
@@ -399,12 +424,13 @@ struct MailAddressesSection: View {
                 }
             }
         }
-        .task {
-            info = try? await session.call { try await $0.mailInfo() }
-            if info?.enabled == true, let s = try? await session.call({ try await $0.settings() }) {
-                addresses = s.mailAddresses ?? []
-            }
-        }
+    }
+
+    /// Postfach-Info und eigene Adressen; offline oder Fehler: nil (Bereich ausgeblendet).
+    static func load(_ session: AppSession) async -> (info: MailInfo?, addresses: [String]) {
+        let info = try? await session.call { try await $0.mailInfo() }
+        guard info?.enabled == true, let s = try? await session.call({ try await $0.settings() }) else { return (info, []) }
+        return (info, s.mailAddresses ?? [])
     }
 
     private func save() async {

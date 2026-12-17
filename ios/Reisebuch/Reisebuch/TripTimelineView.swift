@@ -30,6 +30,8 @@ struct TripTimelineView: View {
 
     @State private var timeline: Timeline?
     @State private var detail: TripDetail?
+    /// „Bereit für die Reise?“ (vor Beginn, nicht im Archiv); hier geladen, nicht im Abschnitt.
+    @State private var readiness: Readiness?
     @State private var showTripForm = false
     @State private var showNewItem = false
     @State private var confirmDeleteTrip = false
@@ -91,6 +93,10 @@ struct TripTimelineView: View {
                     if let t = LayoutLogic.tab(shortcut: session.tabShortcut, tabs: tabs) { tab = t }
                 }
                 .acceptsDrops(.trip(trip.id))
+                .task(id: timeline.map { "\($0.updatedAt ?? "")|\(started($0))|\(isArchived)" }) {
+                    guard let timeline, !started(timeline), !isArchived else { return }
+                    readiness = try? await session.call { try await $0.readiness(tripId: trip.id) }
+                }
                 .task(id: timeline.map(TimelineFlights.has) ?? false) {
                     // Live-Flugstatus: zuerst aus dem Zwischenspeicher, dann alle 2 min neu, solange die Reise offen ist.
                     guard let timeline, TimelineFlights.has(timeline) else { return }
@@ -218,8 +224,7 @@ struct TripTimelineView: View {
                         onLock: { session.unlockedTrips.remove(trip.id) })
         }
         if !started(timeline) && !isArchived {
-            ReadinessSection(tripId: trip.id, version: timeline.updatedAt ?? "", attachments: detail?.attachments ?? [],
-                             onGo: { go($0) })
+            ReadinessSection(readiness: readiness, attachments: detail?.attachments ?? [], onGo: { go($0) })
         }
         WarningsSection(warnings: timeline.warnings, canAck: isEditor, onAck: { key, ack in await self.ack(key, ack) })
         ForEach(Array(timeline.phases.enumerated()), id: \.offset) { _, phase in

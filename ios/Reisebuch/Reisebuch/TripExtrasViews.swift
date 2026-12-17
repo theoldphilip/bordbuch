@@ -12,15 +12,14 @@ import WebKit
 
 // MARK: - Bereit für die Reise?
 
+/// Zeigt nur an; geladen wird in `TripTimelineView` (1.3.1: ein anfangs leerer Abschnitt in einer `List` wird nicht aufgebaut, sein
+/// `.task` liefe nie).
 struct ReadinessSection: View {
     @Environment(AppSession.self) private var session
-    let tripId: String
-    /// Ändert sich mit der Reise; dann neu laden.
-    let version: String
+    let readiness: Readiness?
     let attachments: [Attachment]
     let onGo: (String?) -> Void
 
-    @State private var readiness: Readiness?
     @State private var open = false
 
     var body: some View {
@@ -49,9 +48,6 @@ struct ReadinessSection: View {
                     }
                 }
             }
-        }
-        .task(id: version) {
-            readiness = try? await session.call { try await $0.readiness(tripId: tripId) }
         }
     }
 }

@@ -12,6 +12,7 @@ import SwiftUI
 struct TripListView: View {
     @Environment(AppSession.self) private var session
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
 
     @State private var trips: [TripSummary] = []
     @State private var loaded = false
@@ -27,8 +28,8 @@ struct TripListView: View {
     @State private var archiveOpen = false
     @State private var busy = false
     @State private var query = ""
-    /// Zählt hoch, wenn der Posteingang neu laden soll.
-    @State private var inboxReload = 0
+    /// Posteingang (Auftrag 1.3.1: hier geladen, nicht im Abschnitt, der leer nicht aufgebaut wird). Offline/Fehler: leer.
+    @State private var inbox: [InboxMail] = []
     @FocusState private var searchFocused: Bool
     /// iPad: Reise beim Start einmal vorwählen.
     @State private var didPreselect = false
@@ -177,7 +178,7 @@ struct TripListView: View {
         .onChange(of: session.openListRequest) { _, _ in
             if split { columns = .all } else { path = [] }
             showSettings = false
-            inboxReload += 1
+            reloadInbox(.notificationList)
         }
         .onChange(of: session.newTripRequest) { _, _ in showNewTrip = true }
         .onChange(of: session.searchRequest) { _, _ in
@@ -189,11 +190,14 @@ struct TripListView: View {
         }
         .onChange(of: session.reloadRequest) { _, _ in
             guard path.isEmpty || split else { return }
-            inboxReload += 1
+            reloadInbox(.pullToRefresh)
             Task { await load() }
         }
         .onChange(of: path) { _, new in
-            if new.isEmpty { inboxReload += 1 }
+            reloadInbox(new.isEmpty ? .backToList : .tripOpened)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { reloadInbox(.foreground) }
         }
         .task {
             if !startedUp {
@@ -206,6 +210,7 @@ struct TripListView: View {
                 openPendingTrip()
                 preselectIfNeeded()
                 Task { await session.refreshAIStatus() }
+                reloadInbox(.firstAppear)
             }
             await load()
         }
@@ -232,9 +237,11 @@ struct TripListView: View {
         if !query.isEmpty {
             SearchResultsView(query: query) { openHit($0) }
         } else {
-            MailInboxSection(trips: trips, reload: inboxReload) { tripId, documentId in
+            MailInboxSection(mails: inbox, trips: trips, onChanged: {
+                if InboxReload.reloads(.afterAction) { await loadInbox() }
+            }, onOpen: { tripId, documentId in
                 await openFromMail(tripId: tripId, documentId: documentId)
-            }
+            })
             tripSections
         }
     }
@@ -267,7 +274,7 @@ struct TripListView: View {
                 }
             }
             .refreshable {
-                inboxReload += 1
+                reloadInbox(.pullToRefresh)
                 await load()
             }
             .acceptsDrops(.inbox)
@@ -288,6 +295,22 @@ struct TripListView: View {
         session.pendingTripId = nil
         showSettings = false
         path = [trip]
+    }
+
+    private func reloadInbox(_ trigger: InboxReload.Trigger) {
+        guard InboxReload.reloads(trigger) else { return }
+        Task { await loadInbox() }
+    }
+
+    /// Offline oder Fehler: Posteingang ausblenden, kein Fehlertext (nicht zwischengespeichert).
+    private func loadInbox() async {
+        do {
+            inbox = try await session.call { try await $0.mailInbox() }
+        } catch is CancellationError {
+            return
+        } catch {
+            inbox = []
+        }
     }
 
     /// Mail zugeordnet oder neue Reise daraus: Liste neu laden, Reise öffnen und bei gelesener Mail die Vorschläge zeigen.

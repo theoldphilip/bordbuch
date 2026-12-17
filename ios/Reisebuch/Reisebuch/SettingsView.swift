@@ -135,6 +135,8 @@ struct AccountSettingsView: View {
     @State private var notice: (ok: Bool, text: String)?
     @State private var busy = false
     @State private var loggingOut = false
+    @State private var mailInfo: MailInfo?
+    @State private var mailAddresses: [String] = []
 
     var body: some View {
         Form {
@@ -151,7 +153,7 @@ struct AccountSettingsView: View {
                 LabeledContent("Adresse", value: session.serverAddress)
                 Text("Eine andere Adresse gibst du nach dem Abmelden bei der Anmeldung ein.").font(.footnote).foregroundStyle(.secondary)
             }
-            MailAddressesSection()
+            MailAddressesSection(info: mailInfo, addresses: $mailAddresses)
             ExportSection()
             Section {
                 Button(role: .destructive) {
@@ -174,6 +176,7 @@ struct AccountSettingsView: View {
         .navigationTitle("Konto")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { if displayName.isEmpty { displayName = session.displayName } }
+        .task { (mailInfo, mailAddresses) = await MailAddressesSection.load(session) }
     }
 
     private func save() async {
@@ -460,7 +463,7 @@ struct ReminderSettingsView: View {
                 }
             }
         } header: {
-            Text("Losgehen (auf diesem iPhone)")
+            Text(DeviceInfo.losgehHeader(isPad: DeviceInfo.isPad))
         } footer: {
             Text("Die Fahrzeit wird beim Öffnen der App und bei Hintergrundaktualisierungen neu berechnet. Verkehr nach dem letzten Öffnen kennt die Erinnerung nicht. Dein Standort verlässt das iPhone nicht." + (DeviceInfo.isPad ? " " + DeviceInfo.padLocationNote : ""))
         }
@@ -523,7 +526,7 @@ struct ReminderSettingsView: View {
                 }
             }
         } header: {
-            Text("Am Ort (auf diesem iPhone)")
+            Text(DeviceInfo.amOrtHeader(isPad: DeviceInfo.isPad))
         } footer: {
             Text("Erinnerungen am Ort funktionieren, wenn die App in den letzten Stunden vor der Abreise einmal geöffnet war oder iOS sie im Hintergrund aktualisieren durfte. Dein Standort verlässt das iPhone nicht." + (DeviceInfo.isPad ? " " + DeviceInfo.padLocationNote : ""))
         }
@@ -622,7 +625,7 @@ struct DeviceSettingsView: View {
         } footer: {
             Text("Vor der Abreise einmal mit WLAN öffnen: dann sind alle Unterlagen auch auf See ohne Internet da. Geladen werden die Dokumente laufender und kommender Reisen, ohne Archiv.")
         }
-        .confirmationDialog("Alle Offline-Dokumente auf diesem iPhone löschen? Auf dem Server bleiben sie.", isPresented: $confirmDocsClear,
+        .confirmationDialog(DeviceInfo.clearDocsQuestion(isPad: DeviceInfo.isPad), isPresented: $confirmDocsClear,
                             titleVisibility: .visible) {
             Button("Löschen", role: .destructive) { docs.clear() }
         }

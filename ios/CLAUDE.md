@@ -258,3 +258,10 @@ Einstellungen bei großer Breite `NavigationSplitView`, Eintragsdetail dann als 
 `ReisebuchCommands` (Zähler in `AppSession`). Push-Name „iPad-App“ (`PushLogic.deviceName`), Sperrbildschirm auf dem iPad nur mit erlaubten
 Live-Aktivitäten, Widget `.systemLarge` nur auf dem iPad (`WidgetAuswahl.gross`, höchstens 6). Hinweis: Bei sehr langen `body`-Ketten bricht der
 Compiler ab („unable to type-check“), dann in Funktionen aufteilen. Tests `iPadTests.swift`.
+
+**Neu in 1.3.1** (Build 20, Auftrag in `ios/Auftraege/AUFTRAG-1.3.1.md`): Posteingang lädt wieder. `TripListView` lädt ihn selbst (`InboxReload.reloads`
+in `Mail.swift`: erstes Erscheinen, Herunterziehen/⌘R, Mitteilung "/", Vordergrund, zurück in die Liste, nach Aktion), `MailInboxSection` zeigt nur
+an. Ebenso behoben: „Bereit für die Reise?“ (lädt `TripTimelineView`) und „Buchungsmails weiterleiten“ (lädt `AccountSettingsView`). **Muster:** Ein
+Abschnitt in `List`/`Form`, der anfangs nichts zeigt, wird nicht aufgebaut; ein `.task`/`.onAppear` daran läuft nie. Laden immer in der
+umgebenden Ansicht oder an einer Ansicht, die von Anfang an etwas zeigt. Texte „auf diesem iPad/iPhone“ über `DeviceInfo.deviceName`.
+Tests `InboxReloadTests.swift`.
