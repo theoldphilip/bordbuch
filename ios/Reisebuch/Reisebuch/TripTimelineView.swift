@@ -173,7 +173,7 @@ struct TripTimelineView: View {
             case .packing:
                 PackingTabView(tripId: trip.id, members: detail?.members ?? [], canEdit: edit.canEdit)
             case .docs:
-                DocumentsView(edit: edit, itemTitles: itemTitles(timeline), initial: detail?.attachments ?? [], openId: docToOpen)
+                DocumentsView(edit: edit, itemTitles: itemTitles(timeline), itemOrder: itemOrder(timeline), initial: detail?.attachments ?? [], openId: docToOpen)
                     .id(detail?.attachments?.map(\.id).joined() ?? "")
             case .share:
                 ShareTabView(tripId: trip.id, members: detail?.members ?? [], myRole: role, onChanged: { await load() },
@@ -560,6 +560,12 @@ struct TripTimelineView: View {
         } catch {
             actionError = SaveError.text(error)
         }
+    }
+
+    /// Einträge in der Reihenfolge des Ablaufs, jeder einmal (für „Einträgen zuordnen“).
+    private func itemOrder(_ t: Timeline) -> [String] {
+        var seen = Set<String>()
+        return t.phases.flatMap(\.days).flatMap(\.entries).map(\.itemId).filter { seen.insert($0).inserted }
     }
 
     private func itemTitles(_ t: Timeline) -> [String: String] {

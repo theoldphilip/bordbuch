@@ -285,3 +285,9 @@ Trip.tsx (vorher auch beim Check-out). Test `SettingsLogicTests.warningPlacement
 
 **Neu in 1.4.3** (Build 24, Philips Wunsch 18.12.2026): Fußleiste mit Symbolen (`TripTab.systemImage`, `bar`), nur Ablauf/Kreuzfahrt/Kosten/Packliste;
 Dokumente und Teilen (`TripTab.menu`) oben im Menü „…“. Test `SettingsLogicTests.tabsBarAndMenu`.
+
+**Neu in 1.5.0** (Build 25, Server 1.5.0, Philips Wahl 18.12.2026): `MapLinks.swift` („In Karten öffnen“, Regeln wie `mapPlaces` in
+`web/src/format.ts`, Abschnitt `MapSection` im Eintrags- und Hafentag-Detail, nur Links, keine Berechtigung). Dokument an mehreren Einträgen:
+`Attachment.itemIds`/`allItemIds` (Rückfall `itemId`), `LinkItemsSheet` und `DocumentLinks` in `DocumentsView.swift` (Wischen/Kontextmenü „Zuordnen“,
+`PATCH /attachments/:id` mit `itemIds`). Automatisch übernommen: `autoApplied`, Knopf „Rückgängig“ (`POST …/undo-auto`), Schalter `AutoApply` unter
+Konto (nur wenn der Server `autoApply` liefert). Systemstatus: `StatusLogic.ollamaLine`. Tests `LinksMapsTests.swift`.

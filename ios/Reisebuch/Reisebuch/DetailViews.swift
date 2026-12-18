@@ -43,7 +43,7 @@ struct ItemDetailView: View {
     private var walletPasses: [Attachment] {
         let tripId = item.tripId ?? edit?.tripId ?? ""
         return (session.cachedTripDetail(tripId: tripId)?.attachments ?? [])
-            .filter { $0.itemId == item.id && WalletPass.isPass(filename: $0.filename, mime: $0.mime) }
+            .filter { $0.allItemIds.contains(item.id) && WalletPass.isPass(filename: $0.filename, mime: $0.mime) }
     }
 
     /// Reisetag-Abfrage nur für Flug, Zug, Mietwagen, wenn der Server sie anbietet und man in der Reise bearbeiten darf.
@@ -102,6 +102,8 @@ struct ItemDetailView: View {
                     TimeRow(label: Labels.endLabel(item.type) ?? "Ende", local: end, tz: item.endTz ?? item.startTz)
                 }
             }
+
+            MapSection(places: MapLinks.places(item))
 
             let booking = bookingRows
             if !booking.isEmpty {
@@ -314,6 +316,8 @@ struct CruiseDayDetailView: View {
                     LabeledContent("Zeitzone", value: zone)
                 }
             }
+
+            MapSection(places: MapLinks.places(day))
 
             if let w = weather {
                 Section("Wetter") {

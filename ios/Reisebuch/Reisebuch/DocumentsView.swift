@@ -29,6 +29,8 @@ struct DocumentsView: View {
     @Environment(AppSession.self) private var session
     let edit: EditContext
     let itemTitles: [String: String]
+    /// Einträge in der Reihenfolge des Ablaufs, für „Einträgen zuordnen“ (1.5.0).
+    let itemOrder: [String]
 
     @State private var attachments: [Attachment]
     @State private var message: String?
@@ -45,10 +47,12 @@ struct DocumentsView: View {
     /// Dokument, das gleich geöffnet werden soll (Suchtreffer).
     let openId: String?
     @State private var passItem: PassItem?
+    @State private var linking: Attachment?
 
-    init(edit: EditContext, itemTitles: [String: String], initial: [Attachment], openId: String? = nil) {
+    init(edit: EditContext, itemTitles: [String: String], itemOrder: [String] = [], initial: [Attachment], openId: String? = nil) {
         self.edit = edit
         self.itemTitles = itemTitles
+        self.itemOrder = itemOrder
         self.openId = openId
         _attachments = State(initialValue: initial)
     }
@@ -72,12 +76,18 @@ struct DocumentsView: View {
                         .swipeActions {
                             if edit.canEdit {
                                 Button("Löschen", role: .destructive) { toDelete = a }
+                                Button("Zuordnen", systemImage: "link") { linking = a }.tint(.blue)
+                            }
+                        }
+                        .contextMenu {
+                            if edit.canEdit {
+                                Button("Einträgen zuordnen …", systemImage: "link") { linking = a }
                             }
                         }
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    if edit.canEdit && !visible.isEmpty { Text("Zum Löschen nach links wischen.") }
+                    if edit.canEdit && !visible.isEmpty { Text("Nach links wischen: löschen oder Einträgen zuordnen (auch mehreren).") }
                     if !visible.isEmpty {
                         Text("Vor der Abreise einmal mit WLAN öffnen: dann sind alle Unterlagen auch auf See ohne Internet da.")
                     }
@@ -98,6 +108,13 @@ struct DocumentsView: View {
             if let openId, let a = attachments.first(where: { $0.id == openId }) { await open(a) }
         }
         .sheet(item: $passItem) { p in AddPassSheet(pass: p.pass) }
+        .sheet(item: $linking) { a in
+            LinkItemsSheet(attachment: a, itemOrder: itemOrder, itemTitles: itemTitles) { updated in
+                if let i = attachments.firstIndex(where: { $0.id == updated.id }) { attachments[i] = updated }
+                Task { await edit.reload() }
+            }
+            .presentationSizing(.form)
+        }
         .task(id: DocumentStatus.anyPending(attachments)) {
             // Solange etwas gelesen wird und die Liste sichtbar ist: alle 5 s neu laden.
             while DocumentStatus.anyPending(attachments) && !Task.isCancelled {
@@ -136,7 +153,7 @@ struct DocumentsView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(a.filename).foregroundStyle(.primary).lineLimit(2)
-                    let sub = [a.createdAt.map { Fmt.local(String($0.prefix(10))) }, a.itemId.flatMap { itemTitles[$0] }]
+                    let sub = [a.createdAt.map { Fmt.local(String($0.prefix(10))) }, DocumentLinks.titles(a, itemTitles: itemTitles)]
                         .compactMap { $0 }.joined(separator: " · ")
                     if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(.secondary) }
                     if let status = DocumentStatus.text(a) {
@@ -164,6 +181,24 @@ struct DocumentsView: View {
         if a.analysisStatus == "done" {
             Button("Vorschläge prüfen") { reviewId = ReviewTarget(id: a.id) }
                 .font(.subheadline)
+        }
+        if a.autoApplied != nil && edit.canEdit {
+            Button("Rückgängig (neue Einträge wieder löschen)", systemImage: "arrow.uturn.backward") { Task { await undoAuto(a) } }
+                .font(.subheadline)
+        }
+    }
+
+    /// Automatisches Übernehmen zurücknehmen (1.5.0): neue Einträge weg, Vorschläge wieder zum Prüfen.
+    private func undoAuto(_ a: Attachment) async {
+        errorText = nil
+        message = nil
+        do {
+            let r = try await session.call { try await $0.undoAutoApply(attachmentId: a.id) }
+            message = DocumentLinks.undoMessage(r)
+            await reload()
+            await edit.reload()
+        } catch {
+            errorText = SaveError.text(error)
         }
     }
 
@@ -220,6 +255,99 @@ struct DocumentsView: View {
         } catch {
             errorText = SaveError.text(error)
         }
+    }
+}
+
+// MARK: - Einträgen zuordnen (1.5.0)
+
+nonisolated struct UndoAutoResult: Decodable {
+    var removed: Int? = nil
+    var kept: Int? = nil
+}
+
+nonisolated enum DocumentLinks {
+    /// Titel aller Einträge des Dokuments, z. B. „Flug TX 4512, Flug TX 4513“; nil = ganze Reise.
+    static func titles(_ a: Attachment, itemTitles: [String: String]) -> String? {
+        let t = a.allItemIds.compactMap { itemTitles[$0] }
+        return t.isEmpty ? nil : t.joined(separator: ", ")
+    }
+
+    /// Haken setzen oder entfernen; die Reihenfolge der übrigen bleibt (der erste ist der Haupteintrag).
+    static func toggled(_ ids: [String], _ id: String, on: Bool) -> [String] {
+        on ? (ids.contains(id) ? ids : ids + [id]) : ids.filter { $0 != id }
+    }
+
+    static func undoMessage(_ r: UndoAutoResult) -> String {
+        let removed = r.removed ?? 0
+        let kept = r.kept ?? 0
+        var s = "Rückgängig: \(removed) \(removed == 1 ? "Eintrag" : "Einträge") gelöscht, Vorschläge wieder zum Prüfen."
+        if kept > 0 { s += " \(kept) inzwischen geändert, \(kept == 1 ? "bleibt" : "bleiben") stehen." }
+        return s
+    }
+}
+
+private struct LinkBody: Encodable { let itemIds: [String] }
+
+extension APIClient {
+    func setAttachmentItems(id: String, itemIds: [String]) async throws -> Attachment {
+        try await send("PATCH", "/api/attachments/\(Self.pathID(id))", body: LinkBody(itemIds: itemIds))
+    }
+
+    func undoAutoApply(attachmentId: String) async throws -> UndoAutoResult {
+        try await send("POST", "/api/attachments/\(Self.pathID(attachmentId))/undo-auto", body: EmptyBody())
+    }
+}
+
+/// Haken je Eintrag; keiner = Dokument der ganzen Reise.
+struct LinkItemsSheet: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    let attachment: Attachment
+    let itemOrder: [String]
+    let itemTitles: [String: String]
+    let onSaved: (Attachment) -> Void
+    @State private var chosen: [String] = []
+    @State private var busy = false
+    @State private var errorText: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ForEach(itemOrder.filter { itemTitles[$0] != nil }, id: \.self) { id in
+                        Toggle(itemTitles[id] ?? "", isOn: Binding(get: { chosen.contains(id) },
+                                                                   set: { chosen = DocumentLinks.toggled(chosen, id, on: $0) }))
+                    }
+                } header: {
+                    Text(attachment.filename)
+                } footer: {
+                    Text("Ein Dokument kann zu mehreren Einträgen gehören, z. B. eine Buchung für Hin- und Rückflug. Keiner = ganze Reise.")
+                }
+                if let errorText { Section { Text(errorText).foregroundStyle(.red) } }
+            }
+            .navigationTitle("Zuordnen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(busy ? "Speichert …" : "Sichern") { Task { await save() } }.disabled(busy)
+                }
+            }
+            .onAppear { chosen = attachment.allItemIds }
+        }
+    }
+
+    private func save() async {
+        busy = true
+        errorText = nil
+        do {
+            let updated = try await session.call { try await $0.setAttachmentItems(id: attachment.id, itemIds: chosen) }
+            onSaved(updated)
+            dismiss()
+        } catch {
+            errorText = SaveError.text(error)
+        }
+        busy = false
     }
 }
 

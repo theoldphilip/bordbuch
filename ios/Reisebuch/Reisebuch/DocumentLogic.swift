@@ -23,6 +23,18 @@ nonisolated struct Attachment: Codable, Hashable, Identifiable {
     /// null, pending, grouped, done, failed, applied, dismissed
     let analysisStatus: String?
     let analysisError: String?
+    /// Alle Einträge des Dokuments, Haupteintrag zuerst (Server 1.5.0); fehlt bei älteren Servern.
+    var itemIds: [String]? = nil
+    /// Automatisch übernommen und noch rückgängig zu machen (Server 1.5.0).
+    var autoApplied: AutoApplied? = nil
+
+    /// Einträge des Dokuments; ältere Server kennen nur `itemId`.
+    var allItemIds: [String] { itemIds ?? itemId.map { [$0] } ?? [] }
+}
+
+nonisolated struct AutoApplied: Codable, Hashable {
+    var at: String? = nil
+    var itemCount: Int? = nil
 }
 
 nonisolated struct UploadResponse: Codable {
@@ -143,7 +155,7 @@ nonisolated enum DocumentStatus {
         case "pending": return "Wird gelesen …"
         case "done": return "Vorschläge prüfen"
         case "failed": return "Nicht gelesen" + (a.analysisError.map { ": \($0)" } ?? "")
-        case "applied": return "Übernommen"
+        case "applied": return a.autoApplied != nil ? "Automatisch übernommen" : "Übernommen"
         default: return nil
         }
     }

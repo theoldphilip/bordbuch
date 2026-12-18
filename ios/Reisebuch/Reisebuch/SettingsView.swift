@@ -140,6 +140,9 @@ struct AccountSettingsView: View {
     /// nil = noch nicht geladen oder Fehler: Abschnitt ausgeblendet. Geladen wird hier, nicht im Abschnitt (Lehre aus 1.3.1).
     @State private var autoArchive: Bool?
     @State private var autoArchiveError: String?
+    /// nil = älterer Server ohne die Einstellung oder noch nicht geladen.
+    @State private var autoApply: Bool?
+    @State private var autoApplyError: String?
 
     var body: some View {
         Form {
@@ -167,6 +170,16 @@ struct AccountSettingsView: View {
                     Text(AutoArchive.note)
                 }
             }
+            if let on = autoApply {
+                Section {
+                    Toggle(AutoApply.title, isOn: Binding(get: { on }, set: { v in Task { await setAutoApply(v) } }))
+                    if let autoApplyError { NoticeRow(ok: false, text: autoApplyError) }
+                } header: {
+                    Text("Dokumente automatisch übernehmen")
+                } footer: {
+                    Text(AutoApply.note)
+                }
+            }
             ExportSection()
             Section {
                 Button(role: .destructive) {
@@ -191,7 +204,10 @@ struct AccountSettingsView: View {
         .onAppear { if displayName.isEmpty { displayName = session.displayName } }
         .task { (mailInfo, mailAddresses) = await MailAddressesSection.load(session) }
         .task {
-            if let s = try? await session.call({ try await $0.settings() }) { autoArchive = AutoArchive.isOn(s) }
+            if let s = try? await session.call({ try await $0.settings() }) {
+                autoArchive = AutoArchive.isOn(s)
+                autoApply = AutoApply.offered(s) ? AutoApply.isOn(s) : nil
+            }
         }
     }
 
@@ -205,6 +221,19 @@ struct AccountSettingsView: View {
         } catch {
             autoArchive = !on
             autoArchiveError = SaveError.text(error)
+        }
+    }
+
+    /// Wie `setAutoArchive`, nur `autoApply`.
+    private func setAutoApply(_ on: Bool) async {
+        autoApply = on
+        autoApplyError = nil
+        do {
+            let s = try await session.call { try await $0.patchSettings(AutoApply.body(on)) }
+            autoApply = AutoApply.isOn(s)
+        } catch {
+            autoApply = !on
+            autoApplyError = SaveError.text(error)
         }
     }
 

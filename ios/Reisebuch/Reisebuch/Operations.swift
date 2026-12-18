@@ -51,6 +51,17 @@ nonisolated struct AdminStatus: Codable, Equatable {
         var active: [String]? = nil
         var costThisMonth: Double? = nil
         var costComplete: Bool? = nil
+        /// Nur wenn Ollama eingerichtet ist (Server 1.5.0).
+        var ollama: Ollama? = nil
+    }
+    struct Ollama: Codable, Equatable {
+        var url: String? = nil
+        var model: String? = nil
+        var reachable: Bool? = nil
+        var version: String? = nil
+        var installed: Bool? = nil
+        var loaded: [String]? = nil
+        var error: String? = nil
     }
     struct Flight: Codable, Equatable {
         var configured: Bool? = nil
@@ -154,6 +165,18 @@ nonisolated enum StatusLogic {
         let active = ai?.active ?? []
         let cost = String(format: "%.2f", ai?.costThisMonth ?? 0).replacingOccurrences(of: ".", with: ",")
         return "KI: \(active.isEmpty ? "aus" : active.joined(separator: " → ")) · diesen Monat ca. \(cost) $\(ai?.costComplete == false ? " (ohne Anbieter ohne Preis)" : "")"
+    }
+
+    /// Zeile „Ollama“ wie Status.tsx; nil ohne Ollama. `warn`: nicht erreichbar oder Modell fehlt.
+    static func ollamaLine(_ o: AdminStatus.Ollama?) -> (text: String, warn: Bool)? {
+        guard let o else { return nil }
+        let head = "Ollama (\(o.url ?? "?")): "
+        guard o.reachable == true else { return (head + "⚠️ " + (o.error ?? "nicht erreichbar"), true) }
+        let loaded = o.loaded ?? []
+        let text = head + "erreichbar" + (o.version.map { " (Version \($0))" } ?? "")
+            + ", Modell \(o.model ?? "?") " + (o.installed == true ? "installiert" : "⚠️ nicht installiert (ollama pull)")
+            + ", " + (loaded.isEmpty ? "gerade nichts geladen (normal nach einigen Minuten Pause)" : "geladen: \(loaded.joined(separator: ", "))")
+        return (text, o.installed != true)
     }
 
     static func flightLine(_ f: AdminStatus.Flight?) -> String {
@@ -300,6 +323,9 @@ struct SystemStatusView: View {
                 }
                 Section("Dienste") {
                     Text(StatusLogic.aiLine(s.ai))
+                    if let o = StatusLogic.ollamaLine(s.ai?.ollama) {
+                        Text(o.text).foregroundStyle(o.warn ? Color.red : Color.primary)
+                    }
                     Text(StatusLogic.flightLine(s.flight))
                     Text(StatusLogic.pushLine(s.push))
                     if let line = StatusLogic.mailLine(s.mail) {

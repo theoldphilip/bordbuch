@@ -258,6 +258,20 @@ nonisolated struct UserSettings: Decodable {
     var mailAddresses: [String]? = nil
     /// Vergangene Reisen automatisch archivieren (Server 1.3.0); fehlt = an.
     var autoArchive: Bool? = nil
+    /// Sichere Vorschläge aus dem Hintergrund ohne Prüfen übernehmen (Server 1.5.0); fehlt = aus.
+    var autoApply: Bool? = nil
+}
+
+/// Dokumente automatisch übernehmen (1.5.0), Texte wie Profile.tsx.
+enum AutoApply {
+    static let title = "Sichere Vorschläge ohne Prüfen übernehmen"
+    static let note = "Gilt für Buchungsmails und Dokumente aus dem Teilen-Menü. „Sicher“ heißt: nur neue Einträge, die KI ist sich bei allen sicher, keine Warnungen, keine Kreuzfahrt. Alles andere wartet wie bisher unter Dokumente. Du bekommst eine Mitteilung und kannst es dort rückgängig machen."
+
+    /// Fehlt der Wert (älterer Server), gilt aus.
+    static func isOn(_ s: UserSettings) -> Bool { s.autoApply ?? false }
+    /// Älterer Server ohne die Einstellung: Schalter nicht zeigen.
+    static func offered(_ s: UserSettings) -> Bool { s.autoApply != nil }
+    static func body(_ on: Bool) -> [String: JSONValue] { ["autoApply": .bool(on)] }
 }
 
 enum PaceLogic {
