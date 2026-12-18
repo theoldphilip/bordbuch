@@ -1,7 +1,7 @@
 # STAND (iOS), 18.12.2026
 
-Auftrag: `ios/AUFTRAG-1.4.1.md` (1.4.1, Build 22, Ollama in den KI-Einstellungen). Code fertig, **IPA fehlt noch** (Signieren auf dem neuen
-Mac nicht möglich, siehe unten). Auftrag bleibt darum unter `ios/`. Rückgabe zu 1.4.0 steht in der Git-Historie dieser Datei (Commit `4329b72`).
+Auftrag: `ios/AUFTRAG-1.4.1.md` (1.4.1, Build 22, Ollama in den KI-Einstellungen), erledigt und nach `ios/Auftraege/` verschoben.
+Rückgabe zu 1.4.0 steht in der Git-Historie dieser Datei (Commit `4329b72`).
 
 Seit 17.12.2026 neue Arbeitsweise: Claude Code auf dem Linux-Mint-Rechner (Architekt und iOS-Bauer in einem), gebaut wird auf dem neuen Mac mini
 (Xcode 27.3) über `tools/mac sync|run|get`. Der Mac hat kein `.git`; Git nur vom Mint.
@@ -36,21 +36,26 @@ Stand 1.4.0 (21) unverändert gebaut: Build grün, Unit-Tests 133/133, keine War
   dass die Adresse genau wie ein Schlüssel gesendet wird; das hängt bewusst nicht an `isLocal`.)
 - Release-Build (`generic/platform=iOS`, ohne Signatur) grün, keine Warnungen außer `appintentsmetadataprocessor`.
 
-## IPA: noch nicht erstellt
-Archiv mit Signatur schlägt fehl, wörtlich: `error: No Accounts: Add a new account in Accounts settings.` und
-`No profiles for 'de.theoldphilip.Reisebuch' were found`. Auf dem neuen Mac ist in Xcode noch kein Apple-Account angemeldet. Philip muss sich in
-Xcode → Settings → Accounts mit seinem Apple-Developer-Account anmelden; danach Archiv und Export neu (`-allowProvisioningUpdates`). Signing,
-Profile und Projekt habe ich nicht angefasst.
+## IPA
+- `ios/Installation/1.4.1-b22/Reisebuch-1.4.1-b22.ipa`, 2 148 916 Bytes, App, Widget und Erweiterung je 1.4.1 (22).
+- SHA256: `db9b52416cdca0ec5402742749a0d35331a301d4e7b01cdb9468e41fa433f05f` (auf Mac und Mint gleich nachgerechnet).
+- Profile: alle drei mit **4 Geräten**, **gültig bis 01.11.2027**. App mit `aps-environment` = `production`, App Group nur
+  `group.de.theoldphilip.Reisebuch`. Im Ordner 1.3.1-b20, 1.4.0-b21, 1.4.1-b22; 1.3.0-b19 entfernt.
+- **Neuer Mac, Signieren (18.12.2026):** Philip hat sich in Xcode angemeldet und das Entwicklerzertifikat samt privatem Schlüssel vom alten Mac
+  (`.p12`) importiert. Ein Distribution-Zertifikat liegt nicht im Schlüsselbund; der Export nutzt das von Apple verwaltete. Über `tools/mac` (SSH)
+  scheitert `codesign` am Schlüsselbund (`errSecInternal`, „User interaction is not allowed“). Darum hat Philip das Archiv in Xcode erstellt
+  (Product → Archive, Organizer), der Export lief danach über `tools/mac` aus diesem Archiv. Bei künftigen IPAs gleich so vorgehen, oder Philip
+  gibt den Schlüssel für `codesign` frei. Signing, Profile und Projekt habe ich nicht angefasst.
 
 ## Geänderte Dateien
 - `Reisebuch/AILogic.swift`, `Reisebuch/AISettingsView.swift`, `ReisebuchTests/AILogicTests.swift`, `Reisebuch.xcodeproj/project.pbxproj`,
   `ios/STAND.md`, `ios/CLAUDE.md`
 
 ## Commits (Hashes)
-- folgende: iOS 1.4.1 (22): Ollama in den KI-Einstellungen
+- `0c51780` iOS 1.4.1 (22): Ollama in den KI-Einstellungen; folgende: IPA
 
 ## Offene Fragen
-- Keine zum Code. Wartet auf Philips Xcode-Anmeldung für die IPA.
+- Keine.
 
 ## Was Philip testen soll (nach Installation der IPA)
 1. Einstellungen → „KI und Dokumente“ (als Admin): Abschnitt „Ollama“ mit Erklärung und Einrichtungstext, Feld „Adresse“ als normales Textfeld
