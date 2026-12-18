@@ -10,6 +10,16 @@
 
 import Foundation
 
+// MARK: - Hinweise je Auftritt eines Eintrags
+
+/// Zeigt ein Hinweis bei diesem Auftritt (Beginn/Ende) eines Eintrags? Ohne Rolle gilt er dem Beginn, wie `warningsFor` in Trip.tsx
+/// (Auftrag 1.4.2: vorher stand ein Hinweis ohne Rolle auch beim Check-out).
+enum WarningPlacement {
+    static func shows(warningRole: String?, entryRole: String) -> Bool {
+        (warningRole ?? "start") == entryRole
+    }
+}
+
 // MARK: - Reiter der Reise
 
 enum TripTab: String, CaseIterable, Identifiable {

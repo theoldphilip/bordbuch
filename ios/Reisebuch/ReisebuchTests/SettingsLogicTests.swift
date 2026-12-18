@@ -129,6 +129,16 @@ struct SettingsLogicTests {
         #expect(CruiseRoute.days(from: "2027-05-08", to: "2027-05-08", fromPort: "", toPort: "", fromTz: "", toTz: "").error != nil)
         #expect(CruiseRoute.days(from: nil, to: nil, fromPort: "", toPort: "", fromTz: "", toTz: "").days.isEmpty)
     }
+
+    // Auftrag 1.4.2: Hinweis ohne Rolle nur beim Beginn (Check-in), nicht beim Check-out
+    @Test func warningPlacement() {
+        #expect(WarningPlacement.shows(warningRole: nil, entryRole: "start"))
+        #expect(!WarningPlacement.shows(warningRole: nil, entryRole: "end"))
+        #expect(WarningPlacement.shows(warningRole: "end", entryRole: "end"))
+        #expect(!WarningPlacement.shows(warningRole: "end", entryRole: "start"))
+        #expect(WarningPlacement.shows(warningRole: "start", entryRole: "start"))
+        #expect(!WarningPlacement.shows(warningRole: "start", entryRole: "end"))
+    }
 }
 
 // ENDE SettingsLogicTests.swift

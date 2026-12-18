@@ -143,7 +143,8 @@ struct TripTimelineView: View {
     private var list: some View {
         tabContent
             .readableWidth()
-            .safeAreaInset(edge: .top, spacing: 0) { tabBar }
+            // Reiter in der Fußzeile (1.4.2): oben verschwand die Leiste unter iOS 26 hinter der Titelleiste.
+            .safeAreaInset(edge: .bottom, spacing: 0) { tabBar }
             .navigationTitle(detail?.trip?.title ?? trip.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar }
@@ -1012,7 +1013,7 @@ private struct EntryRow: View {
 
     /// Hinweise mit Rolle (start/end) nur beim passenden Auftritt des Eintrags zeigen.
     private var roleWarnings: [TimelineWarning] {
-        warnings.filter { $0.role == nil || $0.role == entry.role }
+        warnings.filter { WarningPlacement.shows(warningRole: $0.role, entryRole: entry.role) }
     }
 
     private var titleText: String {

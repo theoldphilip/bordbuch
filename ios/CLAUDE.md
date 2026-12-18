@@ -273,3 +273,7 @@ Reisen“ (geladen in `AccountSettingsView`). `AppSession.fetchTrips` löscht Of
 **Neu in 1.4.1** (Build 22, Auftrag `ios/AUFTRAG-1.4.1.md`, Server 1.4.0): Ollama in den KI-Einstellungen. `AIConfigBody.isLocal` (nur `ollama`),
 `what`, `notConfiguredSuffix`, `configuredText` (volle Adresse statt „endet auf“). `AISettingsView`: Adressfeld als `TextField` (URL-Tastatur),
 Erklärung und Einrichtung wie `Ai.tsx`. Gebaut erstmals auf dem neuen Mac mini über `tools/mac` vom Mint aus. Tests in `AILogicTests.swift`.
+
+**Neu in 1.4.2** (Build 23, Philips Wunsch 18.12.2026, kein Auftragsdokument): Reiterleiste der Reise in der Fußzeile (`safeAreaInset(edge: .bottom)`),
+oben war sie unter iOS 26 nicht zu sehen. `WarningPlacement.shows` (in `SettingsLogic.swift`): Hinweis ohne Rolle nur beim Beginn wie `warningsFor` in
+Trip.tsx (vorher auch beim Check-out). Test `SettingsLogicTests.warningPlacement`.
