@@ -115,6 +115,11 @@ Dazu gilt:
 - IPA (nach Freigabe): in `ios/Reisebuch` `xcodebuild … -configuration Release -destination 'generic/platform=iOS' -archivePath <Scratchpad>/Reisebuch-<V>-b<B>.xcarchive -allowProvisioningUpdates archive`,
   dann `xcodebuild -exportArchive -archivePath … -exportOptionsPlist ExportOptions.plist -exportPath <Scratchpad>/export -allowProvisioningUpdates`.
   Ablage `ios/Installation/<V>-b<B>/Reisebuch-<V>-b<B>.ipa` + `SHA256.txt` (`shasum -a 256`), nur die letzten drei Versionen behalten.
+- **Seit 1.4.2 (neuer Mac, Bau vom Mint):** IPA nur noch mit `ios/scripts/ipa.sh <V> <B>` (im Repo-Stamm auf dem Mac, also
+  `tools/mac sync bordbuch` und dann `tools/mac run bordbuch zsh ios/scripts/ipa.sh <V> <B>`). Über SSH ist der Schlüsselbund gesperrt; das Skript
+  archiviert unsigniert, signiert die Teile ad hoc mit ihren Entitlements und exportiert mit dem App-Store-Connect-API-Schlüssel aus
+  `<repo>/.signing/` (nie in Git). Danach sofort `tools/mac get bordbuch ios/Installation/<V>-b<B>/ ios/Installation/` (legt die Dateien
+  flach ab, in den Ordner verschieben) und SHA-256 auf dem Mint nachrechnen; ein späteres `sync` löscht das Ergebnis auf dem Mac.
 
 ## Womit du anfängst
 1. Trennungsprüfung (oben).

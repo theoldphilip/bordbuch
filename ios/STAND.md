@@ -1,68 +1,56 @@
 # STAND (iOS), 18.12.2026
 
-Auftrag: `ios/AUFTRAG-1.4.1.md` (1.4.1, Build 22, Ollama in den KI-Einstellungen), erledigt und nach `ios/Auftraege/` verschoben.
-Rückgabe zu 1.4.0 steht in der Git-Historie dieser Datei (Commit `4329b72`).
+1.4.2 (Build 23), kein Auftragsdokument. Philips Wünsche vom 18.12.2026: Reiter je Reise in der Fußzeile, doppelter Hotel-Hinweis.
+Rückgabe zu 1.4.1 steht in der Git-Historie dieser Datei (Commit `bccb236`).
 
-Seit 17.12.2026 neue Arbeitsweise: Claude Code auf dem Linux-Mint-Rechner (Architekt und iOS-Bauer in einem), gebaut wird auf dem neuen Mac mini
-(Xcode 27.3) über `tools/mac sync|run|get`. Der Mac hat kein `.git`; Git nur vom Mint.
+Arbeitsweise: Claude Code auf dem Linux-Mint-Rechner (Architekt und iOS-Bauer in einem), gebaut wird auf dem Mac mini (Xcode 27.3) über
+`tools/mac sync|run|get`. Der Mac hat kein `.git`; Git nur vom Mint.
 
-## Trennungsprüfung (Ausgabe der Befehle, gekürzt, auf dem Mint)
+## Trennungsprüfung (gekürzt, auf dem Mint)
 ```
 git rev-parse --show-toplevel  -> /home/ki/bordbuch
 git remote get-url origin      -> https://github.com/theoldphilip/bordbuch.git
-pwd                            -> /home/ki/bordbuch/ios
-ls <repo>                      -> CLAUDE.md docker-compose.yml Dockerfile docs ios package.json README.md scripts server VERSION web (+ lokale Notizdateien)
 git ls-files | grep -ci gym    -> 0
 Bundle-IDs im pbxproj          -> nur de.theoldphilip.Reisebuch(…), kein GymNative
 ```
-Ergebnis: bestanden. Auf dem Mac liegt der Spiegel unter `~/Projekte/bordbuch`.
-
-## Probebau vor dem Auftrag
-Stand 1.4.0 (21) unverändert gebaut: Build grün, Unit-Tests 133/133, keine Warnungen außer `appintentsmetadataprocessor`.
+Ergebnis: bestanden.
 
 ## Was ich getan habe
-- Version 1.4.1 / Build 22 in allen 10 Vorkommen je Schlüssel.
-- **Teil A:** `AIConfigBody` (in `AILogic.swift`) um reine Funktionen ergänzt: `isLocal` (nur `ollama`), `what` („Adresse“/„Schlüssel“),
-  `notConfiguredSuffix` („ (keine Adresse)“/„ (kein Schlüssel)“), `configuredText` (Ollama: „Eingerichtet: <volle Adresse>“ + „ (aus der .env auf
-  dem Server)“; sonst wie bisher „Schlüssel eingerichtet (endet auf abcd …)“). `AISettingsView`: Abschnitt Ollama mit Stand, Erklärung und
-  Einrichtung auf dem Mac wie `Ai.tsx` (`ollama pull <defaultModel>`, „Expose Ollama to the network“, feste IP); Eingabe als `TextField` mit
-  URL-Tastatur, Titel „Adresse“/„Neue Adresse“, Platzhalter `http://192.168.1.20:11434`; Knopf „Adresse entfernen“, Rückfrage und Meldungen mit
-  „Adresse“. Hauptanbieter-Auswahl „(keine Adresse)“. Fußnote zu den Schlüsseln und KI-Verbrauch unverändert.
-- **Teil B:** „Über Reisebuch“ liest die Bundle-Version, zeigt also 1.4.1 (Build 22) ohne Codeänderung.
+- Version 1.4.2 / Build 23 in allen 10 Vorkommen je Schlüssel.
+- **Reiter in der Fußzeile:** Die Leiste (Ablauf, Kreuzfahrt, Kosten, Packliste, Teilen …) sitzt jetzt mit `safeAreaInset(edge: .bottom)`
+  unten. Oben war sie unter iOS 26 nicht zu sehen, die Kosten waren dadurch nicht erreichbar.
+- **Hotel-Hinweis nur einmal:** Ein Hinweis ohne Rolle erscheint nur noch beim Beginn eines Eintrags (wie `warningsFor` in `Trip.tsx`), nicht
+  zusätzlich beim Check-out. Reine Funktion `WarningPlacement.shows` in `SettingsLogic.swift`.
+- **IPA ohne Handarbeit am Mac:** neues Skript `ios/scripts/ipa.sh`. Archiv unsigniert, Teile ad hoc mit ihren Entitlements-Dateien signiert,
+  Export über Xcode mit dem App-Store-Connect-API-Schlüssel (Team-Schlüssel, Admin). Xcode signiert dabei mit dem von Apple verwalteten
+  Apple-Distribution-Zertifikat; der gesperrte Schlüsselbund über SSH spielt keine Rolle mehr. Schlüssel und IDs liegen nur in `<repo>/.signing/`
+  (auf dem Mint, nicht in Git, per `tools/mac sync` auf dem Mac). Das Skript prüft Versionen, App Group, `aps-environment` = `production`,
+  Profile, Signatur und schreibt die IPA mit `SHA256.txt` nach `ios/Installation/`. Projekt, Signing und Capabilities unverändert.
 
 ## Build-Ergebnis
-- Debug-Build und Unit-Tests grün: **136/136** (3 neue in `AILogicTests.swift`: `ollamaIsLocalOnly`, `configuredTexts`, `ollamaAddressBodies`).
-- Gegenprobe: `isLocal` fest auf `false` → `ollamaIsLocalOnly` und `configuredTexts` rot, danach zurück und grün. (`ollamaAddressBodies` prüft,
-  dass die Adresse genau wie ein Schlüssel gesendet wird; das hängt bewusst nicht an `isLocal`.)
-- Release-Build (`generic/platform=iOS`, ohne Signatur) grün, keine Warnungen außer `appintentsmetadataprocessor`.
+- Debug-Build und Unit-Tests grün: **137/137** (neu: `SettingsLogicTests.warningPlacement`).
+- Gegenprobe: alte Regel (`role == nil || role == entry.role`) → `warningPlacement` rot, danach zurück und grün.
+- Release-Archiv ohne Warnungen außer `appintentsmetadataprocessor`.
 
 ## IPA
-- `ios/Installation/1.4.1-b22/Reisebuch-1.4.1-b22.ipa`, 2 148 916 Bytes, App, Widget und Erweiterung je 1.4.1 (22).
-- SHA256: `db9b52416cdca0ec5402742749a0d35331a301d4e7b01cdb9468e41fa433f05f` (auf Mac und Mint gleich nachgerechnet).
-- Profile: alle drei mit **4 Geräten**, **gültig bis 01.11.2027**. App mit `aps-environment` = `production`, App Group nur
-  `group.de.theoldphilip.Reisebuch`. Im Ordner 1.3.1-b20, 1.4.0-b21, 1.4.1-b22; 1.3.0-b19 entfernt.
-- **Neuer Mac, Signieren (18.12.2026):** Philip hat sich in Xcode angemeldet und das Entwicklerzertifikat samt privatem Schlüssel vom alten Mac
-  (`.p12`) importiert. Ein Distribution-Zertifikat liegt nicht im Schlüsselbund; der Export nutzt das von Apple verwaltete. Über `tools/mac` (SSH)
-  scheitert `codesign` am Schlüsselbund (`errSecInternal`, „User interaction is not allowed“). Darum hat Philip das Archiv in Xcode erstellt
-  (Product → Archive, Organizer), der Export lief danach über `tools/mac` aus diesem Archiv. Bei künftigen IPAs gleich so vorgehen, oder Philip
-  gibt den Schlüssel für `codesign` frei. Signing, Profile und Projekt habe ich nicht angefasst.
+- `ios/Installation/1.4.2-b23/Reisebuch-1.4.2-b23.ipa`, 2 149 042 Bytes, App, Widget und Erweiterung je 1.4.2 (23).
+- SHA256: `8f1dabaa3c003f243b952f4fdb402922c0c4cca09403a134dd322e752842c3e8` (auf Mac und Mint gleich).
+- Signiert mit Apple Distribution, Profile alle drei mit **4 Geräten**, **gültig bis 01.11.2027**. App mit `aps-environment` = `production`,
+  App Group nur `group.de.theoldphilip.Reisebuch`.
+- Im Ordner 1.4.0-b21, 1.4.1-b22, 1.4.2-b23; 1.3.1-b20 entfernt.
 
 ## Geänderte Dateien
-- `Reisebuch/AILogic.swift`, `Reisebuch/AISettingsView.swift`, `ReisebuchTests/AILogicTests.swift`, `Reisebuch.xcodeproj/project.pbxproj`,
-  `ios/STAND.md`, `ios/CLAUDE.md`
+- `Reisebuch/TripTimelineView.swift`, `Reisebuch/SettingsLogic.swift`, `ReisebuchTests/SettingsLogicTests.swift`,
+  `Reisebuch.xcodeproj/project.pbxproj`, `ios/scripts/ipa.sh` (neu), `ios/Installation/README.md`, `ios/STAND.md`, `ios/CLAUDE.md`
 
 ## Commits (Hashes)
-- `0c51780` iOS 1.4.1 (22): Ollama in den KI-Einstellungen; folgende: IPA
+- `281975e` iOS 1.4.2 (23): Reiter in der Fußzeile, Hotel-Hinweis nicht mehr beim Check-out; folgende: IPA und Skript
 
 ## Offene Fragen
 - Keine.
 
 ## Was Philip testen soll (nach Installation der IPA)
-1. Einstellungen → „KI und Dokumente“ (als Admin): Abschnitt „Ollama“ mit Erklärung und Einrichtungstext, Feld „Adresse“ als normales Textfeld
-   (Eingabe sichtbar, URL-Tastatur), Platzhalter `http://192.168.1.20:11434`.
-2. Hauptanbieter-Auswahl: Ollama ohne Adresse zeigt „(keine Adresse)“, die anderen ohne Schlüssel „(kein Schlüssel)“.
-3. Nach dem Einrichten von Ollama auf dem Mac: Adresse eintragen, „Prüfen und speichern“ → „Ollama: Adresse geprüft und gespeichert.“, danach
-   „Eingerichtet: http://…:11434.“ mit der vollen Adresse. Hauptanbieter „Ollama“, „Verbindung testen“.
-4. „Adresse entfernen“: Rückfrage „Adresse von Ollama aus den Einstellungen entfernen?“.
-5. Claude/ChatGPT zeigen weiter „Schlüssel eingerichtet (endet auf …)“ und verdeckte Felder.
-6. „Über Reisebuch“: App 1.4.1 (Build 22).
+1. Eine Reise öffnen: Reiter unten (Ablauf, Kosten, …), Wechsel funktioniert, nichts wird von der Leiste verdeckt (ganz nach unten scrollen).
+2. Reiter „Kosten“ der Lissabon-Testreise: hat Ollama die Preise gelesen (Flüge 486 EUR, Hotel 712 EUR, Anzahlung 240 EUR, fällig 13.04.2027)?
+3. Hotel-Hinweis („Check-in erst ab …“) steht nur noch beim Check-in, nicht mehr beim Check-out.
+4. „Über Reisebuch“: App 1.4.2 (Build 23).
