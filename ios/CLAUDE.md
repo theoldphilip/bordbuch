@@ -269,3 +269,7 @@ Tests `InboxReloadTests.swift`.
 **Neu in 1.4.0** (Build 21, Auftrag in `ios/Auftraege/AUFTRAG-1.4.0.md`, Server 1.3.0): vergangene Reisen archiviert der Server selbst. `AutoArchive`
 in `Archive.swift` (`isOn`: fehlt = an, `body` nur `autoArchive`, `newlyArchived` alter gegen neuer Liste). Schalter unter Konto → „Vergangene
 Reisen“ (geladen in `AccountSettingsView`). `AppSession.fetchTrips` löscht Offline-Dateien neu archivierter Reisen. Tests `AutoArchiveTests.swift`.
+
+**Neu in 1.4.1** (Build 22, Auftrag `ios/AUFTRAG-1.4.1.md`, Server 1.4.0): Ollama in den KI-Einstellungen. `AIConfigBody.isLocal` (nur `ollama`),
+`what`, `notConfiguredSuffix`, `configuredText` (volle Adresse statt „endet auf“). `AISettingsView`: Adressfeld als `TextField` (URL-Tastatur),
+Erklärung und Einrichtung wie `Ai.tsx`. Gebaut erstmals auf dem neuen Mac mini über `tools/mac` vom Mint aus. Tests in `AILogicTests.swift`.

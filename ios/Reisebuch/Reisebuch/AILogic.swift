@@ -219,7 +219,7 @@ enum TripTitle {
 // MARK: - KI-Einstellungen
 
 nonisolated struct AIProviderState: Decodable, Identifiable, Equatable {
-    /// anthropic, openai, gemini
+    /// anthropic, openai, gemini, ollama
     let id: String
     let label: String
     let configured: Bool
@@ -259,6 +259,24 @@ enum AIConfigBody {
     static func model(_ provider: String, _ model: String) -> [String: JSONValue] {
         let m = model.trimmingCharacters(in: .whitespacesAndNewlines)
         return ["providers": .object([provider: .object(["model": m.isEmpty ? .null : .string(m)])])]
+    }
+
+    /// Lokaler Anbieter im Heimnetz (Auftrag 1.4.1): statt Schlüssel eine Adresse, die kein Geheimnis ist (wie `local` in Ai.tsx).
+    static func isLocal(_ id: String) -> Bool { id == "ollama" }
+
+    /// „Adresse“ bzw. „Schlüssel“ für Knöpfe, Rückfragen und Meldungen.
+    static func what(_ id: String) -> String { isLocal(id) ? "Adresse" : "Schlüssel" }
+
+    /// Zusatz in der Hauptanbieter-Auswahl für nicht eingerichtete Anbieter.
+    static func notConfiguredSuffix(_ id: String) -> String { isLocal(id) ? " (keine Adresse)" : " (kein Schlüssel)" }
+
+    /// Text für den eingerichteten Zustand: bei Ollama die ganze Adresse, sonst die letzten Zeichen des Schlüssels.
+    static func configuredText(_ p: AIProviderState) -> String {
+        let env = p.source == "env"
+        if isLocal(p.id) {
+            return "Eingerichtet: \(p.keyHint ?? "")\(env ? " (aus der .env auf dem Server)" : "")."
+        }
+        return "Schlüssel eingerichtet (endet auf \(String((p.keyHint ?? "").drop { $0 == "…" }))\(env ? ", aus der .env auf dem Server" : ""))."
     }
 
     static let whereToGet: [String: (site: String, hint: String)] = [

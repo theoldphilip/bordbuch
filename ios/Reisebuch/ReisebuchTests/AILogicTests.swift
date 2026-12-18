@@ -96,6 +96,37 @@ struct AILogicTests {
         #expect(AIConfigBody.model("openai", "") == ["providers": .object(["openai": .object(["model": .null])])])
         #expect(AIConfigBody.model("openai", "gpt-x") == ["providers": .object(["openai": .object(["model": .string("gpt-x")])])])
     }
+
+    // Auftrag 1.4.1: Ollama mit Adresse statt Schlüssel
+    @Test func ollamaIsLocalOnly() {
+        #expect(AIConfigBody.isLocal("ollama"))
+        for id in ["anthropic", "openai", "gemini", ""] { #expect(!AIConfigBody.isLocal(id)) }
+        #expect(AIConfigBody.what("ollama") == "Adresse")
+        #expect(AIConfigBody.what("anthropic") == "Schlüssel")
+        #expect(AIConfigBody.notConfiguredSuffix("ollama") == " (keine Adresse)")
+        #expect(AIConfigBody.notConfiguredSuffix("gemini") == " (kein Schlüssel)")
+    }
+
+    @Test func configuredTexts() {
+        let ollama = AIProviderState(id: "ollama", label: "Ollama", configured: true, source: "settings",
+                                     keyHint: "http://192.168.1.20:11434", model: nil, defaultModel: "qwen3:14b")
+        #expect(AIConfigBody.configuredText(ollama) == "Eingerichtet: http://192.168.1.20:11434.")
+        let ollamaEnv = AIProviderState(id: "ollama", label: "Ollama", configured: true, source: "env",
+                                        keyHint: "http://10.0.0.5:11434", model: nil, defaultModel: nil)
+        #expect(AIConfigBody.configuredText(ollamaEnv) == "Eingerichtet: http://10.0.0.5:11434 (aus der .env auf dem Server).")
+        let claude = AIProviderState(id: "anthropic", label: "Claude", configured: true, source: "settings",
+                                     keyHint: "…abcd", model: nil, defaultModel: nil)
+        #expect(AIConfigBody.configuredText(claude) == "Schlüssel eingerichtet (endet auf abcd).")
+        let claudeEnv = AIProviderState(id: "anthropic", label: "Claude", configured: true, source: "env",
+                                        keyHint: "…wxyz", model: nil, defaultModel: nil)
+        #expect(AIConfigBody.configuredText(claudeEnv) == "Schlüssel eingerichtet (endet auf wxyz, aus der .env auf dem Server).")
+    }
+
+    @Test func ollamaAddressBodies() {
+        #expect(AIConfigBody.key("ollama", " http://192.168.1.20:11434\n")
+                == ["providers": .object(["ollama": .object(["key": .string("http://192.168.1.20:11434")])])])
+        #expect(AIConfigBody.key("ollama", nil) == ["providers": .object(["ollama": .object(["key": .null])])])
+    }
 }
 
 // ENDE AILogicTests.swift

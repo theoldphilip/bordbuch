@@ -4,7 +4,7 @@
 //
 //  Einstellungen „KI und Dokumente“ (Auftrag 0.8.0, wie settings/Ai.tsx): Stand aus /ai/status für alle; für Admins Hauptanbieter,
 //  Ausweich, Schlüssel und Modell je Anbieter (Claude, ChatGPT, Gemini) und Verbindungstest. Ein API-Schlüssel steht nur im Feld,
-//  bis er gesendet ist: nie in UserDefaults, Schlüsselbund, Cache oder Log.
+//  bis er gesendet ist: nie in UserDefaults, Schlüsselbund, Cache oder Log. Ollama (1.4.1) hat statt Schlüssel eine Adresse im Heimnetz.
 //
 
 import SwiftUI
@@ -39,11 +39,13 @@ struct AISettingsView: View {
             await session.refreshAIStatus()
             if session.isAdmin { await load() }
         }
-        .confirmationDialog("Schlüssel von \(removing?.label ?? "") aus den Einstellungen entfernen?",
+        .confirmationDialog("\(AIConfigBody.what(removing?.id ?? "")) von \(removing?.label ?? "") aus den Einstellungen entfernen?",
                             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible) {
             Button("Entfernen", role: .destructive) {
-                if let p = removing { Task { await put(AIConfigBody.key(p.id, nil), "key-\(p.id)", "\(p.label): Schlüssel entfernt.") } }
+                if let p = removing {
+                    Task { await put(AIConfigBody.key(p.id, nil), "key-\(p.id)", "\(p.label): \(AIConfigBody.what(p.id)) entfernt.") }
+                }
             }
         }
     }
@@ -84,7 +86,7 @@ struct AISettingsView: View {
             Picker("Hauptanbieter", selection: Binding(get: { cfg.primary ?? "" }, set: { id in
                 Task { await put(AIConfigBody.primary(id), "primary", "Hauptanbieter geändert.") }
             })) {
-                ForEach(cfg.providers) { p in Text(p.label + (p.configured ? "" : " (kein Schlüssel)")).tag(p.id) }
+                ForEach(cfg.providers) { p in Text(p.label + (p.configured ? "" : AIConfigBody.notConfiguredSuffix(p.id))).tag(p.id) }
             }
             .disabled(!configurable || busy != nil)
             Toggle("Ausweich: bei einem Fehler die anderen Anbieter mit Schlüssel versuchen", isOn: Binding(get: { cfg.fallback == true }, set: { on in
@@ -106,8 +108,10 @@ struct AISettingsView: View {
         }
         ForEach(cfg.providers) { p in
             Section(p.label) {
-                if p.configured {
-                    Text("Schlüssel eingerichtet (endet auf \(String((p.keyHint ?? "").drop { $0 == "…" }))\(p.source == "env" ? ", aus der .env auf dem Server" : "")).")
+                if AIConfigBody.isLocal(p.id) {
+                    localInfo(p)
+                } else if p.configured {
+                    Text(AIConfigBody.configuredText(p))
                         .font(.subheadline)
                 } else {
                     let w = AIConfigBody.whereToGet[p.id]
@@ -115,12 +119,11 @@ struct AISettingsView: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
                 if configurable {
-                    SecureField(p.configured ? "Neuer Schlüssel" : "API-Schlüssel", text: Binding(get: { keys[p.id] ?? "" }, set: { keys[p.id] = $0 }))
-                        .textInputAutocapitalization(.never).autocorrectionDisabled().textContentType(.none)
+                    keyField(p)
                     Button(busy == "key-\(p.id)" ? "Prüft …" : "Prüfen und speichern") { Task { await saveKey(p) } }
                         .disabled(busy != nil || (keys[p.id] ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
                     if p.source == "settings" {
-                        Button("Schlüssel entfernen", role: .destructive) { removing = p }.disabled(busy != nil)
+                        Button("\(AIConfigBody.what(p.id)) entfernen", role: .destructive) { removing = p }.disabled(busy != nil)
                     }
                     TextField("Modell (leer = \(p.defaultModel ?? "Standard"))",
                               text: Binding(get: { models[p.id] ?? (p.model == p.defaultModel ? "" : (p.model ?? "")) },
@@ -137,6 +140,38 @@ struct AISettingsView: View {
         Section {
             Text("Schlüssel werden auf dem Server in der Datenbank gespeichert (auch in den täglichen Backups) und nie wieder angezeigt. Gib sie nur über die verschlüsselte Verbindung ein (VPN oder https://…:8444).")
                 .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    /// Ollama (1.4.1): Stand mit voller Adresse, Erklärung und Einrichtung auf dem Mac wie Ai.tsx.
+    @ViewBuilder
+    private func localInfo(_ p: AIProviderState) -> some View {
+        Text((p.configured ? AIConfigBody.configuredText(p) : "Nicht eingerichtet.")
+             + " Ein Modell auf einem Rechner im Heimnetz (z. B. Mac mini): kostenlos, die Unterlagen verlassen das Haus nicht. Ollama liest"
+             + " Buchungsmails, PDFs mit Text, prüft Reisen und schlägt Packlisten vor. Was es nicht kann, übernimmt mit eingeschaltetem Ausweich"
+             + " der nächste Anbieter: Websuche (Recherche, Reisetag-Abfrage), gescannte PDFs, Fotos (außer mit Bild-Modell wie gemma3:12b) und"
+             + " Antworten, die nicht passen. Ist der Rechner aus, springt der Ausweich ebenfalls ein.")
+            .font(.subheadline).foregroundStyle(.secondary)
+        Text("Auf dem Mac: Ollama installieren, im Terminal „ollama pull \(p.defaultModel ?? "qwen3:14b")“, in den Ollama-Einstellungen"
+             + " „Expose Ollama to the network“ einschalten (ältere Versionen: „launchctl setenv OLLAMA_HOST 0.0.0.0“, Ollama neu starten)."
+             + " Der Mac braucht eine feste IP-Adresse; Adresse hier: http://<IP>:11434.")
+            .font(.footnote).foregroundStyle(.secondary)
+    }
+
+    /// Schlüssel verdeckt, Ollama-Adresse als normales Feld mit URL-Tastatur.
+    @ViewBuilder
+    private func keyField(_ p: AIProviderState) -> some View {
+        let text = Binding(get: { keys[p.id] ?? "" }, set: { keys[p.id] = $0 })
+        if AIConfigBody.isLocal(p.id) {
+            LabeledContent(p.configured ? "Neue Adresse" : "Adresse") {
+                TextField("http://192.168.1.20:11434", text: text)
+                    .keyboardType(.URL).textContentType(.URL)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .multilineTextAlignment(.trailing)
+            }
+        } else {
+            SecureField(p.configured ? "Neuer Schlüssel" : "API-Schlüssel", text: text)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().textContentType(.none)
         }
     }
 
@@ -170,7 +205,7 @@ struct AISettingsView: View {
         let key = (keys[p.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else { return }
         // Bei Fehler bleibt das Feld gefüllt; nach Erfolg geleert.
-        if await put(AIConfigBody.key(p.id, key), "key-\(p.id)", "\(p.label): Schlüssel geprüft und gespeichert.") {
+        if await put(AIConfigBody.key(p.id, key), "key-\(p.id)", "\(p.label): \(AIConfigBody.what(p.id)) geprüft und gespeichert.") {
             keys[p.id] = ""
         }
     }

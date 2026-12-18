@@ -1,56 +1,63 @@
-# STAND (iOS), 17.12.2026
+# STAND (iOS), 18.12.2026
 
-Auftrag: `ios/AUFTRAG-1.4.0.md` (1.4.0, Build 21, vergangene Reisen automatisch archivieren), erledigt und nach `ios/Auftraege/` verschoben.
-Rückgabe zu 1.3.1 steht in der Git-Historie dieser Datei (Commit `3d890df`).
+Auftrag: `ios/AUFTRAG-1.4.1.md` (1.4.1, Build 22, Ollama in den KI-Einstellungen). Code fertig, **IPA fehlt noch** (Signieren auf dem neuen
+Mac nicht möglich, siehe unten). Auftrag bleibt darum unter `ios/`. Rückgabe zu 1.4.0 steht in der Git-Historie dieser Datei (Commit `4329b72`).
 
-## Trennungsprüfung (Ausgabe der Befehle, gekürzt)
+Seit 17.12.2026 neue Arbeitsweise: Claude Code auf dem Linux-Mint-Rechner (Architekt und iOS-Bauer in einem), gebaut wird auf dem neuen Mac mini
+(Xcode 27.3) über `tools/mac sync|run|get`. Der Mac hat kein `.git`; Git nur vom Mint.
+
+## Trennungsprüfung (Ausgabe der Befehle, gekürzt, auf dem Mint)
 ```
-git rev-parse --show-toplevel  -> /Users/philippleissner/Projekte/bordbuch
+git rev-parse --show-toplevel  -> /home/ki/bordbuch
 git remote get-url origin      -> https://github.com/theoldphilip/bordbuch.git
-pwd                            -> /Users/philippleissner/Projekte/bordbuch/ios
-ls <repo>                      -> CLAUDE.md docker-compose.yml Dockerfile docs ios package.json README.md scripts server VERSION web
+pwd                            -> /home/ki/bordbuch/ios
+ls <repo>                      -> CLAUDE.md docker-compose.yml Dockerfile docs ios package.json README.md scripts server VERSION web (+ lokale Notizdateien)
 git ls-files | grep -ci gym    -> 0
+Bundle-IDs im pbxproj          -> nur de.theoldphilip.Reisebuch(…), kein GymNative
 ```
-Ergebnis: bestanden. `git config user.email` → `noreply@anthropic.com`.
+Ergebnis: bestanden. Auf dem Mac liegt der Spiegel unter `~/Projekte/bordbuch`.
+
+## Probebau vor dem Auftrag
+Stand 1.4.0 (21) unverändert gebaut: Build grün, Unit-Tests 133/133, keine Warnungen außer `appintentsmetadataprocessor`.
 
 ## Was ich getan habe
-- Version 1.4.0 / Build 21 in allen 10 Vorkommen je Schlüssel.
-- **Teil A:** `UserSettings.autoArchive` (optional). `AutoArchive` in `Archive.swift` (rein): `isOn` (fehlt = an), `body` (PATCH nur mit
-  `autoArchive`), Titel und Satz wie `Profile.tsx`. Einstellungen → Konto: Abschnitt „Vergangene Reisen“ mit Schalter und Satz. Geladen in
-  `AccountSettingsView` selbst (nicht im Abschnitt, Lehre aus 1.3.1); offline/Fehler beim Laden: Abschnitt ausgeblendet. Umschalten sofort, bei
-  Fehler zurück und Servertext.
-- **Teil B:** `AppSession.fetchTrips` vergleicht die alte gespeicherte mit der neuen Liste (`AutoArchive.newlyArchived`) und löscht für neu
-  archivierte Reisen die Offline-Dateien wie beim Archivieren von Hand (`ResponseCache.removeTrip`, `offlineDocs.removeTrip`). Liste, Widget und
-  Erinnerungen folgen schon `archived`/`TripArchive.isActive`. Zurückholen unverändert (`DELETE /trips/:id/archive`).
-- **Teil C:** „Über Reisebuch“ zeigt App 1.4.0 (Build 21) und Server-Version (aus der Bundle-Version).
+- Version 1.4.1 / Build 22 in allen 10 Vorkommen je Schlüssel.
+- **Teil A:** `AIConfigBody` (in `AILogic.swift`) um reine Funktionen ergänzt: `isLocal` (nur `ollama`), `what` („Adresse“/„Schlüssel“),
+  `notConfiguredSuffix` („ (keine Adresse)“/„ (kein Schlüssel)“), `configuredText` (Ollama: „Eingerichtet: <volle Adresse>“ + „ (aus der .env auf
+  dem Server)“; sonst wie bisher „Schlüssel eingerichtet (endet auf abcd …)“). `AISettingsView`: Abschnitt Ollama mit Stand, Erklärung und
+  Einrichtung auf dem Mac wie `Ai.tsx` (`ollama pull <defaultModel>`, „Expose Ollama to the network“, feste IP); Eingabe als `TextField` mit
+  URL-Tastatur, Titel „Adresse“/„Neue Adresse“, Platzhalter `http://192.168.1.20:11434`; Knopf „Adresse entfernen“, Rückfrage und Meldungen mit
+  „Adresse“. Hauptanbieter-Auswahl „(keine Adresse)“. Fußnote zu den Schlüsseln und KI-Verbrauch unverändert.
+- **Teil B:** „Über Reisebuch“ liest die Bundle-Version, zeigt also 1.4.1 (Build 22) ohne Codeänderung.
 
 ## Build-Ergebnis
-- Grün für alle Targets (sauberer Build und Archiv), keine Warnungen; nur die bekannte Meldung `appintentsmetadataprocessor`.
-- Unit-Tests **133/133** grün (3 neue in `ReisebuchTests/AutoArchiveTests.swift`). Gegenprobe: fehlender Wert = aus, PATCH-Body mit zusätzlichem
-  Feld, „neu archiviert“ ohne Vergleich mit der alten Liste → alle drei Tests rot, danach zurück und grün.
+- Debug-Build und Unit-Tests grün: **136/136** (3 neue in `AILogicTests.swift`: `ollamaIsLocalOnly`, `configuredTexts`, `ollamaAddressBodies`).
+- Gegenprobe: `isLocal` fest auf `false` → `ollamaIsLocalOnly` und `configuredTexts` rot, danach zurück und grün. (`ollamaAddressBodies` prüft,
+  dass die Adresse genau wie ein Schlüssel gesendet wird; das hängt bewusst nicht an `isLocal`.)
+- Release-Build (`generic/platform=iOS`, ohne Signatur) grün, keine Warnungen außer `appintentsmetadataprocessor`.
 
-## IPA
-- `ios/Installation/1.4.0-b21/Reisebuch-1.4.0-b21.ipa`, 2 181 856 Bytes, App, Widget und Erweiterung je 1.4.0 (21).
-- SHA256: `150c89c032214383d0fae00300137411e8b5e05ab9ed6a2919db192e02c64ee3`
-- Profile: alle drei mit **4 Geräten**, **gültig bis 01.11.2027**. App mit `aps-environment` = `production`, App Group nur
-  `group.de.theoldphilip.Reisebuch`. `project.pbxproj` nach Archiv und Export nur mit der Version geändert.
-- Im Ordner 1.3.0-b19, 1.3.1-b20, 1.4.0-b21; 1.2.0-b18 entfernt.
+## IPA: noch nicht erstellt
+Archiv mit Signatur schlägt fehl, wörtlich: `error: No Accounts: Add a new account in Accounts settings.` und
+`No profiles for 'de.theoldphilip.Reisebuch' were found`. Auf dem neuen Mac ist in Xcode noch kein Apple-Account angemeldet. Philip muss sich in
+Xcode → Settings → Accounts mit seinem Apple-Developer-Account anmelden; danach Archiv und Export neu (`-allowProvisioningUpdates`). Signing,
+Profile und Projekt habe ich nicht angefasst.
 
 ## Geänderte Dateien
-- Neu: `ReisebuchTests/AutoArchiveTests.swift`
-- Geändert: `Archive.swift`, `AppSession.swift`, `SettingsLogic.swift`, `SettingsView.swift`, `project.pbxproj`, `ios/Installation/`,
+- `Reisebuch/AILogic.swift`, `Reisebuch/AISettingsView.swift`, `ReisebuchTests/AILogicTests.swift`, `Reisebuch.xcodeproj/project.pbxproj`,
   `ios/STAND.md`, `ios/CLAUDE.md`
 
 ## Commits (Hashes)
-- folgende: iOS 1.4.0 (21): automatisch archivieren; IPA
+- folgende: iOS 1.4.1 (22): Ollama in den KI-Einstellungen
 
-## Offene Fragen an den Architekten
-- Keine.
+## Offene Fragen
+- Keine zum Code. Wartet auf Philips Xcode-Anmeldung für die IPA.
 
-## Was Philip testen soll
-1. Einstellungen → Konto: Abschnitt „Vergangene Reisen“, Schalter sichtbar und an. Aus- und wieder einschalten, Konto verlassen und neu öffnen:
-   der Wert bleibt.
-2. Am Tag nach dem letzten Reisetag einer Reise: Liste herunterziehen bzw. App öffnen → die Reise steht im Bereich „Archiv“.
-3. Im Archiv „Zurückholen“: die Reise steht wieder oben bzw. unter „Vergangen“ und wandert nicht erneut ins Archiv.
-4. Einstellungen → „Über Reisebuch“: App 1.4.0 (Build 21).
-Server 1.3.0 muss eingespielt sein (sonst fehlt `autoArchive`, der Schalter zeigt „an“, archiviert wird nichts).
+## Was Philip testen soll (nach Installation der IPA)
+1. Einstellungen → „KI und Dokumente“ (als Admin): Abschnitt „Ollama“ mit Erklärung und Einrichtungstext, Feld „Adresse“ als normales Textfeld
+   (Eingabe sichtbar, URL-Tastatur), Platzhalter `http://192.168.1.20:11434`.
+2. Hauptanbieter-Auswahl: Ollama ohne Adresse zeigt „(keine Adresse)“, die anderen ohne Schlüssel „(kein Schlüssel)“.
+3. Nach dem Einrichten von Ollama auf dem Mac: Adresse eintragen, „Prüfen und speichern“ → „Ollama: Adresse geprüft und gespeichert.“, danach
+   „Eingerichtet: http://…:11434.“ mit der vollen Adresse. Hauptanbieter „Ollama“, „Verbindung testen“.
+4. „Adresse entfernen“: Rückfrage „Adresse von Ollama aus den Einstellungen entfernen?“.
+5. Claude/ChatGPT zeigen weiter „Schlüssel eingerichtet (endet auf …)“ und verdeckte Felder.
+6. „Über Reisebuch“: App 1.4.1 (Build 22).
