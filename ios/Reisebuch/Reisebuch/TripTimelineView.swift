@@ -121,23 +121,32 @@ struct TripTimelineView: View {
         return docs.isEmpty ? t.label : "\(t.label) (\(docs.count))\(inbox)"
     }
 
+    /// Fußleiste mit Symbolen (1.4.3): Ablauf, Kreuzfahrt, Kosten, Packliste. Dokumente und Teilen im Menü „…“.
     private var tabBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(tabs) { t in
-                    Button(tabLabel(t)) { tab = t }
-                        .font(.subheadline.weight(tab == t ? .semibold : .regular))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(Capsule().fill(tab == t ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.12)))
-                        .foregroundStyle(tab == t ? Color.accentColor : Color.primary)
-                        .accessibilityAddTraits(tab == t ? .isSelected : [])
+        HStack(spacing: 0) {
+            ForEach(TripTab.bar(tabs)) { t in
+                Button { tab = t } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: t.systemImage)
+                            .font(.title3)
+                            .symbolVariant(tab == t ? .fill : .none)
+                            .frame(height: 24)
+                        Text(t.label)
+                            .font(.caption2.weight(tab == t ? .semibold : .regular))
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .foregroundStyle(tab == t ? Color.accentColor : Color.secondary)
+                .accessibilityAddTraits(tab == t ? .isSelected : [])
             }
-            .padding(.horizontal)
-            .padding(.vertical, 6)
         }
+        .padding(.top, 6)
+        .padding(.bottom, 2)
         .background(.bar)
+        .overlay(alignment: .top) { Divider() }
     }
 
     private var list: some View {
@@ -399,6 +408,10 @@ struct TripTimelineView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
+                ForEach(TripTab.menu(tabs)) { t in
+                    Button(tabLabel(t), systemImage: t.systemImage) { tab = t }
+                }
+                Divider()
                 Button("🆘 Notfall") { showEmergency = true }
                 if ViewMode.showsInterview(role: role) { Button("💶 Kosten-Interview") { showInterview = true } }
                 Button(reportBusy ? "Rückblick wird erstellt …" : "🖨️ Rückblick (PDF)") { Task { await makeReport() } }

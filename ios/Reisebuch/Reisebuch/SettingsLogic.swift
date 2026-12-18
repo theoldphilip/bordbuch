@@ -37,10 +37,28 @@ enum TripTab: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Symbol für Fußleiste und Menü (1.4.3).
+    var systemImage: String {
+        switch self {
+        case .timeline: return "list.bullet.rectangle"
+        case .cruise: return "ferry"
+        case .costs: return "creditcard"
+        case .packing: return "suitcase"
+        case .docs: return "doc.text"
+        case .share: return "person.2"
+        }
+    }
+
+    /// Unten in der Fußleiste; Dokumente und Teilen stehen im Menü „…“ oben (Philips Wunsch 18.12.2026).
+    var inBar: Bool { self != .docs && self != .share }
+
     /// „Kreuzfahrt“ nur bei Reiseart Kreuzfahrt oder vorhandener Kreuzfahrt (wie Trip.tsx).
     static func visible(kind: String?, hasCruises: Bool) -> [TripTab] {
         allCases.filter { $0 != .cruise || kind == "cruise" || hasCruises }
     }
+
+    static func bar(_ visible: [TripTab]) -> [TripTab] { visible.filter(\.inBar) }
+    static func menu(_ visible: [TripTab]) -> [TripTab] { visible.filter { !$0.inBar } }
 }
 
 // MARK: - Kosten

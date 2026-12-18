@@ -281,4 +281,7 @@ Erklärung und Einrichtung wie `Ai.tsx`. Gebaut erstmals auf dem neuen Mac mini 
 
 **Neu in 1.4.2** (Build 23, Philips Wunsch 18.12.2026, kein Auftragsdokument): Reiterleiste der Reise in der Fußzeile (`safeAreaInset(edge: .bottom)`),
 oben war sie unter iOS 26 nicht zu sehen. `WarningPlacement.shows` (in `SettingsLogic.swift`): Hinweis ohne Rolle nur beim Beginn wie `warningsFor` in
-Trip.tsx (vorher auch beim Check-out). Test `SettingsLogicTests.warningPlacement`.
+Trip.tsx (vorher auch beim Check-out). Test `SettingsLogicTests.warningPlacement`. Neuer Bauweg `ios/scripts/ipa.sh` (siehe „Bauen und Testen“).
+
+**Neu in 1.4.3** (Build 24, Philips Wunsch 18.12.2026): Fußleiste mit Symbolen (`TripTab.systemImage`, `bar`), nur Ablauf/Kreuzfahrt/Kosten/Packliste;
+Dokumente und Teilen (`TripTab.menu`) oben im Menü „…“. Test `SettingsLogicTests.tabsBarAndMenu`.

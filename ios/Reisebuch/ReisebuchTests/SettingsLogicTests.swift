@@ -19,6 +19,15 @@ struct SettingsLogicTests {
         #expect(TripTab.visible(kind: "roundtrip", hasCruises: true).contains(.cruise))
     }
 
+    /// 1.4.3: Fußleiste ohne Dokumente/Teilen, die stehen im Menü „…“.
+    @Test func tabsBarAndMenu() {
+        let cruise = TripTab.visible(kind: "cruise", hasCruises: true)
+        #expect(TripTab.bar(cruise) == [.timeline, .cruise, .costs, .packing])
+        #expect(TripTab.menu(cruise) == [.docs, .share])
+        #expect(TripTab.bar(TripTab.visible(kind: "city", hasCruises: false)) == [.timeline, .costs, .packing])
+        #expect(Set(TripTab.allCases.map(\.systemImage)).count == TripTab.allCases.count)
+    }
+
     @Test func costsPerCurrencyAndOverdue() throws {
         let json = """
         {"currencies": [
