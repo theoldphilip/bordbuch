@@ -206,7 +206,8 @@ hängt an alle angelegten/aktualisierten Einträge, Löschen eines Eintrags läs
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
 
-1. **Kosten pro Person** (später, von Philip erwähnt). Umrechnung in eine Währung bewusst nicht gebaut (bräuchte Wechselkurse).
+1. ~~Kosten pro Person~~, Siri/Kurzbefehle, Reisetagebuch: Philip am 19.12.2026 „brauchen wir nicht“, nicht mehr vorschlagen. Umrechnung in eine
+   Währung bisher nicht gebaut (Vorschlag: EZB-Kurse, nicht bestellt).
 2. **Notizen-Seite** (Vorschlag aus dem Chat, nicht bestellt): Reiter mit freiem Text/Checkliste, auch Platz für Packliste. Notizen gibt es heute
    an Reise („Bearbeiten“), Eintrag, Reisetag und als Eintragstyp „Notiz“.
 3. **Native iOS-App (SwiftUI)** gegen dieselbe API, geplant in Etappen: (1) Lesen/Unterwegs inkl. Offline, (2) APNs-Push + Standort-Erinnerungen

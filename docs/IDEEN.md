@@ -26,7 +26,7 @@ Sammlung nach Server 0.14.0 und iPhone-App 0.9.0. Nichts davon ist bestellt. Auf
 - **Navigieren** (S, App): Bei jedem Ort ein Knopf „In Karten öffnen“ (Apple Maps, Google Maps). **Erledigt in 1.5.0** (Web und App).
 - **Wallet** (S, App): Erkennt eine Bordkarte (`.pkpass`) in den Dokumenten und bietet „Zu Wallet hinzufügen“.
 - **Wetter je Ort und Tag** (S bis M, Server): Vorhersage ab 10 Tagen vorher (Open-Meteo, ohne Schlüssel), im Ablauf beim Tag.
-- **Siri und Kurzbefehle** (M, App): „Wann muss ich am Schiff sein?“, „Was ist mein Gate?“, „Nächster Termin“.
+- ~~**Siri und Kurzbefehle**~~ (Philip 19.12.2026: brauchen wir nicht) (M, App): „Wann muss ich am Schiff sein?“, „Was ist mein Gate?“, „Nächster Termin“.
 
 ## Planen und Vorbereiten
 
@@ -34,7 +34,7 @@ Sammlung nach Server 0.14.0 und iPhone-App 0.9.0. Nichts davon ist bestellt. Auf
   Städtetrip …), auf Wunsch KI-Vorschlag nach Ziel, Dauer und Wetter. Haken in der App, auch offline (wird später abgeglichen).
 - **Einreise-Checkliste** (M): Die KI listet für Ziel und Staatsangehörigkeit nötige Dokumente (Pass, ESTA, eTA, Visum, Impfungen) mit
   Quelle, als „bitte prüfen“. Dazu Ablaufdaten von Pässen je Person mit Erinnerung, wenn er für eine Reise zu knapp gültig ist.
-- **Kosten pro Person** (M): Ausgaben auf Mitreisende aufteilen, wer hat was bezahlt, wer schuldet wem. Optional Umrechnung in eine
+- ~~**Kosten pro Person**~~ (Philip 19.12.2026: brauchen wir nicht) (M): Ausgaben auf Mitreisende aufteilen, wer hat was bezahlt, wer schuldet wem. Optional Umrechnung in eine
   Heimatwährung mit Tageskursen der EZB (kostenlos), immer als „ca.“ gekennzeichnet.
 - **Nächtliche Reise-Prüfung** (S, Server): 7 Tage und 1 Tag vor Abreise prüft die KI die Reise automatisch und schickt nur bei neuen
   Problemen eine Mitteilung.
@@ -53,7 +53,7 @@ Sammlung nach Server 0.14.0 und iPhone-App 0.9.0. Nichts davon ist bestellt. Auf
 - **Kalender-Abo** (S, Server): Je Person eine geheime ICS-Adresse; iPhone-Kalender zeigt alle Termine der Reisen (nur im Heimnetz/VPN
   erreichbar, aktualisiert sich selbst).
 - **Einladung für die iPhone-App** (S): Der Einladungstext erklärt heute nur die Web-App; eine Variante für Familienmitglieder mit der App.
-- **Reisetagebuch** (M): Pro Tag Notiz und Fotos, am Ende ein PDF-Reisebericht zum Teilen (Generator gibt es schon).
+- ~~**Reisetagebuch**~~ (Philip 19.12.2026: brauchen wir nicht) (M): Pro Tag Notiz und Fotos, am Ende ein PDF-Reisebericht zum Teilen (Generator gibt es schon).
 
 ## Betrieb und Sicherheit
 
@@ -66,6 +66,8 @@ Sammlung nach Server 0.14.0 und iPhone-App 0.9.0. Nichts davon ist bestellt. Auf
   ohne ausdrücklichen Wunsch (sensibel).
 
 ## Bewusst nicht vorgeschlagen
+
+- Siri/Kurzbefehle, Reisetagebuch, Kosten pro Person: von Philip am 19.12.2026 abgelehnt („brauchen wir nicht“).
 
 - Öffentlicher Link ohne Konto: Reisebuch ist absichtlich nur über VPN erreichbar; das würde es ins Internet stellen.
 - Apple Watch: von Philip vorerst ausgeschlossen. Wäre nach Live Activity aber nur ein kleiner Schritt.
