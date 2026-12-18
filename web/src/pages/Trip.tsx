@@ -413,7 +413,7 @@ function TimelineView({
     ]),
   );
   const nowKey = elements.some((e) => e.end < now) ? elements.find((e) => e.end >= now)?.key : undefined;
-  const attachmentCount = (itemId: string) => detail.attachments.filter((a) => a.itemId === itemId).length;
+  const attachmentCount = (itemId: string) => detail.attachments.filter((a) => docItemIds(a).includes(itemId)).length;
   const warningsFor = (itemId: string, role: 'start' | 'end') =>
     timeline.warnings.filter((w) => !w.ack && w.itemId === itemId && (w.role ?? 'start') === role);
   const dayWarnings = (dayId: string) => timeline.warnings.filter((w) => !w.ack && w.cruiseDayId === dayId && !w.itemId);
@@ -875,6 +875,7 @@ function DocsTab({ detail, canEdit, onChanged, onReview, onReviewMany }: { detai
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [linking, setLinking] = useState<string | null>(null);
   const [ai, setAi] = useState<{ enabled: boolean; model: string | null } | null>(null);
   useEffect(() => {
     api.get<{ enabled: boolean; model: string | null }>('/api/ai/status').then(setAi).catch(() => setAi({ enabled: false, model: null }));
@@ -925,11 +926,26 @@ function DocsTab({ detail, canEdit, onChanged, onReview, onReviewMany }: { detai
     }
   };
 
+  // A document with several entries (1.5.0) is listed under each of them.
   const groups = new Map<string, typeof detail.attachments>();
   for (const a of detail.attachments) {
-    const key = a.itemId ?? '';
-    groups.set(key, [...(groups.get(key) ?? []), a]);
+    const keys = docItemIds(a);
+    for (const key of keys.length ? keys : ['']) groups.set(key, [...(groups.get(key) ?? []), a]);
   }
+  const autoApplied = detail.attachments.filter((a) => a.autoApplied);
+  const undo = async (id: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.post<{ removed: number; kept: number }>(`/api/attachments/${id}/undo-auto`);
+      if (r.kept) setError(`${r.kept} ${r.kept === 1 ? 'Eintrag wurde' : 'Einträge wurden'} inzwischen geändert und bleiben stehen.`);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+      onChanged();
+    }
+  };
   const titleOf = (id: string) => (id ? (detail.items.find((i) => i.id === id)?.title ?? 'Eintrag') : 'Allgemein');
 
   return (
@@ -956,6 +972,21 @@ function DocsTab({ detail, canEdit, onChanged, onReview, onReviewMany }: { detai
             </p>
           )}
           {ai && !ai.enabled && <p className="privacy-note wide-line">Die automatische Zuordnung ist nicht eingerichtet (kein KI-Schlüssel, Einstellungen → KI und Dokumente).</p>}
+        </section>
+      )}
+      {autoApplied.length > 0 && (
+        <section className="card inbox">
+          <h3>✅ Automatisch übernommen</h3>
+          <ul>
+            {autoApplied.map((a) => (
+              <li key={a.id}>
+                <span className="file-name">{a.filename}</span>
+                <small className="muted">{a.autoApplied!.itemCount} {a.autoApplied!.itemCount === 1 ? 'Eintrag' : 'Einträge'}</small>
+                {canEdit && <button className="btn small" disabled={busy} onClick={() => undo(a.id)}>Rückgängig</button>}
+              </li>
+            ))}
+          </ul>
+          <p className="muted small-print">Rückgängig löscht die neuen Einträge wieder und legt die Vorschläge zum Prüfen hin. Das Dokument bleibt.</p>
         </section>
       )}
       {canEdit && inbox.length > 0 && (
@@ -992,12 +1023,51 @@ function DocsTab({ detail, canEdit, onChanged, onReview, onReviewMany }: { detai
                   <span className="file-name">{a.filename}</span>
                   <small className="muted">{fmtSize(a.size)}</small>
                 </button>
+                {canEdit && <button className="icon-btn small" onClick={() => setLinking(linking === a.id ? null : a.id)} aria-label={`${a.filename} Einträgen zuordnen`} title="Einträgen zuordnen">🔗</button>}
                 {canEdit && <button className="icon-btn small" onClick={() => remove(a.id, a.filename)} aria-label={`${a.filename} löschen`}>🗑</button>}
+                {linking === a.id && <LinkItems doc={a} items={detail.items} onDone={() => { setLinking(null); onChanged(); }} />}
               </li>
             ))}
           </ul>
         </section>
       ))}
+    </div>
+  );
+}
+
+/** Entries of a document; older servers only send itemId. */
+const docItemIds = (a: Attachment): string[] => a.itemIds ?? (a.itemId ? [a.itemId] : []);
+
+/** Choose the entries of a document (1.5.0): e.g. one booking for the outbound and the return flight. */
+function LinkItems({ doc, items, onDone }: { doc: Attachment; items: Item[]; onDone: () => void }) {
+  const [chosen, setChosen] = useState<string[]>(docItemIds(doc));
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.patch(`/api/attachments/${doc.id}`, { itemIds: chosen });
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="link-items wide-line">
+      <p className="muted small-print">Gehört zu (mehrere möglich, keiner = ganze Reise):</p>
+      {items.map((i) => (
+        <label key={i.id} className="check">
+          <input type="checkbox" checked={chosen.includes(i.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, i.id] : chosen.filter((x) => x !== i.id))} />
+          {itemTypeInfo(i.type).icon} {i.title} · {fmtDate(i.startLocal, { day: 'numeric', month: 'short' })}
+        </label>
+      ))}
+      <div>
+        <button className="btn btn-primary small" onClick={save} disabled={busy}>Speichern</button>{' '}
+        <button className="btn btn-ghost small" onClick={onDone} disabled={busy}>Abbrechen</button>
+      </div>
+      <ErrorBox error={error} />
     </div>
   );
 }

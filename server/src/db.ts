@@ -269,6 +269,17 @@ const migrations: string[] = [
   `
   ALTER TABLE trip_members ADD COLUMN auto_archived_at TEXT;
   `,
+  // 1.5.0: a document can belong to several entries (attachments.item_id stays the main one), and proposals applied
+  // automatically remember what they created for undo.
+  `
+  CREATE TABLE attachment_items (
+    attachment_id TEXT NOT NULL REFERENCES attachments(id) ON DELETE CASCADE,
+    item_id       TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    PRIMARY KEY (attachment_id, item_id)
+  );
+  CREATE INDEX attachment_items_item ON attachment_items(item_id);
+  ALTER TABLE attachments ADD COLUMN auto_applied TEXT;
+  `,
 ];
 
 export function openDb(file: string): DB {

@@ -74,13 +74,14 @@ export function registerAuthRoutes(app: FastifyInstance, { db }: Ctx) {
   app.patch('/api/me/settings', async (req) => {
     const user = requireUser(req);
     const current = readSettings(db, user.id);
-    const body = (req.body ?? {}) as { pace?: object; notifications?: object; mailAddresses?: string[]; autoArchive?: boolean };
+    const body = (req.body ?? {}) as { pace?: object; notifications?: object; mailAddresses?: string[]; autoArchive?: boolean; autoApply?: boolean };
     const next = userSettingsInput.parse({
       ...current,
       pace: { ...current.pace, ...(body.pace ?? {}) },
       notifications: { ...current.notifications, ...(body.notifications ?? {}) },
       ...(body.mailAddresses !== undefined ? { mailAddresses: body.mailAddresses } : {}),
       ...(body.autoArchive !== undefined ? { autoArchive: body.autoArchive } : {}),
+      ...(body.autoApply !== undefined ? { autoApply: body.autoApply } : {}),
     });
     // A mail address belongs to one person, otherwise a forwarded mail could not be assigned.
     for (const address of next.mailAddresses) {

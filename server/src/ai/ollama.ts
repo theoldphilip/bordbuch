@@ -126,3 +126,38 @@ export function createOllamaPrimitives(opts: { url: string; model: string; fetch
 }
 
 export const createOllamaExtractor = (opts: { url: string; model: string; fetch?: FetchFn }): Extractor => createGenericExtractor(createOllamaPrimitives(opts));
+
+export interface OllamaStatus {
+  url: string;
+  model: string;
+  reachable: boolean;
+  version: string | null;
+  /** The configured model is installed on the Mac (ollama pull). */
+  installed: boolean;
+  /** Models in memory right now (Ollama unloads them after a few idle minutes; empty is normal). */
+  loaded: string[];
+  error: string | null;
+}
+
+/** For the admin status page (1.5.0): is Ollama reachable, is the model there, what is loaded. Short timeouts, never throws. */
+export async function ollamaStatus(url: string, model: string, fetchFn: FetchFn = fetch): Promise<OllamaStatus> {
+  const base = ollamaBase(url);
+  const get = async (p: string) => {
+    const res = await fetchFn(`${base}${p}`, { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return (await res.json()) as any;
+  };
+  const result: OllamaStatus = { url: base, model, reachable: false, version: null, installed: false, loaded: [], error: null };
+  try {
+    const v = await get('/api/version');
+    result.reachable = true;
+    result.version = typeof v?.version === 'string' ? v.version : null;
+    const tags = await get('/api/tags');
+    result.installed = (tags?.models ?? []).some((m: any) => sameModel(String(m?.name ?? m?.model ?? ''), model));
+    const ps = await get('/api/ps');
+    result.loaded = (ps?.models ?? []).map((m: any) => String(m?.name ?? m?.model ?? '')).filter(Boolean);
+  } catch (err) {
+    result.error = result.reachable ? `Antwort unvollständig (${(err as Error).message})` : `Nicht erreichbar (${(err as Error).message})`;
+  }
+  return result;
+}

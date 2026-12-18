@@ -15,6 +15,7 @@ import type { Extractor, NormalizedExtraction } from './ai/types.ts';
 import { tripSpan } from './extras.ts';
 import { loadTrip, touchTrip } from './model.ts';
 import { deliverToUser, type Senders } from './push.ts';
+import { autoMessage, tryAutoApply } from './apply.ts';
 import { readSettings } from './settings.ts';
 import { newId, nowIso } from './util.ts';
 
@@ -294,6 +295,13 @@ export async function processIncoming(
   const send = (m: Parameters<typeof deliverToUser>[3]) => (notify ? deliverToUser(db, senders, userId, m).catch(() => {}) : Promise.resolve());
   if (candidates.length === 1) {
     const lead = assignToTrip(db, id, candidates[0]!.id);
+    // 1.5.0: applied without review when safe and switched on; the notification says so (undo in the app).
+    const auto = readSettings(db, userId).autoApply ? tryAutoApply(db, lead, userId) : null;
+    if (auto) {
+      const m = autoMessage(row.subject, auto.titles);
+      await send({ title: `${m.title} · ${loadTrip(db, candidates[0]!.id).title}`, body: m.body, url: `/trips/${candidates[0]!.id}`, tag: `mail:${id}`, documentId: lead });
+      return 'assigned';
+    }
     const n = analysis!.items.length + (analysis!.cruise ? 1 : 0);
     await send({ title: `${texts.done}: ${loadTrip(db, candidates[0]!.id).title}`, body: `${row.subject}: ${n} ${n === 1 ? 'Vorschlag' : 'Vorschläge'} zum Prüfen.`, url: `/trips/${candidates[0]!.id}`, tag: `mail:${id}`, documentId: lead });
     return 'assigned';

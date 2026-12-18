@@ -23,7 +23,7 @@ Sammlung nach Server 0.14.0 und iPhone-App 0.9.0. Nichts davon ist bestellt. Auf
   B12 in 0:45“). Aktualisierung per APNs, wenn sich Gate oder Zeit ändern.
 - **Live-Flugstatus** (M, Server): Verspätung, Gate, Gepäckband von einem Flugdaten-Dienst (z. B. AeroDataBox, kostenloses Kontingent, Schlüssel
   nötig) statt KI-Suche. Bei Änderung Push an alle Mitglieder (die Logik dafür gibt es schon).
-- **Navigieren** (S, App): Bei jedem Ort ein Knopf „In Karten öffnen“ (Apple Maps, Google Maps).
+- **Navigieren** (S, App): Bei jedem Ort ein Knopf „In Karten öffnen“ (Apple Maps, Google Maps). **Erledigt in 1.5.0** (Web und App).
 - **Wallet** (S, App): Erkennt eine Bordkarte (`.pkpass`) in den Dokumenten und bietet „Zu Wallet hinzufügen“.
 - **Wetter je Ort und Tag** (S bis M, Server): Vorhersage ab 10 Tagen vorher (Open-Meteo, ohne Schlüssel), im Ablauf beim Tag.
 - **Siri und Kurzbefehle** (M, App): „Wann muss ich am Schiff sein?“, „Was ist mein Gate?“, „Nächster Termin“.
@@ -44,8 +44,8 @@ Sammlung nach Server 0.14.0 und iPhone-App 0.9.0. Nichts davon ist bestellt. Auf
 
 - **Mail-Eingang** (M bis L, Server): Buchungsmails an ein eigenes Postfach weiterleiten; der Server holt sie per IMAP, ordnet sie der passenden
   Reise zu und schickt „📄 Neue Buchung gelesen“. Erspart das Hochladen ganz. Braucht ein eigenes Postfach und dessen Zugangsdaten auf der Syno.
-- **Dokument an mehrere Einträge** (S): z. B. eine Buchung für Hin- und Rückflug (offener Wunsch).
-- **„Automatisch übernehmen, wenn sicher“** (S): Vorschläge mit hoher Sicherheit und ohne Probleme ohne Prüfbildschirm übernehmen, mit
+- **Dokument an mehrere Einträge** (S): z. B. eine Buchung für Hin- und Rückflug (offener Wunsch). **Erledigt in 1.5.0.**
+- **„Automatisch übernehmen, wenn sicher“** (S, **erledigt in 1.5.0**): Vorschläge mit hoher Sicherheit und ohne Probleme ohne Prüfbildschirm übernehmen, mit
   Rückgängig (offener Wunsch).
 
 ## Familie und Teilen

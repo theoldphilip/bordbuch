@@ -4,7 +4,7 @@ import type { Ctx } from '../app.ts';
 import { requireTripRole, requireUser } from '../auth.ts';
 import { tx, type DB } from '../db.ts';
 import { normalizePayment } from '../costs.ts';
-import { unlinkAttachmentFiles } from '../files.ts';
+import { releaseItemAttachments } from '../apply.ts';
 import { itemFromRow, touchTrip } from '../model.ts';
 import { describeChanges, placeChanges, type PlaceChange } from '../place.ts';
 import { deliverToUser, type Senders } from '../push.ts';
@@ -96,8 +96,9 @@ export function registerItemRoutes(app: FastifyInstance, { db, uploadDir, sender
     for (const id of unique) {
       if (!db.prepare('SELECT 1 FROM items WHERE id = ? AND trip_id = ?').get(id, tripId)) throw new HttpError(400, 'Ein Eintrag gehört nicht zu dieser Reise');
     }
-    for (const id of unique) unlinkAttachmentFiles(db, uploadDir, 'item_id = ?', id);
     tx(db, () => {
+      // Documents that also belong to another entry stay (1.5.0); the others go with the entries.
+      releaseItemAttachments(db, uploadDir, unique);
       for (const id of unique) db.prepare('DELETE FROM items WHERE id = ?').run(id);
       touchTrip(db, tripId);
     });
@@ -153,8 +154,8 @@ export function registerItemRoutes(app: FastifyInstance, { db, uploadDir, sender
     const user = requireUser(req);
     const row = itemRow(db, req.params.itemId);
     requireTripRole(db, row.trip_id, user.id, 'editor');
-    unlinkAttachmentFiles(db, uploadDir, 'item_id = ?', req.params.itemId);
     tx(db, () => {
+      releaseItemAttachments(db, uploadDir, [req.params.itemId]);
       db.prepare('DELETE FROM items WHERE id = ?').run(req.params.itemId);
       touchTrip(db, row.trip_id);
     });

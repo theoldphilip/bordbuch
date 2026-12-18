@@ -573,3 +573,13 @@ a.btn { text-decoration: none; }
 .stat-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
 .stat-tiles div { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 8px; display: grid; }
 .stat-tiles strong { font-size: 1.3rem; }
+
+/* 1.5.0: Kartenlinks im Eintrag, Dokument mehreren Einträgen zuordnen */
+.map-links { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 12px; }
+.map-link-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-width: 0; }
+.map-link-row > .muted { min-width: 0; overflow-wrap: anywhere; }
+.map-link-buttons { display: flex; gap: 6px; flex-shrink: 0; }
+.file-list li { flex-wrap: wrap; }
+.link-items { flex-basis: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 0 4px; }
+.link-items .check { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.link-items input[type='checkbox'] { width: auto; }

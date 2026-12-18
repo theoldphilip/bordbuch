@@ -12,7 +12,7 @@ interface Status {
   backup: { latest: string | null; check: { at: string; file: string; ok: boolean; message: string; size: number } | null };
   storage: { database: number; uploads: { files: number; bytes: number }; backups: { files: number; bytes: number }; diskFree: number | null; diskTotal: number | null };
   expiries: Expiry[];
-  ai: { active: string[]; costThisMonth: number; costComplete: boolean };
+  ai: { active: string[]; costThisMonth: number; costComplete: boolean; ollama?: { url: string; model: string; reachable: boolean; version: string | null; installed: boolean; loaded: string[]; error: string | null } | null };
   flight: { configured: boolean; used: number; limit: number };
   mail: { configured: boolean; lastPoll: string | null; lastError: string | null };
   push: { apns: boolean; webDevices: number; appDevices: number };
@@ -98,6 +98,14 @@ export function StatusAdmin() {
         <h3>Dienste</h3>
         <ul className="plain-list">
           <li>KI: {s.ai.active.length ? s.ai.active.join(' → ') : 'aus'} · diesen Monat ca. {s.ai.costThisMonth.toFixed(2).replace('.', ',')} ${s.ai.costComplete ? '' : ' (ohne Anbieter ohne Preis)'}</li>
+          {s.ai.ollama && (
+            <li className={!s.ai.ollama.reachable || !s.ai.ollama.installed ? 'text-error' : ''}>
+              Ollama ({s.ai.ollama.url}):{' '}
+              {s.ai.ollama.reachable
+                ? `erreichbar${s.ai.ollama.version ? ` (Version ${s.ai.ollama.version})` : ''}, Modell ${s.ai.ollama.model} ${s.ai.ollama.installed ? 'installiert' : '⚠️ nicht installiert (ollama pull)'}, ${s.ai.ollama.loaded.length ? `geladen: ${s.ai.ollama.loaded.join(', ')}` : 'gerade nichts geladen (normal nach einigen Minuten Pause)'}`
+                : `⚠️ ${s.ai.ollama.error ?? 'nicht erreichbar'}`}
+            </li>
+          )}
           <li>Live-Flugstatus: {s.flight.configured ? `an, ${s.flight.used} von ${s.flight.limit} API-Einheiten` : 'aus'}</li>
           <li className={s.mail.lastError ? 'text-error' : ''}>Postfach für Buchungen: {s.mail.configured ? `an${s.mail.lastPoll ? `, zuletzt abgerufen ${when(s.mail.lastPoll)}` : ''}${s.mail.lastError ? ` ⚠️ ${s.mail.lastError}` : ''}` : 'aus'}</li>
           <li>Push: Web {s.push.webDevices} Geräte, iPhone-App {s.push.apns ? `${s.push.appDevices} Geräte` : 'aus (kein APNs-Schlüssel)'}</li>

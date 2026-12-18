@@ -142,6 +142,10 @@ export interface Attachment {
   createdAt: string;
   analysisStatus: 'pending' | 'done' | 'failed' | 'applied' | 'dismissed' | 'grouped' | null;
   analysisError: string | null;
+  /** All entries of the document, main entry first (server 1.5.0). Missing from older servers: use itemId. */
+  itemIds?: string[];
+  /** Proposals applied automatically, can still be undone (server 1.5.0). */
+  autoApplied?: { at: string; itemCount: number } | null;
 }
 
 export interface TripDetail {
@@ -430,6 +434,8 @@ export interface UserSettings {
   mailAddresses?: string[];
   /** Trips that are over go to the archive the day after (default on). */
   autoArchive?: boolean;
+  /** Safe proposals from the background (share sheet, booking mail) are applied without review (default off). */
+  autoApply?: boolean;
 }
 
 export interface ReviewFinding {

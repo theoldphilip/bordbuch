@@ -89,7 +89,10 @@ export interface Item {
 export interface Attachment {
   id: string;
   tripId: string;
+  /** Main entry (the first of itemIds). Kept for older clients. */
   itemId: string | null;
+  /** All entries this document belongs to (1.5.0), main entry first; empty = whole trip. */
+  itemIds: string[];
   filename: string;
   mime: string;
   size: number;
@@ -97,6 +100,8 @@ export interface Attachment {
   /** null = never analysed. 'done' = proposals wait for review. */
   analysisStatus: 'pending' | 'done' | 'failed' | 'applied' | 'dismissed' | null;
   analysisError: string | null;
+  /** Set when the proposals were applied automatically (1.5.0) and can still be undone. */
+  autoApplied: { at: string; itemCount: number } | null;
 }
 
 export interface TripDetail {
@@ -174,17 +179,40 @@ export const itemFromRow = (r: Row): Item => ({
   updatedAt: r.updated_at,
 });
 
-export const attachmentFromRow = (r: Row): Attachment => ({
+/** itemIds: all linked entries (see attachmentItemIds in apply.ts); without it only the main entry. */
+export const attachmentFromRow = (r: Row, itemIds?: string[]): Attachment => ({
   id: r.id,
   tripId: r.trip_id,
   itemId: r.item_id,
+  itemIds: itemIds ?? (r.item_id ? [r.item_id] : []),
   filename: r.filename,
   mime: r.mime,
   size: r.size,
   createdAt: r.created_at,
   analysisStatus: r.analysis_status ?? null,
   analysisError: r.analysis_error ?? null,
+  autoApplied: autoInfo(r),
 });
+
+const autoInfo = (r: Row): Attachment['autoApplied'] => {
+  if (!r.auto_applied || r.analysis_status !== 'applied') return null;
+  try {
+    const a = JSON.parse(r.auto_applied) as { at: string; itemIds?: string[] };
+    return { at: a.at, itemCount: a.itemIds?.length ?? 0 };
+  } catch {
+    return null;
+  }
+};
+
+/** Documents with all their entries (extra links in attachment_items, 1.5.0). */
+export function attachmentsWithItems(db: DB, rows: Row[]): Attachment[] {
+  const extra = db.prepare('SELECT item_id FROM attachment_items WHERE attachment_id = ? ORDER BY rowid');
+  return rows.map((r) => {
+    const ids: string[] = r.item_id ? [r.item_id] : [];
+    for (const e of extra.all(r.id) as Row[]) if (!ids.includes(e.item_id)) ids.push(e.item_id);
+    return attachmentFromRow(r, ids);
+  });
+}
 
 // ---------- loaders ----------
 const DAY_KIND_ORDER = "CASE kind WHEN 'embarkation' THEN 0 WHEN 'port' THEN 1 WHEN 'sea' THEN 1 ELSE 2 END";
@@ -246,9 +274,7 @@ export function loadTripDetail(db: DB, tripId: string, role: Role): TripDetail {
     members: loadMembers(db, tripId),
     cruises: loadCruises(db, tripId),
     items: loadItems(db, tripId),
-    attachments: (
-      db.prepare('SELECT * FROM attachments WHERE trip_id = ? ORDER BY created_at').all(tripId) as Row[]
-    ).map(attachmentFromRow),
+    attachments: attachmentsWithItems(db, db.prepare('SELECT * FROM attachments WHERE trip_id = ? ORDER BY created_at').all(tripId) as Row[]),
   };
 }
 

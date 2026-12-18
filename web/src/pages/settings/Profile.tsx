@@ -63,6 +63,7 @@ export function ProfileSettings() {
       <ErrorBox error={error} />
       <p className="muted small-print wide">Angemeldet als {user.username}</p>
       <AutoArchive />
+      <AutoApply />
       <MailAddresses />
       <div className="wide stack">
         <h3>Meine Reisen exportieren</h3>
@@ -137,6 +138,37 @@ function AutoArchive() {
         Automatisch ins Archiv, am Tag nach dem letzten Reisetag
       </label>
       <p className="muted small-print">Nur für dich; Mitreisende entscheiden selbst. Im Archiv bleibt alles erhalten (Kosten nachtragen, Rückblick). Holst du eine Reise zurück, bleibt sie draußen.</p>
+      <ErrorBox error={error} />
+    </div>
+  );
+}
+
+/** Safe proposals from the background applied without review (own setting, default off, 1.5.0). */
+function AutoApply() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.get<{ autoApply?: boolean }>('/api/me/settings').then((s) => setOn(s.autoApply ?? false)).catch(() => setOn(null));
+  }, []);
+  if (on === null) return null;
+  const toggle = async (v: boolean) => {
+    setOn(v);
+    setError(null);
+    try {
+      await api.patch('/api/me/settings', { autoApply: v });
+    } catch (err) {
+      setOn(!v);
+      setError(errorMessage(err));
+    }
+  };
+  return (
+    <div className="wide stack">
+      <h3>Dokumente automatisch übernehmen</h3>
+      <label className="check">
+        <input type="checkbox" checked={on} onChange={(e) => toggle(e.target.checked)} />
+        Sichere Vorschläge ohne Prüfen übernehmen
+      </label>
+      <p className="muted small-print">Gilt für Buchungsmails und Dokumente aus dem Teilen-Menü der iPhone-App. „Sicher“ heißt: nur neue Einträge, die KI ist sich bei allen sicher, keine Warnungen, keine Kreuzfahrt. Alles andere wartet wie bisher unter Dokumente. Du bekommst eine Mitteilung und kannst es dort rückgängig machen.</p>
       <ErrorBox error={error} />
     </div>
   );

@@ -12,40 +12,17 @@ import { describeAiError } from '../ai/anthropic.ts';
 import { classifyFile } from '../ai/files.ts';
 import { normalizeExtraction } from '../ai/normalize.ts';
 import { acceptSuggestions } from '../ai/research.ts';
-import { buildProposals, findDay, mergeItem } from '../ai/proposals.ts';
-import { ExtractionError, type ExtractionContext, type ItemData, type NormalizedExtraction, type ResearchData } from '../ai/types.ts';
+import { buildProposals } from '../ai/proposals.ts';
+import { ExtractionError, type ExtractionContext, type NormalizedExtraction, type ResearchData } from '../ai/types.ts';
 import { requireTripRole, requireUser } from '../auth.ts';
 import { PROVIDER_LABEL } from '../ai/providers.ts';
 import { tx } from '../db.ts';
-import { attachmentFromRow, itemFromRow, loadCruises, loadItems, loadTrip, touchTrip } from '../model.ts';
-import { cruiseCreateInput, cruiseDayInput, cruiseInput, infoList, itemInput, mergeInfos } from '../schemas.ts';
+import { applyAnalysis, applyInput, autoMessage, groupMembers as membersOf, tryAutoApply, undoAutoApply } from '../apply.ts';
+import { attachmentsWithItems, loadCruises, loadItems, loadTrip } from '../model.ts';
 import { HttpError, newId, nowIso } from '../util.ts';
 import { receiveUpload } from './attachments.ts';
-import { normalizePayment } from '../costs.ts';
-import { insertCruise, insertDay, updateCruise } from './cruises.ts';
-import { checkCruiseDay } from './items.ts';
 import { deliverToUser } from '../push.ts';
 import { readSettings } from '../settings.ts';
-
-const applyInput = z.object({
-  items: z
-    .array(
-      z.object({
-        action: z.enum(['create', 'update', 'skip']),
-        itemId: z.string().optional(),
-        data: z.record(z.string(), z.unknown()),
-      }),
-    )
-    .max(50)
-    .default([]),
-  cruise: z
-    .object({
-      action: z.enum(['create', 'update', 'skip']),
-      cruiseId: z.string().optional(),
-      data: z.record(z.string(), z.unknown()),
-    })
-    .nullish(),
-});
 
 /** Optional start options: what to research and a page to read first (only http/https, the model reads it, not this server). */
 const researchStartInput = z.object({
@@ -107,10 +84,7 @@ export function registerDocumentRoutes(app: FastifyInstance, ctx: Ctx) {
   }
 
   /** Files that were analysed together with this one (see POST .../documents/group). */
-  const groupMembers = (leadId: string, tripId: string): Row[] =>
-    db
-      .prepare("SELECT * FROM attachments WHERE trip_id = ? AND analysis_status = 'grouped' AND analysis LIKE ? ORDER BY created_at, id")
-      .all(tripId, `%"groupLead":"${leadId}"%`) as Row[];
+  const groupMembers = (leadId: string, tripId: string): Row[] => membersOf(db, leadId, tripId);
 
   /** Runs the analysis and stores the result. Never throws: failures are stored on the attachment. */
   async function analyze(id: string): Promise<void> {
@@ -135,18 +109,23 @@ export function registerDocumentRoutes(app: FastifyInstance, ctx: Ctx) {
     }
   }
 
-  const view = (id: string) => attachmentFromRow(attachmentRow(id));
+  const view = (id: string) => attachmentsWithItems(db, [attachmentRow(id)])[0]!;
 
   /**
-   * After a background analysis (upload from the iPhone share sheet): tell the uploader that the proposals are ready
-   * or what went wrong. Only to the uploader and only when notifications are on for the account. Never throws.
+   * After a background analysis (upload from the iPhone share sheet): apply it when safe and switched on (1.5.0), then tell the
+   * uploader what was applied, that the proposals are ready, or what went wrong. Only to the uploader and only when notifications are on for the account. Never throws.
    */
   async function announceAnalysis(id: string, userId: string): Promise<void> {
     try {
-      if (!readSettings(db, userId).notifications.enabled) return;
+      const settings = readSettings(db, userId);
       const row = attachmentRow(id);
+      // Automatically when safe and switched on (1.5.0); applies also when notifications are off.
+      const auto = row.analysis_status === 'done' && settings.autoApply ? tryAutoApply(db, id, userId) : null;
+      if (!settings.notifications.enabled) return;
       let message: { title: string; body: string };
-      if (row.analysis_status === 'done') {
+      if (auto) {
+        message = autoMessage(row.filename, auto.titles);
+      } else if (row.analysis_status === 'done') {
         const a = JSON.parse(row.analysis) as NormalizedExtraction;
         const n = a.items.length + (a.cruise ? 1 : 0);
         message = {
@@ -161,22 +140,6 @@ export function registerDocumentRoutes(app: FastifyInstance, ctx: Ctx) {
       await deliverToUser(db, { sender, apns }, userId, { ...message, url: `/trips/${row.trip_id}`, tag: `doc:${id}`, documentId: id });
     } catch (err) {
       app.log.warn({ err }, 'Mitteilung zur Dokument-Analyse fehlgeschlagen');
-    }
-  }
-
-  /**
-   * Excursions without a port day are linked to the one port day on their date. Documents arrive in any
-   * order (an excursion voucher can be applied before the cruise itself), so this runs after every apply.
-   */
-  function linkExcursions(tripId: string): void {
-    const byDate = new Map<string, string[]>();
-    for (const c of loadCruises(db, tripId)) {
-      for (const d of c.days) if (d.kind === 'port') byDate.set(d.date, [...(byDate.get(d.date) ?? []), d.id]);
-    }
-    const open = db.prepare("SELECT id, start_local FROM items WHERE trip_id = ? AND type = 'excursion' AND cruise_day_id IS NULL").all(tripId) as Row[];
-    for (const row of open) {
-      const days = byDate.get(String(row.start_local).slice(0, 10));
-      if (days?.length === 1) db.prepare('UPDATE items SET cruise_day_id = ? WHERE id = ?').run(days[0], row.id);
     }
   }
 
@@ -361,127 +324,17 @@ export function registerDocumentRoutes(app: FastifyInstance, ctx: Ctx) {
   app.post<{ Params: { id: string } }>('/api/attachments/:id/apply', async (req) => {
     const user = requireUser(req);
     const row = attachmentRow(req.params.id);
-    const tripId: string = row.trip_id;
-    requireTripRole(db, tripId, user.id, 'editor');
-    const input = applyInput.parse(req.body);
+    requireTripRole(db, row.trip_id, user.id, 'editor');
+    const result = applyAnalysis(db, req.params.id, applyInput.parse(req.body));
+    return { ...result, attachment: view(req.params.id) };
+  });
 
-    const created: string[] = [];
-    const updated: string[] = [];
-    let cruiseId: string | null = null;
-
-    tx(db, () => {
-      // 1) Cruise first, so its days exist.
-      const c = input.cruise;
-      if (c && c.action === 'create') {
-        const data = cruiseCreateInput.parse(c.data);
-        cruiseId = newId();
-        insertCruise(db, cruiseId, tripId, data);
-        for (const d of data.days) insertDay(db, cruiseId, d);
-        db.prepare("UPDATE trips SET kind = 'cruise' WHERE id = ?").run(tripId);
-      } else if (c && c.action === 'update') {
-        const existing = loadCruises(db, tripId).find((x) => x.id === c.cruiseId);
-        if (!existing) throw new HttpError(400, 'Die zu aktualisierende Kreuzfahrt gehört nicht zu dieser Reise');
-        cruiseId = existing.id;
-        const patch = cruiseInput.parse({
-          shipName: existing.shipName,
-          cruiseLine: (c.data.cruiseLine as string | null) ?? existing.cruiseLine,
-          cabin: (c.data.cabin as string | null) ?? existing.cabin,
-          bookingRef: (c.data.bookingRef as string | null) ?? existing.bookingRef,
-          notes: existing.notes ?? (c.data.notes as string | null) ?? null,
-          infos: mergeInfos(existing.infos, infoList.parse(c.data.infos ?? [])),
-          // Price and payment state from the document only fill gaps; what the user already entered stays.
-          cost: existing.cost ?? (c.data.cost as number | null) ?? null,
-          currency: existing.cost != null ? existing.currency : ((c.data.currency as string | null) ?? existing.currency),
-          ...(existing.paymentStatus
-            ? { paymentStatus: existing.paymentStatus, paidAmount: existing.paidAmount, dueDate: existing.dueDate }
-            : {
-                paymentStatus: (c.data.paymentStatus as string | null) ?? null,
-                paidAmount: (c.data.paidAmount as number | null) ?? null,
-                dueDate: (c.data.dueDate as string | null) ?? existing.dueDate,
-              }),
-        });
-        updateCruise(db, existing.id, patch);
-        const days = z.array(cruiseDayInput).max(200).parse(c.data.days ?? []);
-        for (const d of days) {
-          const same = findDay(existing, d);
-          if (!same) {
-            insertDay(db, existing.id, d);
-            continue;
-          }
-          const m = {
-            date: d.date, kind: d.kind,
-            portName: d.portName ?? same.portName, country: d.country ?? same.country, timezone: d.timezone ?? same.timezone,
-            arrival: d.arrival ?? same.arrival, departure: d.departure ?? same.departure, allAboard: d.allAboard ?? same.allAboard,
-            tender: d.tender || same.tender, notes: same.notes ?? d.notes, infos: mergeInfos(same.infos, d.infos),
-          };
-          db.prepare(
-            `UPDATE cruise_days SET date = ?, kind = ?, port_name = ?, country = ?, timezone = ?, arrival = ?, departure = ?,
-                    all_aboard = ?, tender = ?, notes = ?, infos = ? WHERE id = ?`,
-          ).run(m.date, m.kind, m.portName, m.country, m.timezone, m.arrival, m.departure, m.allAboard, m.tender ? 1 : 0, m.notes, JSON.stringify(m.infos), same.id);
-        }
-      }
-
-      // 2) Items
-      for (const entry of input.items) {
-        if (entry.action === 'skip') continue;
-        if (entry.action === 'create') {
-          const data = normalizePayment(itemInput.parse(entry.data));
-          checkCruiseDay(db, tripId, data.cruiseDayId);
-          const id = newId();
-          const now = nowIso();
-          db.prepare(
-            `INSERT INTO items (id, trip_id, type, title, start_local, start_tz, end_local, end_tz, location, confirmation, provider,
-                                cost, currency, payment_status, paid_amount, due_date, notes, details, cruise_day_id, infos, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(
-            id, tripId, data.type, data.title, data.startLocal, data.startTz, data.endLocal, data.endTz, data.location,
-            data.confirmation, data.provider, data.cost, data.currency, data.paymentStatus, data.paidAmount, data.dueDate,
-            data.notes, JSON.stringify(data.details), data.cruiseDayId, JSON.stringify(data.infos), now, now,
-          );
-          created.push(id);
-        } else {
-          const existingRow = db.prepare('SELECT * FROM items WHERE id = ? AND trip_id = ?').get(entry.itemId ?? '', tripId) as Row | undefined;
-          if (!existingRow) throw new HttpError(400, 'Der zu aktualisierende Eintrag gehört nicht zu dieser Reise');
-          const existing = itemFromRow(existingRow);
-          const base: ItemData = {
-            type: existing.type, title: existing.title, startLocal: '', startTz: null, endLocal: null, endTz: null, location: null,
-            confirmation: null, provider: null, cost: null, currency: null, notes: null, cruiseDayId: null, details: {}, infos: [],
-          };
-          const merged = normalizePayment(itemInput.parse(mergeItem(existing, { ...base, ...(entry.data as Partial<ItemData>) })));
-          checkCruiseDay(db, tripId, merged.cruiseDayId);
-          db.prepare(
-            `UPDATE items SET title = ?, start_local = ?, start_tz = ?, end_local = ?, end_tz = ?, location = ?, confirmation = ?,
-                    provider = ?, cost = ?, currency = ?, payment_status = ?, paid_amount = ?, due_date = ?, notes = ?, details = ?,
-                    cruise_day_id = ?, infos = ?, updated_at = ? WHERE id = ?`,
-          ).run(
-            merged.title, merged.startLocal, merged.startTz, merged.endLocal, merged.endTz, merged.location, merged.confirmation,
-            merged.provider, merged.cost, merged.currency, merged.paymentStatus, merged.paidAmount, merged.dueDate,
-            merged.notes, JSON.stringify(merged.details), merged.cruiseDayId, JSON.stringify(merged.infos), nowIso(), existing.id,
-          );
-          updated.push(existing.id);
-        }
-      }
-
-      if (created.length + updated.length === 0 && !cruiseId) throw new HttpError(400, 'Es wurde nichts zum Übernehmen ausgewählt');
-
-      linkExcursions(tripId);
-
-      // Several stations make it a round trip (a trip created with "automatic" starts as city trip).
-      const stops = (db.prepare("SELECT count(*) AS n FROM items WHERE trip_id = ? AND type = 'stop'").get(tripId) as { n: number }).n;
-      if (stops >= 2) db.prepare("UPDATE trips SET kind = 'roundtrip' WHERE id = ? AND kind = 'city'").run(tripId);
-
-      // 3) File the document under the first item it produced or updated.
-      const primary = created[0] ?? updated[0] ?? null;
-      for (const m of groupMembers(req.params.id, tripId)) {
-        db.prepare("UPDATE attachments SET item_id = ?, analysis_status = 'applied', analysis = NULL WHERE id = ?").run(primary ?? m.item_id, m.id);
-      }
-      db.prepare("UPDATE attachments SET item_id = ?, analysis_status = 'applied', analysis_error = NULL WHERE id = ?").run(
-        primary ?? row.item_id, req.params.id,
-      );
-      touchTrip(db, tripId);
-    });
-
-    return { createdItemIds: created, updatedItemIds: updated, cruiseId, attachment: view(req.params.id) };
+  /** Takes back proposals that were applied automatically (1.5.0): the new entries go, the proposals wait for review again. */
+  app.post<{ Params: { id: string } }>('/api/attachments/:id/undo-auto', async (req) => {
+    const user = requireUser(req);
+    const row = attachmentRow(req.params.id);
+    requireTripRole(db, row.trip_id, user.id, 'editor');
+    const result = undoAutoApply(db, req.params.id);
+    return { ...result, attachment: view(req.params.id) };
   });
 }
-

@@ -6,7 +6,8 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Ctx } from '../app.ts';
 import { requireAdmin, requireUser } from '../auth.ts';
-import { PROVIDER_LABEL } from '../ai/providers.ts';
+import { PROVIDER_LABEL, effective } from '../ai/providers.ts';
+import { ollamaStatus } from '../ai/ollama.ts';
 import { monthKey, monthUsage } from '../ai/usage.ts';
 import { usage as flightUsage } from '../flightdata.ts';
 import { checkBackup, expiries, exportEntries, latestBackup, readBackupCheck, readExpirySettings, recentProblems, storage, writeBackupCheck, writeExpirySettings, zipStream } from '../ops.ts';
@@ -18,8 +19,14 @@ import { dateOnly } from '../schemas.ts';
 const startedAt = new Date().toISOString();
 const todayIn = (tz: string) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
-export function registerOpsRoutes(app: FastifyInstance, { db, config, uploadDir, ai, flight, apns }: Ctx) {
-  const status = () => {
+export function registerOpsRoutes(app: FastifyInstance, { db, config, uploadDir, ai, flight, apns, ollamaFetch }: Ctx) {
+  /** Ollama only when it is configured (address in the settings or .env). */
+  const ollama = async () => {
+    const p = effective(db, config).providers.ollama;
+    return p.key ? ollamaStatus(p.key, p.model, ollamaFetch) : null;
+  };
+
+  const status = async () => {
     const today = todayIn(config.defaultTz);
     const backup = latestBackup(config.dataDir);
     const usage = monthUsage(db, monthKey());
@@ -37,7 +44,7 @@ export function registerOpsRoutes(app: FastifyInstance, { db, config, uploadDir,
       backup: { latest: backup ? backup.split('/').at(-1) : null, check: readBackupCheck(db) },
       storage: storage(config.dataDir),
       expiries: expiries(db, config.dataDir, today),
-      ai: { active: ai.chain().map((m) => `${PROVIDER_LABEL[m.id]} (${m.extractor.model})`), costThisMonth: usage.total, costComplete: usage.complete },
+      ai: { active: ai.chain().map((m) => `${PROVIDER_LABEL[m.id]} (${m.extractor.model})`), costThisMonth: usage.total, costComplete: usage.complete, ollama: await ollama() },
       flight: { configured: !!fl.key, used: flightUsage(db).count, limit: fl.monthlyLimit },
       mail: { configured: !!effectiveMail(db).config, lastPoll: readMailStatus(db).lastPoll, lastError: readMailStatus(db).lastError },
       push: {

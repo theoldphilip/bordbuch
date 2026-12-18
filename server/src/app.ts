@@ -52,6 +52,8 @@ export interface Ctx {
   flight: FlightHub;
   /** fetch for Open-Meteo (weather); tests pass a stand-in. */
   weatherFetch: typeof fetch;
+  /** fetch for the Ollama status on the admin page (1.5.0); tests pass a stand-in. */
+  ollamaFetch: typeof fetch;
   sender: PushSender;
   /** Native iPhone app push; null when no APNs key is configured. */
   apns: ApnsSender | null;
@@ -85,7 +87,7 @@ export interface FlightHub {
 /** Default monthly cap in API units (AeroDataBox Basic has 400 with a hard limit; leave room for key checks). */
 export const DEFAULT_FLIGHT_LIMIT = 380;
 
-export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFile?: string; backups?: number; extractor?: Extractor | null; aiFactory?: ExtractorFactory; flightClient?: FlightDataClient | null; flightFactory?: (c: FlightDataConfig) => FlightDataClient; weatherFetch?: typeof fetch; pushSender?: PushSender; apnsSender?: ApnsSender | null; mailFactory?: MailSourceFactory; scheduler?: boolean } = {}) {
+export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFile?: string; backups?: number; extractor?: Extractor | null; aiFactory?: ExtractorFactory; flightClient?: FlightDataClient | null; flightFactory?: (c: FlightDataConfig) => FlightDataClient; weatherFetch?: typeof fetch; ollamaFetch?: typeof fetch; pushSender?: PushSender; apnsSender?: ApnsSender | null; mailFactory?: MailSourceFactory; scheduler?: boolean } = {}) {
   fs.mkdirSync(config.dataDir, { recursive: true });
   const uploadDir = path.join(config.dataDir, 'uploads');
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -167,7 +169,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
       return mailRunning;
     },
   };
-  const ctx: Ctx = { db, config, uploadDir, ai, flight, sender, apns, mail, weatherFetch: opts.weatherFetch ?? fetch };
+  const ctx: Ctx = { db, config, uploadDir, ai, flight, sender, apns, mail, weatherFetch: opts.weatherFetch ?? fetch, ollamaFetch: opts.ollamaFetch ?? fetch };
 
   // AI usage: summed per month; when the estimated cost passes 80 % and 100 % of the admin's budget, admins get a message (once each).
   setUsageSink((provider, model, u) => {

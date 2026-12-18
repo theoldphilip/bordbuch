@@ -362,8 +362,8 @@ docs/     API-Referenz (Grundlage für die iOS-App)
 - [ ] **iOS-App (SwiftUI)** mit derselben API, siehe [`docs/API.md`](docs/API.md)
       → Widgets, Live Activity „Alle an Bord in 45 min“, Offline-Cache, Push für Erinnerungen
 - [ ] Buchungsbestätigungen per E-Mail weiterleiten statt hochladen
-- [ ] Dokument mit mehreren Einträgen an alle Einträge hängen (heute: an den ersten)
-- [ ] Automatisch übernehmen, wenn die KI sicher ist
+- [x] Dokument mit mehreren Einträgen an alle Einträge hängen (1.5.0)
+- [x] Automatisch übernehmen, wenn die KI sicher ist (1.5.0, Einstellung unter Konto, Standard aus)
 - [ ] Bordzeit vs. Ortszeit (Schiffe stellen die Uhr nicht immer auf Ortszeit um)
 - [x] Erinnerungen nach Uhrzeit (Alle an Bord, Ausflug, Abflug, Abfahrt) per Web Push, siehe oben
 - [ ] Erinnerungen nach Standort (nur mit der iOS-App möglich)

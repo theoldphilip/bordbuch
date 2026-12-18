@@ -221,3 +221,40 @@ export function localToInstant(local: string, tz: string): number {
 export function todayIn(tz: string, now: number): string {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
 }
+
+// ---------------------------------------------------------------------------
+// Maps (1.5.0): places of an entry and links to Apple Maps / Google Maps. Same rules as MapLinks in the iPhone app.
+// ---------------------------------------------------------------------------
+export interface MapPlace {
+  label: string;
+  query: string;
+}
+
+/** Entries at a fixed place: a city alone in "Ort" is searched together with the title ("Hotel Rio, Lissabon"). */
+const PLACE_TYPES = new Set(['hotel', 'restaurant', 'parking', 'excursion', 'car_rental', 'activity']);
+
+export function mapPlaces(item: { type: string; title: string; location: string | null; details?: Record<string, string | undefined> }): MapPlace[] {
+  const d = item.details ?? {};
+  const out: MapPlace[] = [];
+  const add = (label: string, query: string | undefined | null) => {
+    const q = query?.trim();
+    if (q && !out.some((p) => p.query.toLowerCase() === q.toLowerCase())) out.push({ label, query: q });
+  };
+  const loc = item.location?.trim();
+  if (loc) {
+    const cityOnly = !/\d/.test(loc) && PLACE_TYPES.has(item.type) && item.title.trim() && !loc.toLowerCase().includes(item.title.trim().toLowerCase());
+    add(item.type === 'hotel' ? 'Adresse' : 'Ort', cityOnly ? `${item.title.trim()}, ${loc}` : loc);
+  } else if (item.type === 'hotel' || item.type === 'restaurant') {
+    add(item.type === 'hotel' ? 'Hotel' : 'Restaurant', item.title);
+  }
+  if (item.type === 'flight') add('Abflug', d.from ? `${d.from} Airport` : null);
+  if (['train', 'bus', 'ferry', 'transfer'].includes(item.type)) {
+    add('Von', d.from);
+    add('Nach', d.to);
+  }
+  if (item.type === 'car_rental') add('Rückgabe', d.returnLocation);
+  return out;
+}
+
+export const appleMapsUrl = (q: string) => `https://maps.apple.com/?q=${encodeURIComponent(q)}`;
+export const googleMapsUrl = (q: string) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;

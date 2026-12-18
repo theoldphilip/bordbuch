@@ -8,6 +8,12 @@ const clean = (v: string | null | undefined): string | null => {
   return t ? t : null;
 };
 
+/** Same words, ignoring case, spaces and punctuation ("Hotel Miradouro Teste" = "HOTEL MIRADOURO-TESTE"). */
+export const sameText = (a: string | null, b: string | null): boolean => {
+  const k = (v: string | null) => (v ?? '').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '');
+  return !!k(a) && k(a) === k(b);
+};
+
 /** "2027-05-08 09:40:00", "2027-05-08T09:40Z" → "2027-05-08T09:40"; date-only stays as is. */
 export function normalizeLocal(v: string | null | undefined): string | null {
   const t = clean(v);
@@ -87,7 +93,8 @@ export function normalizeExtraction(ai: AiResult, ctx: ExtractionContext, model:
     endTz: tz(i.endTz),
     location: clean(i.location),
     confirmation: clean(i.confirmation),
-    provider: clean(i.provider),
+    // Local models often repeat the hotel name as provider (1.5.0): shown twice in the plan, so dropped.
+    provider: sameText(clean(i.provider), i.title) ? null : clean(i.provider),
     cost,
     currency: currency(i.currency),
     ...payment(cost, allDetails),

@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 17.12.2026, App-Version 1.4.0, Datenbank-Stand 18, 259 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 18.12.2026, App-Version 1.5.0, Datenbank-Stand 19, 272 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -197,7 +197,12 @@ iOS 1.4.0 (Build 21) bringt den Schalter unter Konto, geliefert. · **1.4.0** Ol
 `unpdf`): statt Schlüssel die Adresse (`providers.ollama.key`, `OLLAMA_URL`), Standardmodell `qwen3:14b`; PDFs als Text, kein Text = Fehler,
 Bilder nur mit Modell-Fähigkeit `vision` (`/api/show`), `think: false` bei Denkmodellen, `num_ctx` 32768, Wartezeit 10 min, keine Websuche
 (Fehler → Ausweich). Philips Entscheidung: Mac mini mit 24 GB, **Ollama Hauptanbieter, Claude nur für das, was Ollama nicht kann**. Gegen ein
-echtes Ollama nicht geprüft (Mac noch nicht da).
+echtes Ollama nicht geprüft (Mac noch nicht da). · **1.5.0** (Philips Wahl 18.12.2026 aus den Vorschlägen: „1 7 8 9“): Karten-Links
+(`mapPlaces` in `web/src/format.ts`, `MapLinks.swift`), Dokument an mehreren Einträgen (Tabelle `attachment_items`, `itemIds` am Dokument, Übernehmen
+hängt an alle angelegten/aktualisierten Einträge, Löschen eines Eintrags lässt mehrfach zugeordnete Dokumente stehen), automatisch übernehmen (`apply.ts`:
+`autoPlan` „sicher“ = nur neue Einträge, alle `high`, keine Probleme/Warnungen/Kreuzfahrt; nur bei Hintergrund-Analysen und Mail/Teilen; Einstellung
+`autoApply`, Standard aus; `POST /attachments/:id/undo-auto`), Ollama: doppelter Anbieter (= Titel) entfernt, Ollama-Zeile im Systemstatus
+(`ollamaStatus`). Übernehmen liegt jetzt in `server/src/apply.ts` (aus `routes/documents.ts` verschoben). iOS 1.5.0 (Build 25).
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
 
@@ -229,7 +234,7 @@ echtes Ollama nicht geprüft (Mac noch nicht da).
    Bordzeit, Bereit-Check, Kosten-Interview, Suche, Vorlage, Rückblick-PDF, Statistik, Wallet, Notfall offline (braucht Server 0.19.0). Ideen-Sammlung: `docs/IDEEN.md`.
    Philip will **keine Prüfung im Simulator** in den Aufträgen (nur Build und Unit-Tests). Philip installiert IPAs selbst mit
    `scripts/mint/reisebuch-ipa.sh`.
-4. Kleinere Wünsche: Dokument an mehrere Einträge hängen, „automatisch übernehmen wenn sicher“, Bordzeit vs. Ortszeit, Packliste (siehe README-Roadmap).
+4. Kleinere Wünsche: siehe `docs/IDEEN.md` (Dokument an mehrere Einträge, automatisch übernehmen und Karten-Links sind seit 1.5.0 erledigt).
 5. **Vom Auftraggeber zu klären/prüfen:** Beträge, die früher auf „CHF“ gespeichert wurden (vor 0.6.4 wurde beim Öffnen eines Eintrags
    ohne Währung „CHF“ gesetzt); Kabinennummer (laut Screenshot der Buchung 12076) im Reiter „Kreuzfahrt“ prüfen und ggf. eintragen.
 
@@ -287,5 +292,6 @@ nach 5 Minuten Verspätung nicht mehr gesendet.
 ## 10. Erste Schritte in einer neuen Sitzung
 
 1. `git pull`, diese Datei und `README.md` lesen, `git log --oneline -10` ansehen.
-2. `npm run install:all`, `cd server && npm test` (sollte 259 grün sein), `cd web && npm run build`.
-3. Philip begrüßen, kurz den Stand nennen (Server 1.4.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.
+2. `npm run install:all`, `cd server && npm test` (sollte 272 grün sein), `cd web && npm run build`. Auf dem Mint liegt Node 24 unter
+   `~/.local/node/bin` (System-Node ist 20, zu alt): `export PATH=$HOME/.local/node/bin:$PATH`.
+3. Philip begrüßen, kurz den Stand nennen (Server 1.5.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.

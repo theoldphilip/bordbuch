@@ -108,6 +108,8 @@ export const userSettingsInput = z.object({
   mailAddresses: z.array(z.string().trim().toLowerCase().email('Keine gültige Mail-Adresse').max(200)).max(5).default([]),
   /** Trips that are over go to this person's archive the day after the last day (once; bringing back is kept). */
   autoArchive: z.boolean().default(true),
+  /** Proposals from documents read in the background (share sheet, booking mail) are applied without review when safe (1.5.0). */
+  autoApply: z.boolean().default(false),
 });
 export type UserSettings = z.infer<typeof userSettingsInput>;
 

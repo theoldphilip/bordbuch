@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { api, errorMessage } from '../api.ts';
-import { DAY_KINDS, ITEM_TYPES, endLabel, fmtDayHeader, startLabel } from '../format.ts';
+import { DAY_KINDS, ITEM_TYPES, appleMapsUrl, endLabel, fmtDayHeader, googleMapsUrl, mapPlaces, startLabel } from '../format.ts';
 import type { Cruise, Item, ItemType, TripKind } from '../types.ts';
 import { ErrorBox, Field, Modal, TimezoneInput } from './ui.tsx';
 import { InfoEditor } from './InfoEditor.tsx';
@@ -186,6 +186,7 @@ export function ItemForm({ tripId, cruises, item, initialType, initialDate, init
       }
     >
       {item && placeLookup && !onSubmit && LOOKUP_LABEL[item.type] && <PlaceLookupPanel item={item} onApplied={onSaved} />}
+      {item && !onSubmit && <MapLinks item={item} />}
       <fieldset disabled={readOnly} className="form">
         {!item && (
           <div className="type-picker wide" role="radiogroup" aria-label="Art">
@@ -282,5 +283,24 @@ export function ItemForm({ tripId, cruises, item, initialType, initialDate, init
       </fieldset>
       <ErrorBox error={error} />
     </Modal>
+  );
+}
+
+/** "In Karten öffnen" for the saved places of an entry (1.5.0). */
+function MapLinks({ item }: { item: Item }) {
+  const places = mapPlaces(item);
+  if (!places.length) return null;
+  return (
+    <div className="map-links">
+      {places.map((p) => (
+        <div key={p.query} className="map-link-row">
+          <span className="muted">🗺️ {p.label}: {p.query}</span>
+          <span className="map-link-buttons">
+            <a className="btn small" href={appleMapsUrl(p.query)} target="_blank" rel="noreferrer">Apple Karten</a>
+            <a className="btn small" href={googleMapsUrl(p.query)} target="_blank" rel="noreferrer">Google Maps</a>
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }

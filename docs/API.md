@@ -157,8 +157,13 @@ Transfer `mode, from, to, phone` · Hotel `room, phone, breakfast` · Parkplatz 
 |---|---|---|
 | POST | `/trips/:id/attachments?itemId=` | `multipart/form-data` mit Feld `file` |
 | GET | `/attachments/:id[?download=1]` | Datei (inline bzw. als Download) |
-| PATCH | `/attachments/:id` | `{filename?, itemId?}` |
+| PATCH | `/attachments/:id` | `{filename?, itemIds?, itemId?}`. `itemIds` (seit 1.5.0): alle Einträge des Dokuments, der erste ist der Haupteintrag; `[]` = ganze Reise. `itemId` allein (ältere Clients) setzt genau einen Eintrag |
 | DELETE | `/attachments/:id` | |
+
+`Attachment`: `{id, tripId, itemId, itemIds[], filename, mime, size, createdAt, analysisStatus, analysisError, autoApplied}`. **Seit 1.5.0** gehört ein
+Dokument zu beliebig vielen Einträgen (`itemIds`, Haupteintrag zuerst und zusätzlich als `itemId`). Wird ein Eintrag gelöscht, bleibt ein Dokument, das noch
+zu einem anderen Eintrag gehört, und wechselt dorthin; sonst geht es mit dem Eintrag. `autoApplied`: `{at, itemCount}` solange ein automatisches
+Übernehmen rückgängig gemacht werden kann, sonst `null`.
 
 ### Dokument-Analyse (KI)
 
@@ -180,6 +185,7 @@ Setzt einen KI-Schlüssel voraus (Claude, ChatGPT oder Gemini) oder die Adresse 
 | POST | `/attachments/:id/research/dismiss` | editor | Verwirft die Recherche |
 | POST | `/attachments/:id/apply` | editor | Vorschläge übernehmen (siehe unten), alles in einer Transaktion |
 | POST | `/attachments/:id/dismiss` | editor | Dokument ohne Übernahme behalten |
+| POST | `/attachments/:id/undo-auto` | editor | Seit 1.5.0: automatisches Übernehmen zurücknehmen. Löscht die dabei angelegten Einträge (außer solchen, die seither geändert wurden oder an denen ein anderes Dokument hängt), Dokument und Dateien bleiben, Vorschläge wieder `done`. Antwort `{removed, kept, attachment}`; 409, wenn nichts zurückzunehmen ist |
 
 `Attachment.analysisStatus`: `null` (nie analysiert) · `pending` · `grouped` (Teil einer gemeinsamen Auswertung) · `done` (Vorschläge warten) · `failed` (`analysisError` nennt den Grund) · `applied` · `dismissed`.
 
@@ -188,6 +194,13 @@ Setzt einen KI-Schlüssel voraus (Claude, ChatGPT oder Gemini) oder die Adresse 
 `files[]` nennt die gelesenen Dateien `{id, filename}`; mehr als eine, wenn sie zusammen ausgewertet wurden.
 
 `items[]` der Analyse: `{index, data, confidence: high|medium|low, match: {itemId, title, reason, changes[]} | null, problems[]}`.
+
+**Automatisch übernehmen (seit 1.5.0):** Einstellung `autoApply` in `/me/settings` (Standard `false`). Ist sie an, übernimmt der Server Analysen, die
+im Hintergrund laufen (`?background=1`, „zusammen auswerten“ mit `?background=1`, Buchungsmail und `POST /mail/inbox`, die genau einer Reise
+zugeordnet werden), ohne Prüfbildschirm, wenn sie **sicher** sind: keine Kreuzfahrt, keine Warnungen, jeder Eintrag `confidence: high` ohne
+`problems`, nur neue Einträge (ein gleicher vorhandener Eintrag ohne Unterschied wird übersprungen, jede Änderung an Vorhandenem braucht die Prüfung),
+mindestens ein neuer Eintrag. Mitteilung „✅ Automatisch übernommen: n Einträge“ mit `documentId`; zurück mit `POST /attachments/:id/undo-auto`.
+Beim Übernehmen (von Hand oder automatisch) gehört das Dokument zu **allen** angelegten und aktualisierten Einträgen.
 `match` verweist auf einen vorhandenen Eintrag derselben Buchung. `cruise`: `{data, match, newDays, updatedDays, problems[]}`.
 
 `POST /attachments/:id/apply`:
@@ -412,7 +425,7 @@ Bei 80 % und 100 % des Monatsbudgets bekommen Admins je einmal eine Mitteilung (
 
 | Methode | Pfad | Rolle | Beschreibung |
 |---|---|---|---|
-| GET | `/admin/status` | Admin | `{version, builtAt, startedAt, schema, counts, backup: {latest, check}, storage: {database, uploads, backups, diskFree, diskTotal}, expiries: [{kind: certificate\|appProfile, label, date, daysLeft, action}], ai: {active[], costThisMonth, costComplete}, flight: {configured, used, limit}, mail: {configured, lastPoll, lastError}, push: {apns, webDevices, appDevices}, problems: [{at, level, message}]}` |
+| GET | `/admin/status` | Admin | `{version, builtAt, startedAt, schema, counts, backup: {latest, check}, storage: {database, uploads, backups, diskFree, diskTotal}, expiries: [{kind: certificate\|appProfile, label, date, daysLeft, action}], ai: {active[], costThisMonth, costComplete, ollama: null | {url, model, reachable, version, installed, loaded[], error}}, flight: {configured, used, limit}, mail: {configured, lastPoll, lastError}, push: {apns, webDevices, appDevices}, problems: [{at, level, message}]}` |
 | POST | `/admin/backup/check` | Admin | Neuestes Backup jetzt prüfen (sonst einmal täglich): `{at, file, ok, message, trips, size}` |
 | PUT | `/admin/expiries` | Admin | `{appProfile: "JJJJ-MM-TT" \| null}` Ablauf der App-Signatur (Standard 2027-11-01); das Zertifikat liest der Server selbst |
 | GET | `/export` | – | Alle eigenen Reisen (mit Archiv) als ZIP: je Reise `reise.json`, `rueckblick.html`, `dokumente/…`; dazu `reisen.json` und `LIESMICH.txt` |
