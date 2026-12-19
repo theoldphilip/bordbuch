@@ -292,6 +292,20 @@ Danach im Startmenü „Reisebuch-IPA“ starten, iPhone per Kabel anschließen 
   Kofferband ab, trägt neue Angaben ein und meldet Verspätungen ab 15 min und Annullierungen. Ein Flug braucht etwa 20 Abfragen à 2 API-Einheiten;
   der Basic-Plan (400 Einheiten, harte Grenze) reicht für etwa 9 Flüge im Monat. Die Grenze (Standard 380 Einheiten) ist einstellbar. Alternativ `FLIGHTDATA_API_KEY` in der `.env`.
 
+### Live-Zugstatus, Fristen, Pass (seit 1.7.0)
+
+- **Züge:** Für Züge mit Zugnummer und Abfahrtsbahnhof holt der Server ab 3 h vor Abfahrt Verspätung, Gleis und Ausfall. Schweizer Bahnhöfe über
+  transport.opendata.ch ohne Schlüssel. Deutsche Bahnhöfe über die „Timetables“-API der Deutschen Bahn: auf developers.deutschebahn.com ein Konto und
+  eine Anwendung anlegen, „Timetables“ (Tarif Free) abonnieren, Client-ID und API-Key unter *Einstellungen → Live-Zugstatus* eintragen.
+- **Fristen:** „Kostenlos stornierbar bis“ und „Buchen bis“ im Eintrag (die KI liest sie aus Buchungen). Mitteilung eine Woche und einen Tag vorher.
+- **Pass:** Im Einreise-Dialog nur das Ablaufdatum. Warnung, wenn er keine 6 Monate über das Reiseende hinaus gilt.
+
+### Home Assistant (seit 1.7.0)
+
+In Home Assistant eine Automation mit dem Auslöser „Webhook“ anlegen, die Adresse (`http://<HA>:8123/api/webhook/<id>`) als Admin unter
+*Einstellungen → Home Assistant* eintragen. Reisebuch sendet alle 5 min `away`, die nächste Reise (los/zurück), `byCar` und den Ollama-Zustand
+(Format in `docs/API.md`). Bleibt die Meldung aus, kann Home Assistant warnen. Die Synology muss Home Assistant im Netz erreichen.
+
 ### Buchungsmails weiterleiten (seit 1.1.0)
 
 Ein eigenes Postfach nur für Buchungen anlegen (z. B. bei GMX, IMAP in dessen Einstellungen einschalten) und als Admin unter

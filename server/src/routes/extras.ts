@@ -25,6 +25,7 @@ export function registerExtraRoutes(app: FastifyInstance, { db, config, ai }: Ct
     return readiness(db, req.params.tripId, {
       defaultTz: config.defaultTz, pace: settings.pace, today: todayIn(config.defaultTz), aiReview: typeof ai.current()?.review === 'function',
       entry: { nationality: settings.nationality, available: typeof ai.current()?.entryCheck === 'function' },
+      passportExpiry: settings.passportExpiry,
     });
   });
 
@@ -104,7 +105,7 @@ export async function runReadinessTick({ db, defaultTz, senders, aiReview }: { d
       for (const { user_id: userId } of members) {
         const settings = readSettings(db, userId);
         if (!settings.notifications.enabled || !settings.notifications.readiness) continue;
-        const points = readinessWorth(readiness(db, tripId, { defaultTz, pace: settings.pace, today, aiReview }).points);
+        const points = readinessWorth(readiness(db, tripId, { defaultTz, pace: settings.pace, today, aiReview, passportExpiry: settings.passportExpiry }).points);
         if (!points.length) continue;
         const fresh = db.prepare('INSERT OR IGNORE INTO push_log (user_id, key, sent_at) VALUES (?, ?, ?)').run(userId, `ready:${tripId}:${days}`, new Date(now).toISOString());
         if (Number(fresh.changes) === 0) continue;

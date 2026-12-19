@@ -172,9 +172,9 @@ export function NotificationSettings() {
           <div className="notify-rule">
             <label className="check">
               <input type="checkbox" checked={n.flightStatus} onChange={(e) => patch({ flightStatus: e.target.checked })} />
-              Live-Flugstatus: Verspätung, Annullierung
+              Live-Status: Verspätung, Annullierung, Zugausfall
             </label>
-            <small className="muted">Ab 15 Minuten Verspätung und bei jeder Änderung um 15 Minuten. Nur wenn der Admin den Flugstatus eingerichtet hat.</small>
+            <small className="muted">Flüge ab 15 Minuten Verspätung (nur wenn der Admin den Flugstatus eingerichtet hat), Züge ab 5 Minuten und bei Ausfall (Schweiz immer, Deutschland mit DB-Zugang).</small>
           </div>
           <div className="notify-rule">
             <label className="check">
@@ -196,6 +196,13 @@ export function NotificationSettings() {
               Reise automatisch prüfen
             </label>
             <small className="muted">7 Tage und 1 Tag vor der Abreise um 8 Uhr prüft die KI die ganze Reise. Eine Mitteilung kommt nur bei neuen Fehlern oder Warnungen. Für Besitzer und Bearbeiter.</small>
+          </div>
+          <div className="notify-rule">
+            <label className="check">
+              <input type="checkbox" checked={n.deadlines ?? true} onChange={(e) => patch({ deadlines: e.target.checked })} />
+              Fristen und Pass
+            </label>
+            <small className="muted">Eine Woche und einen Tag vor Zahlungsfristen, dem Ende der kostenlosen Stornierung und „Buchen bis“, um 9 Uhr. Dazu eine Warnung, wenn dein Pass für eine Reise in den nächsten 4 Monaten nicht lange genug gilt. Für Besitzer und Bearbeiter.</small>
           </div>
           <div className="notify-rule">
             <span className="field-label">Abflug</span>

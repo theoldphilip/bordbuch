@@ -304,6 +304,16 @@ const migrations: string[] = [
     PRIMARY KEY (trip_id, nationality)
   );
   `,
+  // 21: live train status (Deutsche Bahn / SBB), like flight_status
+  `
+  CREATE TABLE train_status (
+    item_id       TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    data          TEXT,
+    checked_at    TEXT,
+    next_check_at INTEGER NOT NULL DEFAULT 0,
+    error         TEXT
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {

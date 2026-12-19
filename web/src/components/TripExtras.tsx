@@ -302,6 +302,8 @@ const TOPIC_LABEL: Record<string, string> = { passport: 'Ausweis', visa: 'Visum 
 export function EntryDialog({ tripId, onClose }: { tripId: string; onClose: () => void }) {
   const [r, setR] = useState<EntryResponse | null>(null);
   const [nationality, setNationality] = useState('');
+  const [passport, setPassport] = useState('');
+  const [passportSaved, setPassportSaved] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const load = useCallback(() => api.get<EntryResponse>(`/api/trips/${tripId}/entry`).then((x) => {
@@ -311,7 +313,22 @@ export function EntryDialog({ tripId, onClose }: { tripId: string; onClose: () =
   }), [tripId]);
   useEffect(() => {
     load().catch((e) => setError(errorMessage(e)));
+    api.get<UserSettings>('/api/me/settings').then((s) => {
+      setPassport(s.passportExpiry ?? '');
+      setPassportSaved(s.passportExpiry ?? '');
+    }).catch(() => {});
   }, [load]);
+  // Only the expiry date is stored (1.7.0); "Bereit für die Reise?" and a reminder warn if it is too short.
+  const savePassport = async (value: string) => {
+    setPassport(value);
+    if (value === passportSaved || (value && !/^\d{4}-\d{2}-\d{2}$/.test(value))) return;
+    try {
+      await api.patch<UserSettings>('/api/me/settings', { passportExpiry: value || null });
+      setPassportSaved(value);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  };
   // Poll while the check runs in the background.
   useEffect(() => {
     if (r?.check?.status !== 'pending') return;
@@ -344,6 +361,10 @@ export function EntryDialog({ tripId, onClose }: { tripId: string; onClose: () =
           <Field label="Staatsangehörigkeit">
             <input value={nationality} onChange={(e) => setNationality(e.target.value)} placeholder="z. B. Schweiz" maxLength={60} />
           </Field>
+          <Field label="Mein Pass gültig bis">
+            <input type="date" value={passport} onChange={(e) => void savePassport(e.target.value)} />
+          </Field>
+          <small className="muted">Nur das Ablaufdatum, keine Passnummer. Gilt der Pass keine 6 Monate über das Reiseende hinaus, warnt „Bereit für die Reise?“.</small>
           {c?.status === 'pending' && <p className="muted">Die KI sucht auf offiziellen Seiten (Außenministerium, Botschaften). Das dauert ein bis zwei Minuten…</p>}
           {c?.status === 'failed' && <ErrorBox error={c.error ?? 'Die Prüfung ist fehlgeschlagen.'} />}
           {c?.status === 'done' && (

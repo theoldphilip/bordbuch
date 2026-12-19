@@ -83,6 +83,14 @@ export function normalizeExtraction(ai: AiResult, ctx: ExtractionContext, model:
       i.details.map((d) => [d.key.trim(), d.value.trim()] as const).filter(([k, v]) => k && v),
     );
     const details = Object.fromEntries(Object.entries(allDetails).filter(([k]) => !(PAYMENT_DETAIL_KEYS as readonly string[]).includes(k)));
+    // Deadlines (1.7.0) stay in details, but only as a real date (or date and time).
+    for (const key of ['cancelUntil', 'bookBy']) {
+      if (key in details) {
+        const m = (normalizeLocal(details[key]) ?? '').match(/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?/);
+        if (m) details[key] = m[0];
+        else delete details[key];
+      }
+    }
     const cost = money(i.cost);
     return {
     type: i.type,

@@ -21,6 +21,9 @@ interface Status {
   expiries: Expiry[];
   ai: { active: string[]; costThisMonth: number; costComplete: boolean; ollama?: { url: string; model: string; reachable: boolean; version: string | null; installed: boolean; loaded: string[]; error: string | null } | null };
   flight: { configured: boolean; used: number; limit: number };
+  /** server 1.7.0 */
+  train?: { db: boolean };
+  homeAssistant?: { lastAt: string | null; ok: boolean | null; error: string | null } | null;
   mail: { configured: boolean; lastPoll: string | null; lastError: string | null };
   push: { apns: boolean; webDevices: number; appDevices: number };
   problems: { at: string; level: string; message: string }[];
@@ -124,6 +127,12 @@ export function StatusAdmin() {
             </li>
           )}
           <li>Live-Flugstatus: {s.flight.configured ? `an, ${s.flight.used} von ${s.flight.limit} API-Einheiten` : 'aus'}</li>
+          {s.train && <li>Live-Zugstatus: Schweiz an, Deutsche Bahn {s.train.db ? 'an' : 'aus (kein Zugang)'}</li>}
+          {s.homeAssistant !== undefined && (
+            <li className={s.homeAssistant && s.homeAssistant.ok === false ? 'text-error' : ''}>
+              Home Assistant: {s.homeAssistant ? (s.homeAssistant.ok === false ? `⚠️ ${s.homeAssistant.error}` : s.homeAssistant.lastAt ? `zuletzt gesendet ${when(s.homeAssistant.lastAt)}` : 'eingerichtet') : 'aus'}
+            </li>
+          )}
           <li className={s.mail.lastError ? 'text-error' : ''}>Postfach für Buchungen: {s.mail.configured ? `an${s.mail.lastPoll ? `, zuletzt abgerufen ${when(s.mail.lastPoll)}` : ''}${s.mail.lastError ? ` ⚠️ ${s.mail.lastError}` : ''}` : 'aus'}</li>
           <li>Push: Web {s.push.webDevices} Geräte, iPhone-App {s.push.apns ? `${s.push.appDevices} Geräte` : 'aus (kein APNs-Schlüssel)'}</li>
         </ul>

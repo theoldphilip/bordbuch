@@ -434,6 +434,8 @@ export interface NotificationPrefs {
   readiness: boolean;
   /** Automatic AI review 7 days and 1 day before (server 1.6.0). */
   autoReview?: boolean;
+  /** Deadlines (payment, free cancellation, book until) and passport validity (server 1.7.0). */
+  deadlines?: boolean;
 }
 
 export interface UserSettings {
@@ -448,6 +450,8 @@ export interface UserSettings {
   homeCurrency?: string | null;
   /** Nationality for the entry requirements check (server 1.6.0). */
   nationality?: string | null;
+  /** Only the expiry date of the passport, YYYY-MM-DD (server 1.7.0). */
+  passportExpiry?: string | null;
 }
 
 // ---------- entry requirements (server/src/routes/entry.ts, 1.6.0) ----------
@@ -510,6 +514,21 @@ export interface TripReview {
   basedOn: string;
   /** Started by the automatic review before the trip (server 1.6.0). */
   auto?: boolean;
+}
+
+/** Live status of one train (GET /api/trips/:id/train-status, server 1.7.0). Local times at the station. */
+export interface TrainLive {
+  provider: 'db' | 'sbb';
+  station: string | null;
+  depScheduled: string | null;
+  depRevised: string | null;
+  delayMinutes: number | null;
+  cancelled: boolean;
+  platform: string | null;
+  platformPlanned: string | null;
+  messages: string[];
+  checkedAt: string;
+  error: string | null;
 }
 
 /** Live status of one flight (GET /api/trips/:id/flight-status). Local times "YYYY-MM-DDTHH:MM". */

@@ -12,6 +12,8 @@ import { PROVIDER_LABEL, effective } from '../ai/providers.ts';
 import { ollamaStatus } from '../ai/ollama.ts';
 import { monthKey, monthUsage } from '../ai/usage.ts';
 import { usage as flightUsage } from '../flightdata.ts';
+import { readTrainConfig } from '../trainStatus.ts';
+import { readHaConfig } from '../homeassistant.ts';
 import { checkBackup, expiries, exportEntries, latestBackup, readBackupCheck, readExpirySettings, recentProblems, storage, writeBackupCheck, writeExpirySettings, zipStream } from '../ops.ts';
 import { BUILT_AT, VERSION } from '../version.ts';
 import { HttpError } from '../util.ts';
@@ -55,6 +57,12 @@ export function registerOpsRoutes(app: FastifyInstance, { db, config, uploadDir,
       expiries: expiries(db, config.dataDir, today),
       ai: { active: ai.chain().map((m) => `${PROVIDER_LABEL[m.id]} (${m.extractor.model})`), costThisMonth: usage.total, costComplete: usage.complete, ollama: await ollama() },
       flight: { configured: !!fl.key, used: flightUsage(db).count, limit: fl.monthlyLimit },
+      // 1.7.0: Swiss trains always, Deutsche Bahn with access; Home Assistant webhook with the last send.
+      train: { db: !!readTrainConfig(db).dbApiKey },
+      homeAssistant: (() => {
+        const h = readHaConfig(db);
+        return h.webhookUrl ? { lastAt: h.lastAt, ok: h.lastOk, error: h.lastError } : null;
+      })(),
       mail: { configured: !!effectiveMail(db).config, lastPoll: readMailStatus(db).lastPoll, lastError: readMailStatus(db).lastError },
       push: {
         apns: !!apns,

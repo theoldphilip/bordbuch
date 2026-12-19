@@ -8,6 +8,8 @@ import { DeviceSettings } from './settings/Device.tsx';
 import { FamilyAdmin } from './settings/Family.tsx';
 import { FlightStatusAdmin } from './settings/FlightStatus.tsx';
 import { MailAdmin } from './settings/Mail.tsx';
+import { HomeAssistantAdmin } from './settings/HomeAssistant.tsx';
+import { TrainStatusAdmin } from './settings/TrainStatus.tsx';
 import { StatusAdmin } from './settings/Status.tsx';
 import { NotificationSettings } from './settings/Notifications.tsx';
 import { PaceSettings } from './settings/Pace.tsx';
@@ -22,6 +24,8 @@ const SECTIONS = [
   { id: 'ki', icon: '✨', title: 'KI und Dokumente', sub: 'Claude, ChatGPT, Gemini, Ollama', admin: true },
   { id: 'postfach', icon: '📧', title: 'Postfach für Buchungen', sub: 'Buchungsmails automatisch einlesen', admin: true },
   { id: 'flugstatus', icon: '🛫', title: 'Live-Flugstatus', sub: 'Verspätung, Gate (AeroDataBox)', admin: true },
+  { id: 'zugstatus', icon: '🚆', title: 'Live-Zugstatus', sub: 'Deutsche Bahn und SBB', admin: true },
+  { id: 'homeassistant', icon: '🏠', title: 'Home Assistant', sub: 'Urlaubsmodus und Lebenszeichen', admin: true },
   { id: 'status', icon: '🩺', title: 'Systemstatus', sub: 'Backup, Speicher, Ablaufdaten, Fehler', admin: true },
   { id: 'ueber', icon: 'ℹ️', title: 'Über Reisebuch', sub: 'Version und Stand' },
 ] as const;
@@ -37,6 +41,8 @@ const VIEWS: Record<SectionId, () => React.ReactElement> = {
   ki: () => <AiAdmin />,
   postfach: () => <MailAdmin />,
   flugstatus: () => <FlightStatusAdmin />,
+  zugstatus: () => <TrainStatusAdmin />,
+  homeassistant: () => <HomeAssistantAdmin />,
   status: () => <StatusAdmin />,
   ueber: () => <AboutSettings />,
 };

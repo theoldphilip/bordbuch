@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 19.12.2026, App-Version 1.6.3, Datenbank-Stand 20, 287 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 19.12.2026, App-Version 1.7.0, Datenbank-Stand 21, 306 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -209,7 +209,12 @@ meta `fx_rates`, Einstellung `homeCurrency`, `converted` in `/costs`), Einreise-
 `nationality`, Punkte `entry`/`entry_missing` in `/readiness`), automatische Reise-Prüfung (`runAutoReviewTick` in `routes/review.ts`, 08:00, 7/1 Tag vorher, nur
 neue Fehler/Warnungen, `notifications.autoReview`), Suche im Dokumentinhalt (`docsearch.ts`, Tabellen `doc_index`/`doc_chunks`, `OLLAMA_EMBED_MODEL` Standard
 `bge-m3`, Indexieren alle 2 min, `GET /trips/:id/doc-search`), zweite Sicherung (`BACKUP_COPY_DIR`, `copyBackup` in `backup.ts`, Status `backup.copy`; seit 1.6.1 Standard `/backup-extern` = `./sicherung` im Projekt; die Syno legt fehlende Bind-Mount-Ordner nicht an; seit 1.6.3 setzt der Hilfsdienst `sicherung-rechte` in docker-compose.yml vor dem Start chown 1000),
-Einladungstext mit iPhone-App, PDF-Doku auf 1.6.0.
+Einladungstext mit iPhone-App, PDF-Doku auf 1.6.0. · **1.7.0** (Philip 19.12.2026 „1 (DB wäre noch wichtiger) 2. ja 3 ja HA COOL“): Live-Zugstatus (`trainStatus.ts`, `routes/trainStatus.ts`,
+Tabelle `train_status`, DB Timetables mit Client-ID/API-Key in meta `train_config` für EVA 80…, SBB über transport.opendata.ch für 85…, Gleis ins Eintrag,
+Mitteilung ab 5 min/Ausfall über `notifications.flightStatus`), Fristen (`deadlines.ts`: `details.cancelUntil`/`bookBy`, KI liest sie, `runDeadlineTick` 09:00
+7/1 Tag, `notifications.deadlines`, Punkt `deadlines_soon`), Pass (`settings.passportExpiry`, Punkt `passport`, Warnung ab 120 Tagen vor der Reise),
+Home Assistant (`homeassistant.ts`, `routes/homeassistant.ts`, Webhook alle 5 min mit away/trip/byCar/ollama, meta `ha_config`). Nie echt geprüft: DB-API (XML-Format
+nach Doku/Fremdquellen), transport.opendata.ch-Felder, Webhook an Philips HA.
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
 
@@ -303,6 +308,6 @@ nach 5 Minuten Verspätung nicht mehr gesendet.
 ## 10. Erste Schritte in einer neuen Sitzung
 
 1. `git pull`, diese Datei und `README.md` lesen, `git log --oneline -10` ansehen.
-2. `npm run install:all`, `cd server && npm test` (sollte 287 grün sein), `cd web && npm run build`. Auf dem Mint liegt Node 24 unter
+2. `npm run install:all`, `cd server && npm test` (sollte 306 grün sein), `cd web && npm run build`. Auf dem Mint liegt Node 24 unter
    `~/.local/node/bin` (System-Node ist 20, zu alt): `export PATH=$HOME/.local/node/bin:$PATH`.
 3. Philip begrüßen, kurz den Stand nennen (Server 1.5.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.

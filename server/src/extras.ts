@@ -4,6 +4,7 @@
  */
 import type { DB } from './db.ts';
 import { computeCosts, PRICED_TYPES } from './costs.ts';
+import { DEADLINE_LABEL, deadlinesOf, passportCheck, passportText } from './deadlines.ts';
 import { entryPlaces, entryStale, readEntry } from './routes/entry.ts';
 import { loadCruises, loadItems, loadMembers, loadTrip, type Cruise, type Item } from './model.ts';
 import { placeInfo } from './place.ts';
@@ -38,10 +39,10 @@ export interface ReadinessPoint {
   target: string;
 }
 
-export function readiness(db: DB, tripId: string, opts: { defaultTz: string; pace?: Pace; today: string; aiReview: boolean; entry?: { nationality: string | null; available: boolean } }): { start: string | null; daysLeft: number | null; points: ReadinessPoint[] } {
+export function readiness(db: DB, tripId: string, opts: { defaultTz: string; pace?: Pace; today: string; aiReview: boolean; entry?: { nationality: string | null; available: boolean }; passportExpiry?: string | null }): { start: string | null; daysLeft: number | null; points: ReadinessPoint[] } {
   const items = loadItems(db, tripId);
   const cruises = loadCruises(db, tripId);
-  const { start } = tripSpan(db, tripId);
+  const { start, end } = tripSpan(db, tripId);
   const points: ReadinessPoint[] = [];
   const add = (p: ReadinessPoint) => p.count > 0 && points.push(p);
 
@@ -56,6 +57,12 @@ export function readiness(db: DB, tripId: string, opts: { defaultTz: string; pac
   const soon = costs.due.filter((e) => e.dueDate && e.dueDate >= opts.today && e.dueDate <= addDays(opts.today, 14));
   add({ code: 'payments_overdue', level: 'error', title: 'Zahlung überfällig', text: overdue.map((e) => `${e.title} (fällig ${e.dueDate})`).join(', '), count: overdue.length, target: 'costs' });
   add({ code: 'payments_soon', level: 'warning', title: 'Zahlung bald fällig', text: soon.map((e) => `${e.title} (bis ${e.dueDate})`).join(', '), count: soon.length, target: 'costs' });
+  // Deadlines (1.7.0): free cancellation and booking deadlines within the next 14 days.
+  const near = deadlinesOf(items, cruises).filter((d) => d.kind !== 'payment' && d.date >= opts.today && d.date <= addDays(opts.today, 14));
+  add({ code: 'deadlines_soon', level: 'warning', title: 'Fristen bald', text: near.map((d) => `${d.title} (${DEADLINE_LABEL[d.kind]} ${d.date}${d.time ? ` ${d.time}` : ''})`).join(', '), count: near.length, target: 'timeline' });
+  // Passport (1.7.0): only the expiry date of the asking person.
+  const pass = end && end >= opts.today ? passportCheck(opts.passportExpiry, end) : null;
+  if (pass) add({ code: 'passport', level: pass.level, title: pass.level === 'error' ? 'Pass läuft vor Reiseende ab' : 'Pass läuft bald ab', text: passportText(pass), count: 1, target: 'entry' });
   const interview = costInterview(items, cruises);
   add({ code: 'costs_missing', level: 'info', title: 'Kosten unvollständig', text: 'Preise, Währung oder Zahlungsstand fehlen. Das Kosten-Interview fragt sie nacheinander ab.', count: interview.length, target: 'interview' });
 

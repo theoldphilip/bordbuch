@@ -38,6 +38,13 @@ import { deliverToUser } from './push.ts';
 import { createAeroDataBox, DEFAULT_HOST, readFlightConfig, type FlightDataClient, type FlightDataConfig } from './flightdata.ts';
 import { runFlightTick } from './flightStatus.ts';
 import { registerFlightStatusRoutes } from './routes/flightStatus.ts';
+import { runTrainTick } from './trainStatus.ts';
+import { registerTrainStatusRoutes } from './routes/trainStatus.ts';
+import { runDeadlineTick } from './deadlines.ts';
+import { readHaConfig, sendHaState } from './homeassistant.ts';
+import { registerHomeAssistantRoutes } from './routes/homeassistant.ts';
+import { ollamaStatus as haOllamaStatus } from './ai/ollama.ts';
+import { effective as aiEffective } from './ai/providers.ts';
 import { registerLiveActivityRoutes } from './routes/liveActivity.ts';
 import { runLiveActivityTick } from './liveActivity.ts';
 import { effectiveMail, imapSource, runMailTick, writeMailStatus, type MailSourceFactory, type MailTickResult } from './mailin.ts';
@@ -59,6 +66,12 @@ export interface Ctx {
   fxFetch: typeof fetch;
   /** fetch for the Ollama status on the admin page (1.5.0); tests pass a stand-in. */
   ollamaFetch: typeof fetch;
+  /** Deutsche Bahn / SBB live data (1.7.0); injectable for tests. */
+  trainFetch: typeof fetch;
+  /** Home Assistant webhook (1.7.0); injectable for tests. */
+  haFetch: typeof fetch;
+  /** Ollama state for the Home Assistant message: 'ok', 'down' or null when Ollama is not set up. */
+  haOllama: () => Promise<'ok' | 'down' | null>;
   sender: PushSender;
   /** Native iPhone app push; null when no APNs key is configured. */
   apns: ApnsSender | null;
@@ -92,7 +105,7 @@ export interface FlightHub {
 /** Default monthly cap in API units (AeroDataBox Basic has 400 with a hard limit; leave room for key checks). */
 export const DEFAULT_FLIGHT_LIMIT = 380;
 
-export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFile?: string; backups?: number; extractor?: Extractor | null; aiFactory?: ExtractorFactory; flightClient?: FlightDataClient | null; flightFactory?: (c: FlightDataConfig) => FlightDataClient; weatherFetch?: typeof fetch; fxFetch?: typeof fetch; ollamaFetch?: typeof fetch; pushSender?: PushSender; apnsSender?: ApnsSender | null; mailFactory?: MailSourceFactory; scheduler?: boolean } = {}) {
+export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFile?: string; backups?: number; extractor?: Extractor | null; aiFactory?: ExtractorFactory; flightClient?: FlightDataClient | null; flightFactory?: (c: FlightDataConfig) => FlightDataClient; weatherFetch?: typeof fetch; fxFetch?: typeof fetch; ollamaFetch?: typeof fetch; trainFetch?: typeof fetch; haFetch?: typeof fetch; pushSender?: PushSender; apnsSender?: ApnsSender | null; mailFactory?: MailSourceFactory; scheduler?: boolean } = {}) {
   fs.mkdirSync(config.dataDir, { recursive: true });
   const uploadDir = path.join(config.dataDir, 'uploads');
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -174,7 +187,16 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
       return mailRunning;
     },
   };
-  const ctx: Ctx = { db, config, uploadDir, ai, flight, sender, apns, mail, weatherFetch: opts.weatherFetch ?? fetch, fxFetch: opts.fxFetch ?? fetch, ollamaFetch: opts.ollamaFetch ?? fetch };
+  const ollamaFetch = opts.ollamaFetch ?? fetch;
+  const haOllama = async (): Promise<'ok' | 'down' | null> => {
+    const p = aiEffective(db, config).providers.ollama;
+    if (!p.key) return null;
+    return (await haOllamaStatus(p.key, p.model, ollamaFetch)).reachable ? 'ok' : 'down';
+  };
+  const ctx: Ctx = {
+    db, config, uploadDir, ai, flight, sender, apns, mail, weatherFetch: opts.weatherFetch ?? fetch, fxFetch: opts.fxFetch ?? fetch, ollamaFetch,
+    trainFetch: opts.trainFetch ?? fetch, haFetch: opts.haFetch ?? fetch, haOllama,
+  };
 
   // AI usage: summed per month; when the estimated cost passes 80 % and 100 % of the admin's budget, admins get a message (once each).
   setUsageSink((provider, model, u) => {
@@ -273,6 +295,8 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
   registerPlaceLookupRoutes(app, ctx);
   registerAiConfigRoutes(app, ctx);
   registerFlightStatusRoutes(app, ctx);
+  registerTrainStatusRoutes(app, ctx);
+  registerHomeAssistantRoutes(app, ctx);
   registerMailRoutes(app, ctx);
   registerLiveActivityRoutes(app, ctx);
   registerAiUsageRoutes(app, ctx);
@@ -308,6 +332,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
           .then(() => runAutoArchiveTick({ db, defaultTz: config.defaultTz }))
           // Automatic AI review before the trip (1.6.0): starts in the background, does not hold up the other reminders.
           .then(() => void runAutoReviewTick({ db, config, extractor: ai.current(), senders: { sender, apns }, log: (err) => app.log.warn({ err }, 'Automatische Reise-Prüfung fehlgeschlagen') }))
+          .then(() => runDeadlineTick({ db, defaultTz: config.defaultTz, senders: { sender, apns } }))
           .then(() => runReadinessTick({ db, defaultTz: config.defaultTz, senders: { sender, apns }, aiReview: typeof ai.current()?.review === 'function' }))
           .then(() => runExpiryTick({ db, dataDir: config.dataDir, defaultTz: config.defaultTz, senders: { sender, apns } }))
           .then(() => runBackupCheck({ db, dataDir: config.dataDir, senders: { sender, apns } }))
@@ -335,6 +360,36 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
       }, 60_000)
     : null;
   flightTimer?.unref();
+  // Live train status (1.7.0): every minute, each train has its own next time.
+  let trainTicking = false;
+  const trainTimer = opts.scheduler
+    ? setInterval(() => {
+        if (trainTicking) return;
+        trainTicking = true;
+        runTrainTick({ db, defaultTz: config.defaultTz, senders: { sender, apns }, fetchFn: ctx.trainFetch })
+          .catch((err) => app.log.warn({ err }, 'Live-Zugstatus fehlgeschlagen'))
+          .finally(() => (trainTicking = false));
+      }, 60_000)
+    : null;
+  trainTimer?.unref();
+  // Home Assistant (1.7.0): state and heartbeat every 5 minutes; a failure is logged once per hour at most.
+  let haLoggedAt = 0;
+  const haTimer = opts.scheduler
+    ? setInterval(() => {
+        if (!readHaConfig(db).webhookUrl) return;
+        void haOllama()
+          .catch(() => 'down' as const)
+          .then((o) => sendHaState(db, config.defaultTz, ctx.haFetch, o))
+          .then((r) => {
+            if (!r.ok && Date.now() - haLoggedAt > 3_600_000) {
+              haLoggedAt = Date.now();
+              app.log.warn(`Home Assistant: ${r.error}`);
+            }
+          })
+          .catch(() => {});
+      }, 300_000)
+    : null;
+  haTimer?.unref();
   // Content search (1.6.0): index new documents every 2 minutes, a few at a time.
   let indexing = false;
   const indexTimer = opts.scheduler
@@ -354,6 +409,8 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
   app.addHook('onClose', async () => {
     if (reminderTimer) clearInterval(reminderTimer);
     if (flightTimer) clearInterval(flightTimer);
+    if (trainTimer) clearInterval(trainTimer);
+    if (haTimer) clearInterval(haTimer);
     if (mailTimer) clearInterval(mailTimer);
     if (indexTimer) clearInterval(indexTimer);
     await mailRunning?.catch(() => null);

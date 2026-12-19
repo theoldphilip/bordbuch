@@ -361,6 +361,9 @@ Die geplanten Zeiten im Eintrag bleiben unverändert.
 | GET | `/trips/:id/flight-status` | viewer | `{enabled, flights: {<itemId>: {status, cancelled, diverted, depScheduled, depRevised, arrScheduled, arrRevised, delayMinutes, terminal, checkinDesk, gate, baggageBelt, arrTerminal, arrGate, depAirport, arrAirport, checkedAt, error}}}`. Zeiten als Ortszeit `YYYY-MM-DDTHH:MM`. Nur Flüge, die schon abgefragt wurden; nur `error` gesetzt = Abfrage fehlgeschlagen |
 | GET | `/flight-status/config` | Admin | `{configurable, configured, source: settings\|env\|null, keyHint, host, defaultHost, monthlyLimit, usedThisMonth} (beides in API-Einheiten)` |
 | PUT | `/flight-status/config` | Admin | `{key?: string\|null, host?, monthlyLimit?}`. Ein neuer Schlüssel wird vorher getestet (400 mit Grund). Nie ausgeliefert |
+| GET | `/trips/:id/train-status` | viewer | Seit 1.7.0. `{enabled, db, trains: {<itemId>: {provider: db\|sbb, station, depScheduled, depRevised, delayMinutes, cancelled, platform, platformPlanned, messages[], checkedAt, error}}}`. Züge mit `details.trainNumber` und `details.from`, ab 3 h vor Abfahrt; Schweiz (SBB, ohne Schlüssel), Deutschland mit DB-Zugang. Ein neues Gleis schreibt der Server in `details.platform` (Mitteilung wie bei einer Änderung von Hand) |
+| GET | `/train-status/config` | Admin | `{dbConfigured, dbClientHint, sbb: true}` |
+| PUT | `/train-status/config` | Admin | `{dbClientId, dbApiKey}` zusammen (vorher bei der DB geprüft, 400 mit Grund) oder beide `null` zum Entfernen. Nie ausgeliefert |
 
 **Online-Check-in-Erinnerung** (seit 0.15.0): Für jeden Flug mit Uhrzeit eine Mitteilung „🛂 Online-Check-in LX 1726“ 24 h vor Abflug, oder
 `details.checkinHours` Stunden vorher (1 bis 96; die KI liest den Wert aus der Buchung, wenn er dort steht). Pro Person mit
@@ -464,6 +467,27 @@ Bei 80 % und 100 % des Monatsbudgets bekommen Admins je einmal eine Mitteilung (
 Admins bekommen Mitteilungen 60, 14 und 1 Tag vor dem Ablauf von Zertifikat und App-Signatur (ab 09:00, `url` `/settings/status`) und wenn die
 tägliche Prüfung des neuesten Backups (`PRAGMA quick_check`, Zahl der Reisen) fehlschlägt. `problems` sind die letzten 30 Warnungen und Fehler des
 Protokolls seit dem Start (nur im Speicher).
+
+### Fristen, Pass und Home Assistant (seit 1.7.0)
+
+- **Fristen** stehen in `details` eines Eintrags: `cancelUntil` (kostenlos stornierbar bis) und `bookBy` (buchen bis), je `YYYY-MM-DD` oder
+  `YYYY-MM-DDTHH:MM`. Die KI liest sie nur, wenn das Dokument sie nennt. Zusammen mit offenen Zahlungen (`dueDate`) gibt es eine Mitteilung
+  7 Tage und 1 Tag vorher um 09:00 an Besitzer und Bearbeiter (`notifications.deadlines`, Standard an). `/readiness` liefert `deadlines_soon`
+  (Fristen in den nächsten 14 Tagen, Ziel `timeline`).
+- **Pass:** `PATCH /me/settings` mit `passportExpiry` (`YYYY-MM-DD` oder null), nur das Ablaufdatum. `/readiness` liefert für die fragende Person
+  `passport` (error: läuft vor Reiseende ab; warning: weniger als 6 Monate nach Reiseende; Ziel `entry`). Mitteilung einmal, sobald eine Reise in
+  den nächsten 120 Tagen beginnt.
+- **Home Assistant** (Admin): Reisebuch sendet alle 5 min per `POST` an einen Webhook `{source: "reisebuch", version, sentAt, away, trip: {title,
+  departureAt, returnAt, byCar} | null, minutesToDeparture, ollama: ok|down|null}` (Zeiten ISO in UTC). Gezählt werden die nicht archivierten Reisen
+  des Admins, der es eingerichtet hat; laufende Reise vor der nächsten (höchstens 60 Tage voraus). `byCar` = erster Schritt ist ein Parkplatz.
+
+| Methode | Pfad | Rolle | Beschreibung |
+|---|---|---|---|
+| GET | `/ha/config` | Admin | `{configured, webhookHint, lastAt, lastOk, lastError}` (Adresse nie ganz) |
+| PUT | `/ha/config` | Admin | `{webhookUrl: string\|null}` (`http(s)://…/api/webhook/<id>`, id ≥ 8 Zeichen). Sendet sofort einmal |
+| POST | `/ha/test` | Admin | sendet jetzt: `{ok, error, sent: <Nachricht>, config}` |
+
+`GET /admin/status` hat dazu `train: {db}` und `homeAssistant: {lastAt, ok, error} | null`.
 
 ### Buchungsmails (seit 1.1.0)
 

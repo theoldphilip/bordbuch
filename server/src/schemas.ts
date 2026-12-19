@@ -102,11 +102,13 @@ export const notificationInput = z.object({
   readiness: z.boolean().default(true),
   /** Automatic AI review 7 days and 1 day before (1.6.0): notify only about new errors and warnings. */
   autoReview: z.boolean().default(true),
+  /** Deadlines (payment, free cancellation, book until) and passport validity (1.7.0). */
+  deadlines: z.boolean().default(true),
 });
 export const userSettingsInput = z.object({
   pace: paceInput.default({ enabled: false, factor: 1.5, extraMinutes: 0 }),
   notifications: notificationInput.default({
-    enabled: false, boarding: true, boardingLead: 60, excursion: true, excursionLead: 45, transport: true, transportLead: 90, flightLead: 180, infoChange: true, checkin: true, flightStatus: true, lockScreen: true, readiness: true, autoReview: true,
+    enabled: false, boarding: true, boardingLead: 60, excursion: true, excursionLead: 45, transport: true, transportLead: 90, flightLead: 180, infoChange: true, checkin: true, flightStatus: true, lockScreen: true, readiness: true, autoReview: true, deadlines: true,
   }),
   /** Own mail addresses: booking mails from these senders to the Reisebuch mailbox are read for this person. */
   mailAddresses: z.array(z.string().trim().toLowerCase().email('Keine gültige Mail-Adresse').max(200)).max(5).default([]),
@@ -118,6 +120,8 @@ export const userSettingsInput = z.object({
   homeCurrency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, 'Währung als Code mit drei Buchstaben (z. B. CHF)').nullable().default(null),
   /** Nationality for the entry requirements check (1.6.0), free text like "Schweiz". */
   nationality: z.string().trim().min(2).max(60).nullable().default(null),
+  /** Only the expiry date of the passport (1.7.0), no number or name. */
+  passportExpiry: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum als JJJJ-MM-TT').nullable().default(null),
 });
 export type UserSettings = z.infer<typeof userSettingsInput>;
 

@@ -274,6 +274,16 @@ export function ItemForm({ tripId, cruises, item, initialType, initialDate, init
               <input value={confirmation} onChange={(ev) => setConfirmation(ev.target.value)} />
             </Field>
             {money.fields}
+            {type !== 'expense' && (
+              <>
+                <Field label="Kostenlos stornierbar bis">
+                  <input type="date" value={details.cancelUntil?.slice(0, 10) ?? ''} onChange={(ev) => setDetails({ ...details, cancelUntil: ev.target.value || undefined })} />
+                </Field>
+                <Field label="Buchen bis">
+                  <input type="date" value={details.bookBy?.slice(0, 10) ?? ''} onChange={(ev) => setDetails({ ...details, bookBy: ev.target.value || undefined })} />
+                </Field>
+              </>
+            )}
           </>
         )}
         {!infosOnTop && infoSection}
