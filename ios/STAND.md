@@ -64,3 +64,7 @@ Ergebnis: bestanden.
 4. Menü „…“ → „🛂 Einreise“: „Mein Pass gültig bis“ eintragen; bei weniger als 6 Monaten nach Reiseende erscheint ein Hinweis.
 5. Einstellungen → „🏠 Home Assistant“: Webhook-Adresse eintragen, „Jetzt senden“ zeigt den gesendeten Zustand.
 6. „Über Reisebuch“: App 1.7.0 (Build 27).
+
+## Nachtrag 19.12.2026: 1.7.2 (Build 29)
+- Nur Text im Bereich „Live-Zugstatus“: Anleitung nennt „OpenBoards“ und „StaDa - Station Data“ (der Server sucht deutsche Bahnhöfe seit 1.7.2 über StaDa).
+- Version 1.7.2 / 29 in allen 10 Vorkommen.

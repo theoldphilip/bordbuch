@@ -305,3 +305,5 @@ am Zug wie `trainLine` in Trip.tsx, rot ab 5 min/Ausfall, `has` nonisolated; `GE
 (`passportExpiry`), Schalter `notifications.deadlines`, Status `trainLine`/`haLine`. Tests `V17Tests.swift`.
 
 **Neu in 1.7.1** (Build 28, Server 1.7.1): Texte im Bereich Live-Zugstatus nennen „OpenBoards“ statt „Timetables“ (DB nimmt für Timetables keine Abos mehr an).
+
+**Neu in 1.7.2** (Build 29, Server 1.7.2): Anleitung im Bereich Live-Zugstatus nennt zusätzlich „StaDa - Station Data“ (Bahnhofssuche des Servers).
