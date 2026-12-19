@@ -211,10 +211,12 @@ export function dbDepartures(cfg: TrainConfig, eva: string, fromMs: number, minu
   }, fetchFn);
 }
 
-/** Checks Client-ID and API key with a real board (Frankfurt (Main) Hbf, next 10 minutes). */
+/** Checks Client-ID and API key with a real board (Frankfurt (Main) Hbf, next 10 minutes) and the station search (StaDa). */
 export async function checkDb(cfg: TrainConfig, fetchFn: FetchFn = fetch, now = Date.now()): Promise<void> {
   const body = await dbDepartures(cfg, '8000105', now, 10, fetchFn);
   if (!body || typeof body !== 'object' || (!Array.isArray(body.departures) && !body.meta)) throw new TrainDataError('Deutsche Bahn: unerwartete Antwort.');
+  const st = await stadaFind(cfg, 'Frankfurt (Main) Hbf', fetchFn);
+  if (st?.id !== '8000105') throw new TrainDataError('Deutsche Bahn (Bahnhofssuche): Frankfurt (Main) Hbf nicht gefunden.');
 }
 
 // ---------- SBB (transport.opendata.ch) ----------
@@ -275,8 +277,73 @@ async function sbbBoard(station: string, depLocal: string, fetchFn: FetchFn): Pr
 
 // ---------- one check ----------
 
-/** Station lookup over transport.opendata.ch: it knows German stations too and gives their EVA number (80…). */
-export async function findStation(name: string, fetchFn: FetchFn): Promise<{ id: string; name: string } | null> {
+// ---------- station lookup ----------
+
+export const STADA_BASE = 'https://apis.deutschebahn.com/db-api-marketplace/apis/station-data/v2';
+
+/** Words of a station name for comparing: lower case, umlauts spelled out, "Hauptbahnhof"/"HB" = "hbf". */
+export function stationWords(name: string): string[] {
+  return name
+    .toLowerCase()
+    .replace(/ß/g, 'ss').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/hauptbahnhof/g, ' hbf ')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => (w === 'hb' ? 'hbf' : w));
+}
+
+/** 2 = same words, 1 = every word of the entry is in the candidate, 0 = no match. */
+export function stationScore(wanted: string, candidate: string): number {
+  const want = stationWords(wanted);
+  const cand = stationWords(candidate);
+  if (!want.length || !want.every((w) => cand.includes(w))) return 0;
+  return want.length === cand.length ? 2 : 1;
+}
+
+/** Best station of a StaDa answer: closest name, then the bigger station (category 1 = largest). EVA = main number. */
+export function pickStada(body: any, name: string): { id: string; name: string } | null {
+  const list: any[] = Array.isArray(body?.result) ? body.result : [];
+  let best: { id: string; name: string; score: number; cat: number } | null = null;
+  for (const st of list) {
+    const stName = typeof st?.name === 'string' && st.name.trim() ? st.name.trim().slice(0, 80) : null;
+    const evas: any[] = Array.isArray(st?.evaNumbers) ? st.evaNumbers : [];
+    const eva = evas.find((e) => e?.isMain) ?? evas[0];
+    const id = eva?.number != null ? String(eva.number) : '';
+    if (!stName || !/^\d{7}$/.test(id)) continue;
+    const score = stationScore(name, stName);
+    const cat = typeof st?.category === 'number' ? st.category : 99;
+    if (score && (!best || score > best.score || (score === best.score && cat < best.cat))) best = { id, name: stName, score, cat };
+  }
+  return best ? { id: best.id, name: best.name } : null;
+}
+
+/** German station over DB StaDa (same Client-ID/API-Key as OpenBoards): search by the first word, then pick by name. */
+export async function stadaFind(cfg: TrainConfig, name: string, fetchFn: FetchFn): Promise<{ id: string; name: string } | null> {
+  const first = name.match(/[\p{L}]{2,}/u)?.[0];
+  if (!first) return null;
+  let res: Response;
+  try {
+    res = await fetchFn(`${STADA_BASE}/stations?searchstring=${encodeURIComponent(`${first}*`)}`, {
+      headers: { 'DB-Client-Id': cfg.dbClientId ?? '', 'DB-Api-Key': cfg.dbApiKey ?? '', accept: 'application/json' },
+      signal: AbortSignal.timeout(20_000),
+    });
+  } catch (err) {
+    throw new TrainDataError(`Keine Verbindung zur Deutschen Bahn (${(err as Error).message}).`);
+  }
+  if (res.status === 404) return null;
+  if (res.status === 401 || res.status === 403) throw new TrainDataError('Die Deutsche Bahn hat die Bahnhofssuche abgelehnt („StaDa - Station Data“ ist nicht abonniert?).');
+  if (res.status === 429) throw new TrainDataError('Zu viele Anfragen an die Deutsche Bahn.');
+  if (!res.ok) throw new TrainDataError(`Deutsche Bahn (Bahnhofssuche): Fehler ${res.status}.`);
+  try {
+    return pickStada(await res.json(), name);
+  } catch {
+    throw new TrainDataError('Deutsche Bahn (Bahnhofssuche): unerwartete Antwort.');
+  }
+}
+
+/** Swiss station over transport.opendata.ch. Only 85… ids with a fitting name count: for German stations it gives no EVA numbers. */
+export async function sbbFind(name: string, fetchFn: FetchFn): Promise<{ id: string; name: string } | null> {
   let res: Response;
   try {
     res = await fetchFn(`${SBB_BASE}/locations?query=${encodeURIComponent(name)}&type=station`, { signal: AbortSignal.timeout(20_000) });
@@ -291,8 +358,27 @@ export async function findStation(name: string, fetchFn: FetchFn): Promise<{ id:
   } catch {
     throw new TrainDataError('transport.opendata.ch: unerwartete Antwort.');
   }
-  const st = (Array.isArray(body?.stations) ? body.stations : []).find((s: any) => /^\d{7}$/.test(String(s?.id ?? '')));
+  const st = (Array.isArray(body?.stations) ? body.stations : []).find(
+    (s: any) => /^85\d{5}$/.test(String(s?.id ?? '')) && stationScore(name, String(s?.name ?? '')) > 0,
+  );
   return st ? { id: String(st.id), name: clean(st.name) ?? name } : null;
+}
+
+/** Swiss stations first (no key needed), then German ones over StaDa when DB access is set up. */
+export async function findStation(name: string, cfg: TrainConfig, fetchFn: FetchFn): Promise<{ id: string; name: string } | null> {
+  let sbbError: Error | null = null;
+  try {
+    const ch = await sbbFind(name, fetchFn);
+    if (ch) return ch;
+  } catch (err) {
+    sbbError = err as Error;
+  }
+  if (cfg.dbClientId && cfg.dbApiKey) {
+    const de = await stadaFind(cfg, name, fetchFn);
+    if (de) return de;
+  }
+  if (sbbError) throw sbbError;
+  return null;
 }
 
 /**
@@ -311,7 +397,7 @@ export async function checkTrain(
   if (!want || !from) return null;
   const dbReady = !!cfg.dbClientId && !!cfg.dbApiKey;
 
-  const station = prev?.stationId ? { id: prev.stationId, name: prev.station ?? from } : await findStation(from, fetchFn);
+  const station = prev?.stationId ? { id: prev.stationId, name: prev.station ?? from } : await findStation(from, cfg, fetchFn);
   if (!station) return null;
 
   if (station.id.startsWith('80')) {

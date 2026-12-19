@@ -48,13 +48,13 @@ export function TrainStatusAdmin() {
       </p>
       <p className="muted">
         <strong>Schweiz:</strong> immer an (transport.opendata.ch, ohne Schlüssel). <strong>Deutschland:</strong>{' '}
-        {cfg.dbConfigured ? `an (Client-ID endet auf ${cfg.dbClientHint?.slice(1)}).` : 'aus, braucht einen Zugang zur „OpenBoards“-Schnittstelle der Deutschen Bahn.'}
+        {cfg.dbConfigured ? `an (Client-ID endet auf ${cfg.dbClientHint?.slice(1)}).` : 'aus, braucht einen Zugang zu den Schnittstellen „OpenBoards“ und „StaDa - Station Data“ der Deutschen Bahn.'}
       </p>
       {!cfg.dbConfigured && (
         <ol className="muted small-print">
           <li>Auf developers.deutschebahn.com ein Konto anlegen und anmelden.</li>
           <li>Unter „Anwendungen“ eine neue Anwendung anlegen (Name z. B. „Reisebuch“).</li>
-          <li>Im Katalog die API „OpenBoards“ öffnen und mit dieser Anwendung abonnieren (kostenloser Tarif).</li>
+          <li>Im Katalog die APIs „OpenBoards“ (Abfahrten) und „StaDa - Station Data“ (Bahnhofssuche) öffnen und beide mit dieser Anwendung abonnieren (kostenloser Tarif).</li>
           <li>In der Anwendung Client-ID und API-Key kopieren und hier eintragen.</li>
         </ol>
       )}
@@ -77,7 +77,7 @@ export function TrainStatusAdmin() {
         )}
       </div>
       {notice && <div className={`alert ${notice.ok ? 'alert-ok' : 'alert-error'}`}>{notice.text}</div>}
-      <p className="muted small-print">Daten: Deutsche Bahn (OpenBoards API), SBB über transport.opendata.ch. Live-Daten gibt es nur für Abfahrten von Bahnhöfen in Deutschland und der Schweiz.</p>
+      <p className="muted small-print">Daten: Deutsche Bahn (OpenBoards, StaDa), SBB über transport.opendata.ch. Live-Daten gibt es nur für Abfahrten von Bahnhöfen in Deutschland und der Schweiz.</p>
     </section>
   );
 }

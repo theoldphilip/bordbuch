@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setup } from './helpers.ts';
-import { localAt, parseDbBoard, parseSbbBoard, parseTrainNumber, runTrainTick, trainNotice } from '../src/trainStatus.ts';
+import { findStation, localAt, parseDbBoard, parseSbbBoard, parseTrainNumber, pickStada, runTrainTick, stationScore, trainNotice } from '../src/trainStatus.ts';
 import { addMonths, deadlinesOf, deadlineValue, passportCheck, runDeadlineTick } from '../src/deadlines.ts';
 import { haState, webhookHint } from '../src/homeassistant.ts';
 import { normalizeExtraction } from '../src/ai/normalize.ts';
@@ -23,6 +23,13 @@ const BOARD = (time: string, platform: string, cancelled = false) => ({
   stopPlaces: [{ evaNumber: '8000105', localizedNames: [{ language: 'deu', name: 'Frankfurt(Main)Hbf' }] }],
   meta: { consideredStopPlaces: ['8000105'] },
 });
+
+/** StaDa /stations?searchstring=Frankfurt* (format after the StaDa v2 documentation). */
+const STADA = [
+  { number: 1866, name: 'Frankfurt (Main) Süd', category: 2, evaNumbers: [{ number: 8002041, isMain: true }] },
+  { number: 1866, name: 'Frankfurt (Oder)', category: 2, evaNumbers: [{ number: 8010113, isMain: true }] },
+  { number: 1866, name: 'Frankfurt (Main) Hbf', category: 1, evaNumbers: [{ number: 8098105, isMain: false }, { number: 8000105, isMain: true }] },
+];
 
 describe('train status: parsers', () => {
   test('train numbers, local times', () => {
@@ -64,6 +71,41 @@ describe('train status: parsers', () => {
     assert.equal(parseSbbBoard(body, { category: 'IR', number: '99' }, '2027-03-10T09:00'), null);
   });
 
+  test('station names: Hbf/Hauptbahnhof/HB, umlauts, brackets; StaDa picks the closest and biggest station', () => {
+    assert.equal(stationScore('Frankfurt(Main)Hbf', 'Frankfurt (Main) Hbf'), 2);
+    assert.equal(stationScore('Frankfurt Hauptbahnhof', 'Frankfurt (Main) Hbf'), 1);
+    assert.equal(stationScore('Koeln Hbf', 'Köln Hbf'), 2);
+    assert.equal(stationScore('Zürich HB', 'Zürich HB'), 2);
+    assert.equal(stationScore('Dortmund Hbf', 'Mund, Dorf'), 0);
+    assert.equal(stationScore('Frankfurt Hbf', 'Frankfurt (Oder)'), 0);
+    const body = { result: STADA };
+    assert.deepEqual(pickStada(body, 'Frankfurt Hbf'), { id: '8000105', name: 'Frankfurt (Main) Hbf' });
+    assert.deepEqual(pickStada(body, 'Frankfurt'), { id: '8000105', name: 'Frankfurt (Main) Hbf' }, 'nur die Stadt: größter Bahnhof');
+    assert.deepEqual(pickStada(body, 'Frankfurt (Oder)'), { id: '8010113', name: 'Frankfurt (Oder)' });
+    assert.equal(pickStada(body, 'Hamburg Hbf'), null);
+  });
+
+  test('station lookup: opendata ids count only for Swiss stations, German ones come from StaDa', async () => {
+    const urls: string[] = [];
+    const f = (async (url: string) => {
+      urls.push(url);
+      if (url.includes('opendata')) {
+        if (url.includes('Dortmund')) return Response.json({ stations: [{ id: '8505724', name: 'Mund, Dorf' }] });
+        if (url.includes('Frankfurt')) return Response.json({ stations: [{ id: '8011068', name: 'Frankfurt(Main)Hbf' }] });
+        return Response.json({ stations: [{ id: '8503000', name: 'Zürich HB' }] });
+      }
+      if (url.includes('Dortmund')) return Response.json({ result: [{ name: 'Dortmund Hbf', category: 1, evaNumbers: [{ number: 8000080, isMain: true }] }] });
+      return Response.json({ result: STADA });
+    }) as unknown as typeof fetch;
+    const cfg = { dbClientId: 'client-1234', dbApiKey: 'apikey-12345678' };
+    assert.deepEqual(await findStation('Zürich HB', cfg, f), { id: '8503000', name: 'Zürich HB' });
+    assert.ok(urls.every((u) => !u.includes('deutschebahn')), 'Schweiz: keine Anfrage bei der DB');
+    assert.deepEqual(await findStation('Dortmund Hbf', cfg, f), { id: '8000080', name: 'Dortmund Hbf' });
+    assert.deepEqual(await findStation('Frankfurt(Main)Hbf', cfg, f), { id: '8000105', name: 'Frankfurt (Main) Hbf' }, 'nicht 8011068 von opendata');
+    assert.ok(urls.at(-1)!.endsWith('/station-data/v2/stations?searchstring=Frankfurt*'));
+    assert.equal(await findStation('Frankfurt(Main)Hbf', { dbClientId: null, dbApiKey: null }, f), null, 'ohne DB-Zugang kein Raten');
+  });
+
   test('notices: delay from 5 minutes, back on time, cancellation once', () => {
     const item = { title: 'Zug nach Basel', details: { trainNumber: 'ICE 75' } };
     const base = { provider: 'db' as const, station: 'F', depScheduled: '2027-03-10T14:32', depRevised: '2027-03-10T14:49', delayMinutes: 17, cancelled: false, platform: '9', platformPlanned: '7', messages: ['Reparatur am Zug'] };
@@ -89,6 +131,7 @@ describe('train status: tick and API', () => {
   let board: unknown = BOARD('2027-03-10T13:49:00Z', '9');
   const bodies: any[] = [];
   let keyOk = true;
+  let stadaOk = true;
   const sent: { user: string; title: string; body: string }[] = [];
   const sender = { publicKey: 'K', async send(sub: { endpoint: string }, m: { title: string; body: string }) { sent.push({ user: sub.endpoint, title: m.title, body: m.body }); return { ok: true }; } };
   const trainFetch = (async (url: string, init?: RequestInit) => {
@@ -96,6 +139,7 @@ describe('train status: tick and API', () => {
     if (url.includes('apis.deutschebahn.com')) {
       const h = (init?.headers ?? {}) as Record<string, string>;
       if (!keyOk || h['DB-Api-Key'] !== 'apikey-12345678') return new Response('no', { status: 401 });
+      if (url.includes('/station-data/v2/stations')) return stadaOk ? Response.json({ total: 3, result: STADA }) : new Response('no', { status: 403 });
       if (init?.method !== 'POST' || !url.endsWith('/open-boards/v1/departures')) return new Response('', { status: 404 });
       const body = JSON.parse(String(init.body));
       bodies.push(body);
@@ -103,7 +147,8 @@ describe('train status: tick and API', () => {
       return Response.json(body.timeWindow.timeEnd.startsWith('2027') ? board : { departures: [], meta: {} });
     }
     if (url.includes('transport.opendata.ch/v1/locations')) {
-      if (url.includes('Frankfurt')) return Response.json({ stations: [{ id: null, name: 'Frankfurt' }, { id: '8000105', name: 'Frankfurt (Main) Hbf' }] });
+      // Real answer: a HAFAS id, not the DB EVA number 8000105.
+      if (url.includes('Frankfurt')) return Response.json({ stations: [{ id: null, name: 'Frankfurt' }, { id: '8011068', name: 'Frankfurt(Main)Hbf' }] });
       return Response.json({ stations: [{ id: '8500010', name: 'Basel SBB' }] });
     }
     if (url.includes('transport.opendata.ch')) {
@@ -143,6 +188,11 @@ describe('train status: tick and API', () => {
     const bad = await ctx.call('PUT', '/api/train-status/config', admin, { dbClientId: 'client-1234', dbApiKey: 'falsch-12345678' });
     assert.equal(bad.status, 400);
     assert.match(bad.body.error, /abgelehnt/);
+    stadaOk = false;
+    const noStada = await ctx.call('PUT', '/api/train-status/config', admin, { dbClientId: 'client-1234', dbApiKey: 'apikey-12345678' });
+    assert.equal(noStada.status, 400);
+    assert.match(noStada.body.error, /StaDa - Station Data/);
+    stadaOk = true;
     const ok = await ctx.call('PUT', '/api/train-status/config', admin, { dbClientId: 'client-1234', dbApiKey: 'apikey-12345678' });
     assert.equal(ok.status, 200);
     assert.deepEqual(ok.body, { dbConfigured: true, dbClientHint: '…1234', sbb: true });
@@ -160,7 +210,7 @@ describe('train status: tick and API', () => {
     sent.length = 0;
     // 12:40 UTC = 13:40 Berlin, 52 min before departure; the SBB train (18:05) is not in its window yet.
     assert.equal(await tick('2027-03-10T12:40:00Z'), 1);
-    assert.deepEqual(calls.map((u) => u.replace(/^https:\/\/[^/]+/, '')), ['/v1/locations?query=Frankfurt(Main)Hbf&type=station', '/db-api-marketplace/apis/open-boards/v1/departures']);
+    assert.deepEqual(calls.map((u) => u.replace(/^https:\/\/[^/]+/, '')), ['/v1/locations?query=Frankfurt(Main)Hbf&type=station', '/db-api-marketplace/apis/station-data/v2/stations?searchstring=Frankfurt*', '/db-api-marketplace/apis/open-boards/v1/departures']);
     assert.deepEqual(bodies.at(-1).timeWindow, { timeStart: '2027-03-10T13:02:00.000Z', timeEnd: '2027-03-10T16:32:00.000Z' }, '30 min vor bis 3 h nach der Abfahrt');
     const s = (await ctx.call('GET', `/api/trips/${tripId}/train-status`, anna)).body;
     assert.equal(s.db, true);
