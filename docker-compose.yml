@@ -10,9 +10,9 @@ services:
       DEFAULT_TZ: Europe/Zurich   # Zeitzone für Einträge ohne eigene Zeitzone
       MAX_UPLOAD_MB: 25           # max. Größe pro Dokument
       BACKUP_KEEP: 14             # Anzahl täglicher DB-Backups in /data/backups
-      # Zweite Sicherung (optional): täglich eine Kopie des Backups und aller Dokumente in einen zweiten Ordner,
-      # z. B. eine andere Festplatte oder Freigabe. Dazu unten unter volumes den Ordner einbinden.
-      BACKUP_COPY_DIR: ${BACKUP_COPY_DIR:-}
+      # Zweite Sicherung: täglich eine Kopie des Backups und aller Dokumente in einen zweiten Ordner.
+      # Standard: ../bordbuch-sicherung neben dem Projektordner (unten unter volumes). Leer setzen schaltet sie ab.
+      BACKUP_COPY_DIR: ${BACKUP_COPY_DIR-/backup-extern}
       # Dokumente automatisch zuordnen (KI). Die Werte kommen aus der Datei .env neben dieser Datei,
       # siehe README. Ohne Schlüssel ist die Funktion aus, der Rest läuft normal.
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
@@ -42,7 +42,8 @@ services:
       APNS_SANDBOX: ${APNS_SANDBOX:-}
     volumes:
       - ./data:/data              # Datenbank, Uploads, Backups
-      # Zweite Sicherung, z. B.: - /volume2/sicherung/reisebuch:/backup-extern  (dann in .env: BACKUP_COPY_DIR=/backup-extern)
+      - ../bordbuch-sicherung:/backup-extern   # Zweite Sicherung, auf der Syno /volume1/docker/bordbuch-sicherung
+      # Andere Festplatte/Freigabe: links den Pfad ändern, z. B. /volume2/sicherung/reisebuch
     # Auf der Synology: UID/GID des DSM-Benutzers, dem der Ordner ./data gehört
     # (per SSH mit `id <benutzer>` ermitteln), z. B.:
     # user: "1026:100"

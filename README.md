@@ -330,7 +330,7 @@ Für Hyper Backup reicht es, `data/backups/` und `data/uploads/` zu sichern.
 | `DEFAULT_TZ` | `Europe/Zurich` | Zeitzone für Einträge ohne eigene Zeitzone |
 | `MAX_UPLOAD_MB` | `25` | maximale Dateigröße |
 | `BACKUP_KEEP` | `14` | Anzahl aufbewahrter Tages-Backups |
-| `BACKUP_COPY_DIR` | leer | Zweite Sicherung (seit 1.6.0): täglich Kopie des Backups und aller Dokumente in diesen Ordner im Container; Ordner per `volumes` einbinden, Beispiel in `docker-compose.yml`. Fehlt der Ordner, meldet der Systemstatus einen Fehler |
+| `BACKUP_COPY_DIR` | `/backup-extern` | Zweite Sicherung (seit 1.6.0, eingeschaltet seit 1.6.1): täglich Kopie des Backups und aller Dokumente in diesen Ordner im Container. `docker-compose.yml` bindet dafür `../bordbuch-sicherung` neben dem Projektordner ein (Syno: `/volume1/docker/bordbuch-sicherung`), Docker legt ihn beim Start an. Leer setzen (`BACKUP_COPY_DIR=` in `.env`) schaltet sie ab. Fehlt der Ordner, meldet der Systemstatus einen Fehler |
 | `ANTHROPIC_API_KEY` | leer | Schlüssel für Claude (aus `.env`; Einstellungen gehen vor) |
 | `AI_MODEL` | `claude-opus-5-5` | Modell für Claude |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | leer, `gpt-5` | ChatGPT |

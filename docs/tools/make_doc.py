@@ -433,7 +433,7 @@ S += TBL([['Variable', 'Standard', 'Bedeutung'],
           ['DEFAULT_TZ', 'Europe/Zurich', 'Zeitzone für Einträge ohne eigene Zeitzone (docker-compose.yml)'],
           ['MAX_UPLOAD_MB', '25', 'Größe je Dokument (docker-compose.yml)'],
           ['BACKUP_KEEP', '14', 'Zahl der Tages-Backups (docker-compose.yml)'],
-          ['BACKUP_COPY_DIR', 'leer', 'Zweite Sicherung: Ordner im Container (seit 1.6.0)'],
+          ['BACKUP_COPY_DIR', '/backup-extern', 'Zweite Sicherung: Ordner im Container (seit 1.6.0), leer = aus'],
           ['OLLAMA_VISION_MODEL', 'qwen3-vl:8b', 'Ollama-Modell für Fotos und Belege (seit 1.6.0)'],
           ['OLLAMA_EMBED_MODEL', 'bge-m3', 'Ollama-Modell für die Suche nach Sinn (seit 1.6.0)']], [4.6, 4.6, 6.8])
 S += H2('Daten und Backup')
@@ -444,7 +444,7 @@ S += TBL([['Pfad', 'Inhalt'],
           ['data/certificate.pem', 'Öffentliches Zertifikat für das iPhone (Download in der App)']], [5.0, 11.0])
 S += [P('Für Hyper Backup genügt es, <b>data/backups/</b> und <b>data/uploads/</b> zu sichern (Ziel außerhalb der Syno: USB-Platte oder Cloud). Die Datei <b>.env</b> und die in den Einstellungen gespeicherten Schlüssel liegen in der Datenbank bzw. neben ihr; Sicherungen deshalb verschlüsselt anlegen. Zum Zurückspielen den Container stoppen, <i>bordbuch.db</i> durch eine Sicherung ersetzen und neu starten. '
         'Vor einem größeren Update lohnt eine Kopie von data/bordbuch.db.')]
-S += [P('<b>Zweite Sicherung ohne Hyper Backup</b> (seit 1.6.0): Der Server kopiert jeden Tag das neueste Backup und alle neuen Dokumente in einen zweiten Ordner, etwa auf einer anderen Festplatte oder einer Freigabe. Einrichten: in <i>docker-compose.yml</i> unter <i>volumes</i> eine Zeile wie <i>/volume2/sicherung/reisebuch:/backup-extern</i> ergänzen, in der <i>.env</i> <i>BACKUP_COPY_DIR=/backup-extern</i> setzen, Container neu starten. Fehlt der Ordner später, legt der Server nichts im Container an, sondern meldet den Fehler im Systemstatus.')]
+S += [P('<b>Zweite Sicherung ohne Hyper Backup</b> (seit 1.6.0): Der Server kopiert jeden Tag das neueste Backup und alle neuen Dokumente in einen zweiten Ordner, Seit 1.6.1 ist sie eingeschaltet: Ziel ist der Ordner <i>/volume1/docker/bordbuch-sicherung</i> neben dem Projektordner, Docker legt ihn beim Start an. Er bleibt erhalten, wenn der Projektordner gelöscht oder neu geklont wird. Gegen den Ausfall der Festplatten hilft er nicht: Dafür in <i>docker-compose.yml</i> links den Pfad auf eine andere Festplatte oder Freigabe ändern (z. B. <i>/volume2/sicherung/reisebuch:/backup-extern</i>) und den Container neu starten. Abschalten: <i>BACKUP_COPY_DIR=</i> in der <i>.env</i>. Fehlt der Ordner später, legt der Server nichts im Container an, sondern meldet den Fehler im Systemstatus.')]
 S += H2('HTTPS, Zertifikat und Firewall')
 S += CALL('Hinweis', 'Dieser Abschnitt beschreibt den vorgesehenen Zustand. Ob Reverse-Proxy, Zertifikatszuweisung und Firewall in DSM so gesetzt sind, prüfst du dort.')
 S += B(['<b>Reverse-Proxy</b> in DSM (<i>Anmeldeportal → Erweitert → Reverse-Proxy</i>): HTTPS, Hostname 172.16.10.1, Port <b>8444</b> auf HTTP <b>localhost:8080</b>. Port 8443 belegt Vaultwarden.',
