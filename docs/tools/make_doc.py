@@ -269,7 +269,9 @@ S += H2('Kosten und Zahlung')
 S += [P('Jeder Eintrag und die Kreuzfahrt haben <b>Kosten</b>, <b>Währung</b> und einen <b>Zahlungsstand</b>: <i>keine Angabe, offen, angezahlt</i> (mit dem bereits gezahlten Betrag) oder <i>bezahlt</i>. Freiwillig trägst du <b>Fällig am</b> ein, bei einer Anzahlung das Datum der Restzahlung. Die Kreuzfahrt-Kosten sind der Gesamtpreis der Buchung.')]
 S += B(['Die KI liest Preise und den Gesamtpreis der Kreuzfahrt aus der Buchungsbestätigung. Bei Einträgen (Flug, Hotel, Parkplatz …) liest sie auch den Zahlungsstand (Anzahlung, Restzahlung bis …), aber nur, wenn er ausdrücklich im Dokument steht; er erscheint im Prüfdialog beim Vorschlag, zum Beispiel „angezahlt EUR 100.00, Rest fällig 1. April 2027“. Den Zahlungsstand der Kreuzfahrt trägst du selbst ein. Einen Preis oder Zahlungsstand, den du selbst eingetragen hast, überschreibt eine spätere Analyse nie.',
         'Eine Währung wird nie angenommen. Ohne Währung steht der Betrag nur als Zahl da.',
-        'Der Reiter <b>Kosten</b> rechnet alles auf dem Server. Je Währung gibt es eine Karte mit <b>Gesamt, bezahlt und offen</b>; Währungen werden nie zusammengezählt oder umgerechnet.',
+        'Der Reiter <b>Kosten</b> rechnet alles auf dem Server. Je Währung gibt es eine Karte mit <b>Gesamt, bezahlt und offen</b>. Gespeichert wird jeder Betrag in seiner Währung.',
+        '<b>Alles zusammen</b> (seit 1.6.0): Kommen mehrere Währungen vor, wählst du oben deine Währung (gilt für dein Konto). Die App zeigt dann die ungefähre Summe, bezahlt und offen, umgerechnet mit den Referenzkursen der Europäischen Zentralbank vom angegebenen Tag. Das ist immer „ca.“: Der Kurs von Bank oder Karte weicht ab. Währungen ohne EZB-Kurs werden genannt und nicht mitgerechnet.',
+        '<b>Ausgabe per Foto</b> (seit 1.6.0, Bearbeiter mit KI): Im Reiter Kosten „Ausgabe per Foto“ tippen und den Kassenbeleg fotografieren. Die KI liest Betrag, Währung, Datum und Geschäft und schlägt einen Eintrag der Art <b>Ausgabe</b> (bei Essen: Restaurant) vor, als bezahlt. Gespeichert wird erst nach deiner Prüfung; das Foto liegt danach unter Dokumente.',
         'Aufgeklappt siehst du die Summen je Art (Kreuzfahrt, Flug, Hotel …) mit den einzelnen Einträgen. Ein Tippen auf einen Eintrag öffnet ihn.',
         '<b>Noch zu zahlen:</b> offene Beträge mit Fälligkeit, früheste zuerst. Überfällige stehen rot.',
         '<b>Ohne Währung</b> und <b>Ohne Preis</b> zeigen, was noch fehlt. Ohne Preis erscheinen nur gebuchte Leistungen wie Flug, Hotel, Parkplatz oder die Kreuzfahrt, nicht Aktivitäten oder Notizen.',
@@ -285,6 +287,7 @@ S += H2('Rund um die Reise')
 S += B(['<b>Bereit für die Reise?</b> Über dem Ablauf einer kommenden Reise: was noch offen ist (kritische Hinweise, fällige Zahlungen, fehlende Preise, Vorschläge, Flug ohne Flugnummer, Hafentag ohne „Alle an Bord“, Packliste, Reise-Prüfung). Ein Tipp springt an die Stelle. 7 Tage und 1 Tag vorher um 9 Uhr kommt eine Mitteilung, wenn noch etwas Wichtiges fehlt.',
         '<b>Kosten-Interview:</b> fragt fehlende Preise, Währung, Zahlungsstand und Fälligkeit Eintrag für Eintrag ab, auch nach der Reise. „In anderem Preis enthalten“ markiert z. B. einen Transfer, der in der Kreuzfahrt inbegriffen ist, „Keine Kosten / nicht stattgefunden“ einen Punkt ohne Kosten oder einen ausgefallenen Termin.',
         '<b>Bordzeit:</b> Geht die Uhr an Bord anders als im Hafen, trägst du beim Reisetag „Bordzeit ± …“ ein. Alle Zeiten bleiben Ortszeit; Ablauf, Erinnerung und Sperrbildschirm zeigen zusätzlich die Bordzeit („Bordzeit 18:30 = Alle an Bord 17:30 Ortszeit“).',
+        '<b>Einreise</b> (seit 1.6.0): Knopf „Einreise“ in der Reise. Einmal die Staatsangehörigkeit angeben, dann sucht die KI auf offiziellen Seiten (Außenministerium, Botschaften) nach Pass, Visum oder Einreisegenehmigung, Impfpflicht und Zoll für die Länder der Reise. Jeder Punkt hat seine Quelle und ist als „bitte prüfen“ markiert. Die Liste erscheint auch unter „Bereit für die Reise?“; ändern sich die Orte, steht „veraltet“ dabei. An die KI gehen nur Staatsangehörigkeit, Orte und Daten, keine Namen oder Buchungsnummern. Dafür braucht es Claude, ChatGPT oder Gemini (Ollama kann nicht suchen).',
         '<b>Notfall:</b> Knopf 🆘 in der Reise: Schiff, Kabine, Notruf- und Telefonnummern, Buchungsnummern; in der iPhone-App auch offline.',
         '<b>Rückblick:</b> Knopf 🖨️: Route, Ablauf und Kosten als druckbare Seite, zum Drucken oder als PDF sichern.',
         '<b>Als Vorlage:</b> kopiert eine Reise auf ein neues Datum, ohne Preise, Buchungsnummern, Gate, Kabine, Dokumente und Mitreisende.',
@@ -334,12 +337,14 @@ S += H2('Reise prüfen')
 S += [P('Der Knopf <b>„Prüfen“</b> (mit Lupe) oben in einer Reise lässt die KI die ganze Reise auf Lücken und Widersprüche ansehen (fehlende Rückreise, kein Transfer zum Hafen, Hotelnächte, Einträge außerhalb der Reise). '
         'Das Ergebnis ist eine Liste aus Fehlern, Warnungen und Hinweisen mit Vorschlag und Sprung zu den betroffenen Einträgen. Die Prüfung ändert nichts. Wird die Reise danach geändert, steht „veraltet“ dabei; <b>Neu prüfen</b> aktualisiert sie. '
         'Mitglieder mit „Nur ansehen“ sehen das Ergebnis, starten dürfen nur Bearbeiter.')]
+S += [P('<b>Automatisch</b> (seit 1.6.0): 7 Tage und 1 Tag vor der Abreise um 8 Uhr prüft der Server die Reise selbst. Eine Mitteilung bekommen Besitzer und Bearbeiter nur, wenn die KI <b>neue</b> Fehler oder Warnungen findet; dasselbe Problem wird nicht zweimal gemeldet. Abschaltbar unter <i>Einstellungen → Erinnerungen → Reise automatisch prüfen</i>.')]
 S += CALL('Hinweis', 'Die KI-Einschätzungen können falsch liegen. Sie ersetzen weder Blick auf die Buchungen noch den Puffer-Check, sondern ergänzen ihn.')
 S += H2('Mehrere Dokumente zusammen oder einzeln?')
 S += [P('Die Option <b>Alle zusammen als eine Unterlage auswerten</b> ist nur für Dateien derselben Buchung gedacht (z. B. mehrere Screenshots einer Seite). Verschiedene Buchungen werden einzeln gelesen und nacheinander geprüft. <b>Allgemeine Dokumente</b> wie das Bord-ABC der Reederei (für mehrere Schiffe, ohne Buchung) liest die KI so, dass nur die Nummern und Hinweise <b>deines Schiffs</b> als Zusatzinfos an die Kreuzfahrt kommen, Tagesinfos wie „Verspätete Anreise“ an den Einschiffungstag. Neue Tage oder Einträge entstehen dabei nicht. Die Reihenfolge spielt keine Rolle: Ausflüge werden auch dann dem richtigen Hafentag zugeordnet, wenn die Kreuzfahrt erst später kommt.')]
+S += [P('<b>Suche im Inhalt</b> (seit 1.6.0): Oben im Reiter Dokumente durchsucht ein Suchfeld den Text aller Dokumente der Reise, zum Beispiel „Frühstück“, eine Buchungsnummer oder „Gepäck“. Fotos werden über das gefunden, was die KI daraus gelesen hat. Mit Ollama findet die Suche auch Stellen mit ähnlichem Sinn („wann muss ich am Hafen sein“), sonst nach Wörtern. Neue Dokumente sind nach wenigen Minuten durchsuchbar; der Text bleibt auf der Synology.')]
 S += H2('KI-Anbieter: Claude, ChatGPT, Gemini, Ollama')
 S += [P('Unter <i>Einstellungen → KI und Dokumente</i> trägt der Admin API-Schlüssel für <b>Claude</b>, <b>ChatGPT</b> und <b>Gemini</b> ein. Der Server prüft jeden Schlüssel vor dem Speichern und zeigt danach nur die letzten vier Zeichen. Ein <b>Hauptanbieter</b> macht die Arbeit; mit <b>Ausweich</b> springen die anderen ein, wenn er einen Fehler meldet (Schlüssel, Limit, kein Guthaben). Regeln, Prompts und die Quellenprüfung der Recherche sind für alle gleich.')]
-S += [P('<b>Ollama im Heimnetz</b> (seit 1.4.0): ein lokales Modell auf dem Mac mini, statt Schlüssel die Adresse <i>http://IP-des-Mac:11434</i>, Standardmodell <i>qwen3:14b</i>. Kostenlos, die Unterlagen bleiben im Haus. Als Hauptanbieter liest Ollama Buchungsmails und PDFs mit Text, prüft Reisen und schlägt Packlisten vor. Websuche, gescannte PDFs, Fotos und Antworten, die nicht passen, übernimmt über den Ausweich Claude; ebenso alles, wenn der Mac aus ist. Auf dem Mac in den Ollama-Einstellungen „Expose Ollama to the network“ einschalten und dem Mac eine feste IP geben.')]
+S += [P('<b>Ollama im Heimnetz</b> (seit 1.4.0): ein lokales Modell auf dem Mac mini, statt Schlüssel die Adresse <i>http://IP-des-Mac:11434</i>, Standardmodell <i>qwen3:14b</i>. Kostenlos, die Unterlagen bleiben im Haus. Als Hauptanbieter liest Ollama Buchungsmails und PDFs mit Text, prüft Reisen und schlägt Packlisten vor. Websuche, gescannte PDFs, Fotos und Antworten, die nicht passen, übernimmt über den Ausweich Claude; ebenso alles, wenn der Mac aus ist. Auf dem Mac in den Ollama-Einstellungen „Expose Ollama to the network“ einschalten und dem Mac eine feste IP geben. Seit 1.6.0 zwei Zusatzmodelle, beide nur, wenn auf dem Mac installiert: <i>qwen3-vl:8b</i> liest Fotos und Belege (sonst übernimmt Claude), <i>bge-m3</i> macht die Suche im Dokumentinhalt nach Sinn möglich.')]
 S += [P('<b>Verbrauch und Kosten</b>: Dieselbe Seite zeigt je Monat Anfragen, Tokens, Websuchen und die geschätzten Kosten je Anbieter. Claude-Preise sind hinterlegt (Opus 5.5: 4 $ / 20 $ je Million Tokens); für ChatGPT und Gemini trägst du die Preise selbst ein. Mit einem <b>Monatsbudget</b> kommt bei 80 % und 100 % eine Mitteilung.')]
 S += H2('Datenschutz, Modell und Kosten')
 S += B(['Beim Analysieren wird der <b>Inhalt der Unterlage</b> (inklusive Namen und Buchungsnummern) über das Internet an den eingestellten Anbieter gesendet (Anthropic, OpenAI oder Google). Ohne Schlüssel ist die Funktion aus.',
@@ -373,7 +378,7 @@ S += B(['<b>Gate geändert:</b> Trägt jemand aus der Reise Gate, Schalter, Koff
 S += H1('Familie und Teilen')
 S += H2('Familienmitglied einladen')
 S += N(['<i>Einstellungen → Familie</i>, Benutzername und Anzeigename eintragen, mit <b>Vorschlagen</b> ein leicht abzutippendes Startpasswort erzeugen, <b>anlegen</b>.',
-        'Es erscheint eine fertige Einladung mit Adresse, Benutzername, Startpasswort und den ersten Schritten.',
+        'Es erscheint eine fertige Einladung mit Adresse, Benutzername, Startpasswort und den ersten Schritten, seit 1.6.0 auch mit einem Absatz zur iPhone-App (Gerät muss vorher registriert werden, dann Installationsdatei).',
         'Auf dem iPhone verschickst du sie über <b>Teilen …</b> (Nachrichten, WhatsApp, Mail). Alternativ Nachricht, E-Mail oder Kopieren.',
         'Das Passwort kannst du aus der Nachricht weglassen und getrennt schicken. Adresse und Text sind vor dem Senden änderbar.'])
 S += CALL('Hinweis', 'Das Teilen-Menü gibt es nur über die HTTPS-Adresse. Die Person sollte das Startpasswort nach der ersten Anmeldung unter Einstellungen → Konto ändern. Die App erzwingt das nicht.')
@@ -408,6 +413,7 @@ S += H2('Systemstatus, Ablaufdaten und Export')
 S += B(['<b>Systemstatus</b> (Admin, <i>Einstellungen → Systemstatus</i>): Version, Speicher, letztes Backup mit Prüfung, Ablaufdaten, KI-Kosten, Flugdaten-Kontingent, Push-Geräte und die letzten Warnungen und Fehler seit dem Start.',
         '<b>Ablaufdaten:</b> Das HTTPS-Zertifikat liest der Server selbst; das Ablaufdatum der App-Signatur (Ad-hoc-Profil, zurzeit 01.11.2027) trägst du nach jedem Neu-Signieren dort ein. 60, 14 und 1 Tag vorher kommt eine Mitteilung an die Admins.',
         '<b>Backup-Prüfung:</b> Jeden Tag öffnet der Server das neueste Backup und prüft es. Schlägt das fehl, kommt eine Mitteilung „Backup fehlerhaft“. „Backup jetzt prüfen“ startet die Prüfung sofort.',
+        '<b>Zweite Sicherung</b> (seit 1.6.0): Ist <i>BACKUP_COPY_DIR</i> gesetzt, steht dort, wann Backup und Dokumente zuletzt kopiert wurden, oder ein Fehler (z. B. Ordner nicht eingebunden). Dazu, wie viele Dokumente durchsuchbar sind.',
         '<b>Export:</b> <i>Einstellungen → Konto → Export herunterladen</i>: alle eigenen Reisen als ZIP mit Daten, Rückblick und Dokumenten, als Sicherung unabhängig von der Synology.'])
 S += H2('Zurückspielen eines Backups')
 S += N(['Per SSH auf die Syno, in den Projektordner: <i>cd /volume1/docker/bordbuch</i>.',
@@ -426,7 +432,10 @@ S += TBL([['Variable', 'Standard', 'Bedeutung'],
           ['PUSH_SUBJECT', 'mailto:bordbuch@example.com', 'Kennung gegenüber den Push-Diensten (nur an Apple gesendet)'],
           ['DEFAULT_TZ', 'Europe/Zurich', 'Zeitzone für Einträge ohne eigene Zeitzone (docker-compose.yml)'],
           ['MAX_UPLOAD_MB', '25', 'Größe je Dokument (docker-compose.yml)'],
-          ['BACKUP_KEEP', '14', 'Zahl der Tages-Backups (docker-compose.yml)']], [4.6, 4.6, 6.8])
+          ['BACKUP_KEEP', '14', 'Zahl der Tages-Backups (docker-compose.yml)'],
+          ['BACKUP_COPY_DIR', 'leer', 'Zweite Sicherung: Ordner im Container (seit 1.6.0)'],
+          ['OLLAMA_VISION_MODEL', 'qwen3-vl:8b', 'Ollama-Modell für Fotos und Belege (seit 1.6.0)'],
+          ['OLLAMA_EMBED_MODEL', 'bge-m3', 'Ollama-Modell für die Suche nach Sinn (seit 1.6.0)']], [4.6, 4.6, 6.8])
 S += H2('Daten und Backup')
 S += TBL([['Pfad', 'Inhalt'],
           ['data/bordbuch.db', 'Datenbank mit allen Reisen, Konten und Einstellungen'],
@@ -435,6 +444,7 @@ S += TBL([['Pfad', 'Inhalt'],
           ['data/certificate.pem', 'Öffentliches Zertifikat für das iPhone (Download in der App)']], [5.0, 11.0])
 S += [P('Für Hyper Backup genügt es, <b>data/backups/</b> und <b>data/uploads/</b> zu sichern (Ziel außerhalb der Syno: USB-Platte oder Cloud). Die Datei <b>.env</b> und die in den Einstellungen gespeicherten Schlüssel liegen in der Datenbank bzw. neben ihr; Sicherungen deshalb verschlüsselt anlegen. Zum Zurückspielen den Container stoppen, <i>bordbuch.db</i> durch eine Sicherung ersetzen und neu starten. '
         'Vor einem größeren Update lohnt eine Kopie von data/bordbuch.db.')]
+S += [P('<b>Zweite Sicherung ohne Hyper Backup</b> (seit 1.6.0): Der Server kopiert jeden Tag das neueste Backup und alle neuen Dokumente in einen zweiten Ordner, etwa auf einer anderen Festplatte oder einer Freigabe. Einrichten: in <i>docker-compose.yml</i> unter <i>volumes</i> eine Zeile wie <i>/volume2/sicherung/reisebuch:/backup-extern</i> ergänzen, in der <i>.env</i> <i>BACKUP_COPY_DIR=/backup-extern</i> setzen, Container neu starten. Fehlt der Ordner später, legt der Server nichts im Container an, sondern meldet den Fehler im Systemstatus.')]
 S += H2('HTTPS, Zertifikat und Firewall')
 S += CALL('Hinweis', 'Dieser Abschnitt beschreibt den vorgesehenen Zustand. Ob Reverse-Proxy, Zertifikatszuweisung und Firewall in DSM so gesetzt sind, prüfst du dort.')
 S += B(['<b>Reverse-Proxy</b> in DSM (<i>Anmeldeportal → Erweitert → Reverse-Proxy</i>): HTTPS, Hostname 172.16.10.1, Port <b>8444</b> auf HTTP <b>localhost:8080</b>. Port 8443 belegt Vaultwarden.',
@@ -479,7 +489,7 @@ S += TBL([['Symptom', 'Wahrscheinliche Ursache', 'Lösung'],
 
 # ---------------- 9 Stand ----------------
 S += H1('Stand und Ausblick')
-S += [P('Aktuelle App-Version: <b>%s</b>, Datenbank-Stand 15.' % VERSION + ' Sie steht in den Einstellungen unter „Über Reisebuch“ und auf der Anmeldeseite.')]
+S += [P('Aktuelle App-Version: <b>%s</b>, Datenbank-Stand 20.' % VERSION + ' Sie steht in den Einstellungen unter „Über Reisebuch“ und auf der Anmeldeseite.')]
 S += [Paragraph('<b>Seit der ersten Fassung (0.1.0) neu</b>', body)]
 S += TBL([['Version', 'Neu'],
           ['0.2.0', 'Anzeige der App-Version, „App neu laden“'],
@@ -510,16 +520,15 @@ S += TBL([['Version', 'Neu'],
           ['1.2.1', 'Als Anhang weitergeleitete Buchungsmails (.eml) werden mitgelesen'],
           ['1.3.0', 'Vergangene Reisen automatisch ins Archiv (je Person abschaltbar)'],
           ['1.4.0', 'Ollama im Heimnetz als KI-Anbieter, Claude springt für den Rest ein'],
-          ['iPhone-App 0.1 – 1.0', 'Lesen und offline, Widget, Push, Erinnerungen am Ort, Bearbeiten, Dokumente und Teilen-Menü, KI-Funktionen, alle Einstellungen, Losgeh-Erinnerung, Sperrbildschirm, Systemstatus und Export']], [3.2, 12.8])
+          ['1.5.0', 'In Karten öffnen, Dokument an mehreren Einträgen, automatisch übernehmen wenn sicher (mit Rückgängig), Ollama im Systemstatus'],
+          ['1.6.0', 'Ausgabe per Foto, Umrechnung in eine Währung (EZB), Einreise-Checkliste, automatische Reise-Prüfung, Suche im Dokumentinhalt, zweite Sicherung, Einladung mit iPhone-App'],
+          ['iPhone-App 0.1 – 1.0', 'Lesen und offline, Widget, Push, Erinnerungen am Ort, Bearbeiten, Dokumente und Teilen-Menü, KI-Funktionen, alle Einstellungen, Losgeh-Erinnerung, Sperrbildschirm, Systemstatus und Export'],
+          ['iPhone-App 1.1 – 1.6', 'Posteingang, Teilen „Automatisch zuordnen“, eigene iPad-Version, Ollama-Einstellungen, Reiter in der Fußleiste, Karten-Links und alles aus 1.5.0 und 1.6.0']], [3.2, 12.8])
 S += [CondPageBreak(6 * cm), Paragraph('<b>Geplant</b>', body)]
 S += TBL([['Geplant', 'Hinweis'],
-          ['iPhone-App 1.1 und 1.2', 'Posteingang, eigene Adressen, Postfach-Einstellungen; Teilen „Automatisch zuordnen“ (Aufträge 1.1.0, 1.2.0)'],
-          ['iPad-Version 1.3', 'Eigene iPad-Ansicht: zweispaltig, quer, Tastatur, Ziehen und Ablegen (Auftrag 1.3.0, iPad vorher registrieren)'],
-          ['Automatisch übernehmen, wenn die KI sicher ist', 'Heute immer mit Prüfung'],
-          ['Dokument an mehrere Einträge hängen', 'Heute am ersten Eintrag'],
-          ['Bordzeit gegenüber Ortszeit', 'Schiffe stellen die Uhr nicht immer um'],
-          ['Kosten pro Person', 'Umrechnung in eine Währung ist bewusst nicht vorgesehen'],
-          ['Weitere Ideen', 'Sammlung in docs/IDEEN.md']], [8.0, 8.0])
+          ['Ablaufdaten von Pässen', 'Erinnerung, wenn ein Pass für eine Reise zu knapp gültig ist (Rest der Einreise-Idee)'],
+          ['Kalender-Abo', 'Bewusst nicht gewünscht'],
+          ['Weitere Ideen', 'Sammlung in docs/IDEEN.md; Siri, Reisetagebuch und Kosten pro Person sind nicht gewünscht']], [8.0, 8.0])
 
 doc.multiBuild(S)
 print('ok', OUT)
