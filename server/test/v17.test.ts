@@ -4,37 +4,47 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setup } from './helpers.ts';
-import { dbTime, findDbPlanned, parseDbChanges, parseSbbBoard, parseTrainNumber, runTrainTick, trainNotice } from '../src/trainStatus.ts';
+import { localAt, parseDbBoard, parseSbbBoard, parseTrainNumber, runTrainTick, trainNotice } from '../src/trainStatus.ts';
 import { addMonths, deadlinesOf, deadlineValue, passportCheck, runDeadlineTick } from '../src/deadlines.ts';
 import { haState, webhookHint } from '../src/homeassistant.ts';
 import { normalizeExtraction } from '../src/ai/normalize.ts';
 
-const PLAN = `<?xml version='1.0' encoding='UTF-8'?>
-<timetable station="Frankfurt(Main)Hbf">
-<s id="x-1"><tl f="D" t="p" o="800631" c="RE" n="4711"/><dp pt="2703101432" pp="2" l="7"/></s>
-<s id="-55-2703101432-1"><tl f="F" t="p" o="80" c="ICE" n="75"/><ar pt="2703101425" pp="7"/><dp pt="2703101432" pp="7"/></s>
-</timetable>`;
-const FCHG = (ct: string, cp: string, cs = '') => `<timetable station="Frankfurt(Main)Hbf">
-<s id="-55-2703101432-1" eva="8000105"><m id="r1" t="h" c="0" cat="Reparatur am Zug"/><dp ct="${ct}" cp="${cp}"${cs ? ` cs="${cs}"` : ''}/></s>
-</timetable>`;
+/** OpenBoards /departures answer (format after the DB announcement and db-timetable-mcp 3.0). */
+const BOARD = (time: string, platform: string, cancelled = false) => ({
+  departures: [
+    { evaNumber: '8000105', journeyId: 'j-re', timeSchedule: '2027-03-10T14:32:00+01:00', time: '2027-03-10T14:32:00+01:00', timeType: 'SCHEDULE',
+      platformSchedule: { name: '2' }, transport: { type: 'REGIONAL_TRAIN', category: 'RE', journeyNumber: 4711, line: { name: 'RE 7' } } },
+    { evaNumber: '8000105', journeyId: 'j-ice75', timeSchedule: '2027-03-10T13:32:00Z', time, timeType: 'REAL', cancelled,
+      platformSchedule: { name: '7' }, platform: { name: platform }, messages: [11, 12],
+      transport: { type: 'HIGH_SPEED_TRAIN', category: 'ICE', journeyNumber: 75 } },
+  ],
+  messages: { risCauseCodes: [{ messageID: 11, descriptions: [{ language: 'deu', text: 'Reparatur am Zug' }] }],
+    attributes: [{ messageID: 12, descriptions: [{ language: 'deu', text: 'Bordrestaurant' }] }] },
+  stopPlaces: [{ evaNumber: '8000105', localizedNames: [{ language: 'deu', name: 'Frankfurt(Main)Hbf' }] }],
+  meta: { consideredStopPlaces: ['8000105'] },
+});
 
 describe('train status: parsers', () => {
-  test('train numbers, DB times', () => {
+  test('train numbers, local times', () => {
     assert.deepEqual(parseTrainNumber('ICE 75'), { category: 'ICE', number: '75' });
     assert.deepEqual(parseTrainNumber('ic 008'), { category: 'IC', number: '8' });
     assert.deepEqual(parseTrainNumber('1234'), { category: null, number: '1234' });
     assert.equal(parseTrainNumber('Zug nach Bern'), null);
-    assert.equal(dbTime('2703101432'), '2027-03-10T14:32');
-    assert.equal(dbTime('x'), null);
+    assert.equal(localAt('2027-03-10T13:49:00Z', 'Europe/Berlin'), '2027-03-10T14:49');
+    assert.equal(localAt('2027-07-10T14:49:00+02:00', 'Europe/Berlin'), '2027-07-10T14:49');
+    assert.equal(localAt('2027-03-10T14:49', 'Europe/Berlin'), '2027-03-10T14:49');
+    assert.equal(localAt(null, 'Europe/Berlin'), null);
   });
 
-  test('DB: the right stop by number, by line and minute as fallback; changes and reasons', () => {
-    assert.deepEqual(findDbPlanned(PLAN, { category: 'ICE', number: '75' }, '2027-03-10T14:32'), { stopId: '-55-2703101432-1', pt: '2027-03-10T14:32', pp: '7' });
-    assert.equal(findDbPlanned(PLAN, { category: 'RE', number: '7' }, '2027-03-10T14:32')?.stopId, 'x-1', 'Regionalzug über Linie und Minute');
-    assert.equal(findDbPlanned(PLAN, { category: 'ICE', number: '999' }, '2027-03-10T15:00'), null);
-    assert.deepEqual(parseDbChanges(FCHG('2703101449', '9'), '-55-2703101432-1'), { ct: '2027-03-10T14:49', cp: '9', cancelled: false, messages: ['Reparatur am Zug'] });
-    assert.equal(parseDbChanges(FCHG('2703101432', '7', 'c'), '-55-2703101432-1').cancelled, true);
-    assert.deepEqual(parseDbChanges('<timetable/>', 'nope'), { ct: null, cp: null, cancelled: false, messages: [] });
+  test('DB OpenBoards: the right departure by number, by line and minute as fallback; delay, platform, reasons', () => {
+    const b = BOARD('2027-03-10T13:49:00Z', '9');
+    const live = parseDbBoard(b, { category: 'ICE', number: '75' }, '2027-03-10T14:32', 'Europe/Berlin', '8000105')!;
+    assert.deepEqual(live, { provider: 'db', station: 'Frankfurt(Main)Hbf', stationId: '8000105', stopId: 'j-ice75', depScheduled: '2027-03-10T14:32',
+      depRevised: '2027-03-10T14:49', delayMinutes: 17, cancelled: false, platform: '9', platformPlanned: '7', messages: ['Reparatur am Zug'] });
+    assert.equal(parseDbBoard(b, { category: 'RE', number: '7' }, '2027-03-10T14:32', 'Europe/Berlin', '8000105')?.stopId, 'j-re', 'Regionalzug über Linie und Minute');
+    assert.equal(parseDbBoard(b, { category: 'ICE', number: '999' }, '2027-03-10T15:00', 'Europe/Berlin', '8000105'), null);
+    assert.equal(parseDbBoard(BOARD('2027-03-10T13:32:00Z', '7', true), { category: 'ICE', number: '75' }, '2027-03-10T14:32', 'Europe/Berlin', '8000105')?.cancelled, true);
+    assert.equal(parseDbBoard({ departures: [] }, { category: 'ICE', number: '75' }, '2027-03-10T14:32', 'Europe/Berlin', '8000105'), null);
   });
 
   test('SBB stationboard: by category and number, else by minute; delay and new platform', () => {
@@ -76,7 +86,8 @@ describe('train status: tick and API', () => {
   let dbItem = '';
   let sbbItem = '';
   const calls: string[] = [];
-  let fchg = FCHG('2703101449', '9');
+  let board: unknown = BOARD('2027-03-10T13:49:00Z', '9');
+  const bodies: any[] = [];
   let keyOk = true;
   const sent: { user: string; title: string; body: string }[] = [];
   const sender = { publicKey: 'K', async send(sub: { endpoint: string }, m: { title: string; body: string }) { sent.push({ user: sub.endpoint, title: m.title, body: m.body }); return { ok: true }; } };
@@ -85,11 +96,15 @@ describe('train status: tick and API', () => {
     if (url.includes('apis.deutschebahn.com')) {
       const h = (init?.headers ?? {}) as Record<string, string>;
       if (!keyOk || h['DB-Api-Key'] !== 'apikey-12345678') return new Response('no', { status: 401 });
-      if (url.includes('/station/Frankfurt')) return new Response('<stations><station name="Frankfurt(Main)Hbf" eva="8000105" ds100="FF"/></stations>');
-      if (url.includes('/station/')) return new Response('<stations><station name="Basel SBB" eva="8500010"/></stations>');
-      if (url.includes('/plan/8000105/270310/14')) return new Response(PLAN);
-      if (url.includes('/fchg/8000105')) return new Response(fchg);
-      return new Response('', { status: 404 });
+      if (init?.method !== 'POST' || !url.endsWith('/open-boards/v1/departures')) return new Response('', { status: 404 });
+      const body = JSON.parse(String(init.body));
+      bodies.push(body);
+      if (body.stopPlaceOrStation?.evaNumbers?.[0] !== '8000105') return Response.json({ departures: [] });
+      return Response.json(body.timeWindow.timeEnd.startsWith('2027') ? board : { departures: [], meta: {} });
+    }
+    if (url.includes('transport.opendata.ch/v1/locations')) {
+      if (url.includes('Frankfurt')) return Response.json({ stations: [{ id: null, name: 'Frankfurt' }, { id: '8000105', name: 'Frankfurt (Main) Hbf' }] });
+      return Response.json({ stations: [{ id: '8500010', name: 'Basel SBB' }] });
     }
     if (url.includes('transport.opendata.ch')) {
       return Response.json({
@@ -145,7 +160,8 @@ describe('train status: tick and API', () => {
     sent.length = 0;
     // 12:40 UTC = 13:40 Berlin, 52 min before departure; the SBB train (18:05) is not in its window yet.
     assert.equal(await tick('2027-03-10T12:40:00Z'), 1);
-    assert.deepEqual(calls.map((u) => u.replace(/^.*\/timetables\/v1/, '')), ['/station/Frankfurt(Main)Hbf', '/plan/8000105/270310/14', '/fchg/8000105']);
+    assert.deepEqual(calls.map((u) => u.replace(/^https:\/\/[^/]+/, '')), ['/v1/locations?query=Frankfurt(Main)Hbf&type=station', '/db-api-marketplace/apis/open-boards/v1/departures']);
+    assert.deepEqual(bodies.at(-1).timeWindow, { timeStart: '2027-03-10T13:02:00.000Z', timeEnd: '2027-03-10T16:32:00.000Z' }, '30 min vor bis 3 h nach der Abfahrt');
     const s = (await ctx.call('GET', `/api/trips/${tripId}/train-status`, anna)).body;
     assert.equal(s.db, true);
     const live = s.trains[dbItem];
@@ -165,9 +181,9 @@ describe('train status: tick and API', () => {
     calls.length = 0;
     sent.length = 0;
     assert.equal(await tick('2027-03-10T12:46:00Z'), 1, 'nach 5 min wieder fällig');
-    assert.deepEqual(calls.map((u) => u.replace(/^.*\/timetables\/v1/, '')), ['/fchg/8000105']);
+    assert.deepEqual(calls.map((u) => u.replace(/^https:\/\/[^/]+/, '')), ['/db-api-marketplace/apis/open-boards/v1/departures'], 'Bahnhof schon bekannt');
     assert.equal(sent.length, 0);
-    fchg = FCHG('2703101432', '9', 'c');
+    board = BOARD('2027-03-10T13:32:00Z', '9', true);
     await tick('2027-03-10T12:52:00Z');
     assert.equal(sent.filter((x) => /fällt aus/.test(x.title)).length, 2);
   });
@@ -177,7 +193,8 @@ describe('train status: tick and API', () => {
     calls.length = 0;
     // 16:30 UTC = 17:30 Zurich
     assert.equal(await tick('2027-03-10T16:30:00Z'), 1);
-    assert.ok(calls.some((u) => u.includes('/station/Basel')), 'erst bei der DB gefragt (kein deutscher Bahnhof)');
+    assert.ok(calls.some((u) => u.includes('/locations?query=Basel%20SBB')), 'Bahnhof nachgeschlagen');
+    assert.ok(calls.every((u) => !u.includes('deutschebahn')), 'Schweizer Bahnhof: keine Anfrage bei der DB');
     assert.ok(calls.some((u) => u.includes('transport.opendata.ch/v1/stationboard?station=Basel%20SBB')));
     const live = (await ctx.call('GET', `/api/trips/${tripId}/train-status`, admin)).body.trains[sbbItem];
     assert.equal(live.provider, 'sbb');

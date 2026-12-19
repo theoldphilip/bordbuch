@@ -2,9 +2,10 @@
  * Live train status: delay, platform and cancellation of one train at its departure station.
  *
  * Two sources, chosen by the station:
- * - Deutsche Bahn "Timetables" API (DB API Marketplace, free plan, Client-ID + API key set by the admin): stations with
- *   an EVA number starting with 80 (Germany). /plan gives the planned stop, /fchg the changes (times, platform, cancelled).
- * - transport.opendata.ch (SBB data, no key): Swiss stations (ids starting with 85).
+ * - Deutsche Bahn "OpenBoards" API (DB API Marketplace, Client-ID + API key set by the admin): stations with an EVA
+ *   number starting with 80 (Germany). One POST /departures gives planned and current time, platform and cancellation.
+ * - transport.opendata.ch (SBB data, no key): Swiss stations (ids starting with 85). It also finds the EVA number of a
+ *   station by name, which OpenBoards cannot do.
  *
  * From 3 h before departure until 30 min after it the server asks at sensible intervals. A new platform goes into the
  * entry like a manual edit (members get the usual place-change notification); delays of 5 minutes or more and
@@ -83,12 +84,6 @@ export function parseTrainNumber(v: unknown): { category: string | null; number:
   return { category: m[1] ?? null, number: m[2]! };
 }
 
-/** "2612191432" (YYMMDDHHMM) → "2026-12-19T14:32" */
-export function dbTime(v: string | undefined | null): string | null {
-  if (!v || !/^\d{10}$/.test(v)) return null;
-  return `20${v.slice(0, 2)}-${v.slice(2, 4)}-${v.slice(4, 6)}T${v.slice(6, 8)}:${v.slice(8, 10)}`;
-}
-
 /** "2026-12-19T14:32:00+0100" → "2026-12-19T14:32" (local time as written) */
 function isoLocal(v: unknown): string | null {
   if (typeof v !== 'string') return null;
@@ -103,100 +98,123 @@ function minutesBetween(a: string, b: string): number {
 
 const clean = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 20) : typeof v === 'number' ? String(v) : null);
 
-/** Attributes of one XML start tag: `<dp pt="..." pp="7">` → {pt, pp}. Values are entity-decoded. */
-function attrs(tag: string): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const m of tag.matchAll(/([a-zA-Z0-9_-]+)="([^"]*)"/g)) {
-    out[m[1]!] = m[2]!.replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
-  }
-  return out;
-}
-
-/** The `<s ...>…</s>` blocks of a timetable document (also self-closing `<s .../>`). */
-function stops(xml: string): { s: Record<string, string>; body: string }[] {
-  const out: { s: Record<string, string>; body: string }[] = [];
-  for (const m of xml.matchAll(/<s\s([^>]*?)(?:\/>|>([\s\S]*?)<\/s>)/g)) out.push({ s: attrs(m[1]!), body: m[2] ?? '' });
-  return out;
-}
-
-const firstTag = (body: string, name: string): Record<string, string> | null => {
-  const m = body.match(new RegExp(`<${name}\\s([^>]*?)\\/?>`));
-  return m ? attrs(m[1]!) : null;
-};
-
 /** Does a train with category/number fit the wanted one? The number decides; the category only when both have one. */
 function sameTrain(want: { category: string | null; number: string }, category: string | null, number: string | null): boolean {
   if (!number || number.replace(/^0+/, '') !== want.number) return false;
   return !want.category || !category || category.toUpperCase() === want.category;
 }
 
-// ---------- Deutsche Bahn Timetables ----------
+// ---------- Deutsche Bahn OpenBoards ----------
 
-export const DB_BASE = 'https://apis.deutschebahn.com/db-api-marketplace/apis/timetables/v1';
+/**
+ * OpenBoards replaced the Timetables API (no new subscriptions since 11/2026, shutdown about mid-2027). POST with JSON,
+ * same headers. Format after the DB announcement and an open-source client (db-timetable-mcp 3.0), not tried live.
+ */
+export const DB_BASE = 'https://apis.deutschebahn.com/db-api-marketplace/apis/open-boards/v1';
 
-/** First station of a /station/{pattern} answer: {eva, name}. */
-export function parseDbStations(xml: string): { eva: string; name: string } | null {
-  const m = xml.match(/<station\s([^>]*?)\/?>/);
-  if (!m) return null;
-  const a = attrs(m[1]!);
-  return a.eva ? { eva: a.eva, name: a.name ?? '' } : null;
+/** ISO time with zone → local "YYYY-MM-DDTHH:MM" in `tz`; without zone the text is taken as it stands. */
+export function localAt(v: unknown, tz: string): string | null {
+  if (typeof v !== 'string') return null;
+  if (!/(Z|[+-]\d{2}:?\d{2})$/.test(v)) return isoLocal(v);
+  const t = Date.parse(v);
+  if (Number.isNaN(t)) return null;
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date(t))
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
 }
 
-/** The planned departure of the wanted train in a /plan answer: stop id, planned time and platform. */
-export function findDbPlanned(xml: string, want: { category: string | null; number: string }, depLocal: string): { stopId: string; pt: string | null; pp: string | null } | null {
-  let byTime: { stopId: string; pt: string | null; pp: string | null } | null = null;
-  for (const { s, body } of stops(xml)) {
-    const tl = firstTag(body, 'tl');
-    const dp = firstTag(body, 'dp');
-    if (!dp || !s.id) continue;
-    const pt = dbTime(dp.pt);
-    const hit = { stopId: s.id, pt, pp: dp.pp ?? null };
-    if (sameTrain(want, tl?.c ?? null, tl?.n ?? null)) return hit;
-    // Regional trains are often known by line ("RE 7") rather than number: same category and same minute is enough.
-    if (!byTime && pt === depLocal && (!want.category || (tl?.c ?? '').toUpperCase() === want.category || (dp.l ?? '').toUpperCase() === `${want.category}${want.number}`)) byTime = hit;
+const MESSAGE_GROUPS = ['disruptions', 'risCauseCodes', 'risQualityDeviations'] as const;
+
+/** The wanted departure in an OpenBoards /departures answer. `journeyId` from an earlier check wins. */
+export function parseDbBoard(
+  body: any,
+  want: { category: string | null; number: string },
+  depLocal: string,
+  tz: string,
+  eva: string,
+  journeyId: string | null = null,
+): (TrainLive & { stationId: string; stopId: string | null }) | null {
+  const list: any[] = Array.isArray(body?.departures) ? body.departures : [];
+  const category = (e: any) => clean(e?.transport?.category);
+  const line = (e: any) => String(e?.transport?.line?.name ?? '').toUpperCase().replace(/\s+/g, '');
+  const e =
+    (journeyId ? list.find((x) => x?.journeyId === journeyId) : undefined) ??
+    list.find((x) => sameTrain(want, category(x), clean(x?.transport?.journeyNumber))) ??
+    // Regional trains are often known by line ("RE 7"): same category and line, or same minute and category.
+    list.find((x) => localAt(x?.timeSchedule, tz) === depLocal && (!want.category || (category(x) ?? '').toUpperCase() === want.category ||
+      line(x) === `${want.category}${want.number}`));
+  if (!e) return null;
+  const texts = new Map<number, string>();
+  for (const g of MESSAGE_GROUPS) {
+    for (const m of Array.isArray(body?.messages?.[g]) ? body.messages[g] : []) {
+      const d = Array.isArray(m?.descriptions) ? (m.descriptions.find((x: any) => x?.language === 'deu') ?? m.descriptions[0]) : null;
+      const t = String(d?.textShort || d?.text || '').trim();
+      if (typeof m?.messageID === 'number' && t) texts.set(m.messageID, t.slice(0, 80));
+    }
   }
-  return byTime;
+  const messages = [...new Set((Array.isArray(e.messages) ? e.messages : []).map((id: number) => texts.get(id)).filter(Boolean) as string[])].slice(0, 3);
+  const sched = localAt(e.timeSchedule, tz);
+  const revised = localAt(e.time, tz) ?? sched;
+  const ts = Date.parse(e.timeSchedule);
+  const tr = Date.parse(e.time);
+  const place = Array.isArray(body?.stopPlaces) ? body.stopPlaces.find((p: any) => p?.evaNumber === (e.evaNumber ?? eva)) : null;
+  const names: any[] = Array.isArray(place?.localizedNames) ? place.localizedNames : [];
+  const planned = clean(e.platformSchedule?.name);
+  return {
+    provider: 'db',
+    station: clean((names.find((n) => n?.language === 'deu') ?? names[0])?.name)?.slice(0, 60) ?? null,
+    stationId: eva,
+    stopId: clean(e.journeyId) ? String(e.journeyId) : null,
+    depScheduled: sched,
+    depRevised: revised,
+    delayMinutes: Number.isNaN(ts) || Number.isNaN(tr) ? 0 : Math.round((tr - ts) / MIN),
+    cancelled: e.cancelled === true || e.journeyInfo?.journeyCancelled === true,
+    platform: clean(e.platform?.name) ?? planned,
+    platformPlanned: planned,
+    messages,
+  };
 }
 
-/** Changes of one stop in a /fchg answer. */
-export function parseDbChanges(xml: string, stopId: string): { ct: string | null; cp: string | null; cancelled: boolean; messages: string[] } {
-  const hit = stops(xml).find((x) => x.s.id === stopId);
-  if (!hit) return { ct: null, cp: null, cancelled: false, messages: [] };
-  const dp = firstTag(hit.body, 'dp');
-  const messages = [...hit.body.matchAll(/<m\s([^>]*?)\/?>/g)]
-    .map((m) => attrs(m[1]!))
-    .filter((a) => a.t === 'h' || a.t === 'f')
-    .map((a) => (a.cat ?? '').trim())
-    .filter(Boolean);
-  return { ct: dbTime(dp?.ct), cp: dp?.cp ?? null, cancelled: dp?.cs === 'c', messages: [...new Set(messages)].slice(0, 3) };
-}
-
-async function dbGet(cfg: TrainConfig, path: string, fetchFn: FetchFn): Promise<string | null> {
+async function dbPost(cfg: TrainConfig, path: string, body: unknown, fetchFn: FetchFn): Promise<any | null> {
   let res: Response;
   try {
     res = await fetchFn(`${DB_BASE}${path}`, {
-      headers: { 'DB-Client-Id': cfg.dbClientId ?? '', 'DB-Api-Key': cfg.dbApiKey ?? '', accept: 'application/xml' },
+      method: 'POST',
+      headers: { 'DB-Client-Id': cfg.dbClientId ?? '', 'DB-Api-Key': cfg.dbApiKey ?? '', 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(20_000),
     });
   } catch (err) {
     throw new TrainDataError(`Keine Verbindung zur Deutschen Bahn (${(err as Error).message}).`);
   }
   if (res.status === 404) return null;
-  if (res.status === 401 || res.status === 403) throw new TrainDataError('Die Deutsche Bahn hat Client-ID oder API-Key abgelehnt (oder die Timetables-API ist nicht abonniert).');
+  if (res.status === 401 || res.status === 403) throw new TrainDataError('Die Deutsche Bahn hat Client-ID oder API-Key abgelehnt (oder „OpenBoards“ ist nicht abonniert).');
   if (res.status === 429) throw new TrainDataError('Zu viele Anfragen an die Deutsche Bahn.');
   if (!res.ok) throw new TrainDataError(`Deutsche Bahn: Fehler ${res.status}.`);
-  return res.text();
+  try {
+    return await res.json();
+  } catch {
+    throw new TrainDataError('Deutsche Bahn: unerwartete Antwort.');
+  }
 }
 
-/** Checks Client-ID and API key with a real station lookup. */
-export async function checkDb(cfg: TrainConfig, fetchFn: FetchFn = fetch): Promise<void> {
-  const xml = await dbGet(cfg, '/station/Frankfurt', fetchFn);
-  if (!xml || !parseDbStations(xml)) throw new TrainDataError('Deutsche Bahn: unerwartete Antwort.');
+/** Departures at one station from `fromMs` for `minutes`. */
+export function dbDepartures(cfg: TrainConfig, eva: string, fromMs: number, minutes: number, fetchFn: FetchFn): Promise<any | null> {
+  return dbPost(cfg, '/departures', {
+    stopPlaceOrStation: { evaNumbers: [eva], boardConfigurations: ['NONE'] },
+    timeWindow: { timeStart: new Date(fromMs).toISOString(), timeEnd: new Date(fromMs + minutes * MIN).toISOString() },
+    maxEntriesPerTransportType: 50,
+    languages: ['deu'],
+  }, fetchFn);
 }
 
-export async function dbStation(cfg: TrainConfig, name: string, fetchFn: FetchFn): Promise<{ eva: string; name: string } | null> {
-  const xml = await dbGet(cfg, `/station/${encodeURIComponent(name)}`, fetchFn);
-  return xml ? parseDbStations(xml) : null;
+/** Checks Client-ID and API key with a real board (Frankfurt (Main) Hbf, next 10 minutes). */
+export async function checkDb(cfg: TrainConfig, fetchFn: FetchFn = fetch, now = Date.now()): Promise<void> {
+  const body = await dbDepartures(cfg, '8000105', now, 10, fetchFn);
+  if (!body || typeof body !== 'object' || (!Array.isArray(body.departures) && !body.meta)) throw new TrainDataError('Deutsche Bahn: unerwartete Antwort.');
 }
 
 // ---------- SBB (transport.opendata.ch) ----------
@@ -257,13 +275,33 @@ async function sbbBoard(station: string, depLocal: string, fetchFn: FetchFn): Pr
 
 // ---------- one check ----------
 
+/** Station lookup over transport.opendata.ch: it knows German stations too and gives their EVA number (80…). */
+export async function findStation(name: string, fetchFn: FetchFn): Promise<{ id: string; name: string } | null> {
+  let res: Response;
+  try {
+    res = await fetchFn(`${SBB_BASE}/locations?query=${encodeURIComponent(name)}&type=station`, { signal: AbortSignal.timeout(20_000) });
+  } catch (err) {
+    throw new TrainDataError(`Keine Verbindung zu transport.opendata.ch (${(err as Error).message}).`);
+  }
+  if (res.status === 429) throw new TrainDataError('Zu viele Anfragen an transport.opendata.ch.');
+  if (!res.ok) throw new TrainDataError(`transport.opendata.ch: Fehler ${res.status}.`);
+  let body: any;
+  try {
+    body = await res.json();
+  } catch {
+    throw new TrainDataError('transport.opendata.ch: unerwartete Antwort.');
+  }
+  const st = (Array.isArray(body?.stations) ? body.stations : []).find((s: any) => /^\d{7}$/.test(String(s?.id ?? '')));
+  return st ? { id: String(st.id), name: clean(st.name) ?? name } : null;
+}
+
 /**
  * Asks the right source for one train. `prev` carries the ids found earlier. Returns null when no source knows the
- * station or the train (yet).
+ * station or the train (yet). German stations (EVA 80…) need DB access; Swiss ones (85…) go to the SBB data.
  */
 export async function checkTrain(
-  item: Pick<Item, 'startLocal' | 'details'>,
-  prev: Pick<StoredTrainStatus, 'provider' | 'stationId' | 'stopId'> | null,
+  item: Pick<Item, 'startLocal' | 'startTz' | 'details'>,
+  prev: Pick<StoredTrainStatus, 'provider' | 'stationId' | 'stopId' | 'station'> | null,
   cfg: TrainConfig,
   fetchFn: FetchFn,
 ): Promise<(TrainLive & { stationId: string | null; stopId: string | null }) | null> {
@@ -273,56 +311,25 @@ export async function checkTrain(
   if (!want || !from) return null;
   const dbReady = !!cfg.dbClientId && !!cfg.dbApiKey;
 
-  // Deutsche Bahn for German stations (EVA 80…)
-  if (dbReady && prev?.provider !== 'sbb') {
-    let eva = prev?.provider === 'db' ? prev.stationId : null;
-    let stationName: string | null = null;
-    if (!eva) {
-      const st = await dbStation(cfg, from, fetchFn);
-      if (st && st.eva.startsWith('80')) {
-        eva = st.eva;
-        stationName = st.name;
-      }
-    }
-    if (eva) {
-      let stopId = prev?.provider === 'db' ? prev.stopId : null;
-      let pt: string | null = null;
-      let pp: string | null = null;
-      if (!stopId) {
-        const date = depLocal.slice(2, 10).replace(/-/g, '');
-        const hour = depLocal.slice(11, 13);
-        const plan = await dbGet(cfg, `/plan/${eva}/${date}/${hour}`, fetchFn);
-        const found = plan ? findDbPlanned(plan, want, depLocal) : null;
-        if (!found) return null;
-        stationName = stationName ?? attrs(plan!.match(/<timetable\s([^>]*?)>/)?.[1] ?? '').station ?? null;
-        ({ stopId, pt, pp } = found);
-      }
-      const fchg = await dbGet(cfg, `/fchg/${eva}`, fetchFn);
-      const ch = fchg ? parseDbChanges(fchg, stopId) : { ct: null, cp: null, cancelled: false, messages: [] };
-      // Planned values come from the first check; later checks keep them via the stored status.
-      const sched = pt ?? depLocal;
-      return {
-        provider: 'db',
-        station: stationName,
-        stationId: eva,
-        stopId,
-        depScheduled: sched,
-        depRevised: ch.ct ?? sched,
-        delayMinutes: ch.ct ? minutesBetween(sched, ch.ct) : 0,
-        cancelled: ch.cancelled,
-        platform: ch.cp ?? pp,
-        platformPlanned: pp,
-        messages: ch.messages,
-      };
-    }
+  const station = prev?.stationId ? { id: prev.stationId, name: prev.station ?? from } : await findStation(from, fetchFn);
+  if (!station) return null;
+
+  if (station.id.startsWith('80')) {
+    if (!dbReady) return null;
+    const tz = item.startTz ?? 'Europe/Berlin';
+    const depAt = toInstant(depLocal, tz);
+    // From 30 min before to 3 h after the planned departure, so a late train is still on the board.
+    const board = await dbDepartures(cfg, station.id, depAt - 30 * MIN, 210, fetchFn);
+    const live = board ? parseDbBoard(board, want, depLocal, tz, station.id, prev?.provider === 'db' ? prev.stopId : null) : null;
+    return live ? { ...live, station: live.station ?? station.name } : null;
   }
 
-  // SBB for Swiss stations (85…)
-  const board = await sbbBoard(from, depLocal, fetchFn);
-  const id = clean(board?.station?.id);
-  if (!id || !id.startsWith('85')) return null;
-  const live = parseSbbBoard(board, want, depLocal);
-  return live ? { ...live, stopId: null } : null;
+  if (station.id.startsWith('85')) {
+    const board = await sbbBoard(from, depLocal, fetchFn);
+    const live = board ? parseSbbBoard(board, want, depLocal) : null;
+    return live ? { ...live, stationId: live.stationId ?? station.id, stopId: null } : null;
+  }
+  return null;
 }
 
 // ---------- schedule and notifications ----------
@@ -404,7 +411,7 @@ export async function runTrainTick({ db, defaultTz, senders, fetchFn = fetch }: 
       saveError(db, item.id, now, now + 30 * MIN, 'Bahnhof oder Zug bei der Bahn (noch) nicht gefunden. Live-Daten gibt es für Bahnhöfe in Deutschland (mit DB-Zugang) und der Schweiz.');
       continue;
     }
-    // Keep the planned values of the first check (DB returns them only from /plan).
+    // Keep the planned values of the first check (they stay the reference for the delay).
     if (prev && live.provider === 'db' && prev.provider === 'db') {
       live.depScheduled = prev.depScheduled ?? live.depScheduled;
       live.platformPlanned = prev.platformPlanned ?? live.platformPlanned;

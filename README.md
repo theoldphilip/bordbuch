@@ -295,8 +295,9 @@ Danach im Startmenü „Reisebuch-IPA“ starten, iPhone per Kabel anschließen 
 ### Live-Zugstatus, Fristen, Pass (seit 1.7.0)
 
 - **Züge:** Für Züge mit Zugnummer und Abfahrtsbahnhof holt der Server ab 3 h vor Abfahrt Verspätung, Gleis und Ausfall. Schweizer Bahnhöfe über
-  transport.opendata.ch ohne Schlüssel. Deutsche Bahnhöfe über die „Timetables“-API der Deutschen Bahn: auf developers.deutschebahn.com ein Konto und
-  eine Anwendung anlegen, „Timetables“ (Tarif Free) abonnieren, Client-ID und API-Key unter *Einstellungen → Live-Zugstatus* eintragen.
+  transport.opendata.ch ohne Schlüssel. Deutsche Bahnhöfe über die „OpenBoards“-API der Deutschen Bahn (Nachfolger von „Timetables“, das keine neuen Abos mehr annimmt):
+  auf developers.deutschebahn.com ein Konto und eine Anwendung anlegen, „OpenBoards“ abonnieren, Client-ID und API-Key unter *Einstellungen →
+  Live-Zugstatus* eintragen. Die EVA-Nummer des Bahnhofs sucht der Server über transport.opendata.ch.
 - **Fristen:** „Kostenlos stornierbar bis“ und „Buchen bis“ im Eintrag (die KI liest sie aus Buchungen). Mitteilung eine Woche und einen Tag vorher.
 - **Pass:** Im Einreise-Dialog nur das Ablaufdatum. Warnung, wenn er keine 6 Monate über das Reiseende hinaus gilt.
 
