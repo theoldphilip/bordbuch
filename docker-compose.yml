@@ -11,7 +11,7 @@ services:
       MAX_UPLOAD_MB: 25           # max. Größe pro Dokument
       BACKUP_KEEP: 14             # Anzahl täglicher DB-Backups in /data/backups
       # Zweite Sicherung: täglich eine Kopie des Backups und aller Dokumente in einen zweiten Ordner.
-      # Standard: ../bordbuch-sicherung neben dem Projektordner (unten unter volumes). Leer setzen schaltet sie ab.
+      # Standard: ./sicherung im Projektordner (unten unter volumes). Leer setzen schaltet sie ab.
       BACKUP_COPY_DIR: ${BACKUP_COPY_DIR-/backup-extern}
       # Dokumente automatisch zuordnen (KI). Die Werte kommen aus der Datei .env neben dieser Datei,
       # siehe README. Ohne Schlüssel ist die Funktion aus, der Rest läuft normal.
@@ -42,8 +42,8 @@ services:
       APNS_SANDBOX: ${APNS_SANDBOX:-}
     volumes:
       - ./data:/data              # Datenbank, Uploads, Backups
-      - ../bordbuch-sicherung:/backup-extern   # Zweite Sicherung, auf der Syno /volume1/docker/bordbuch-sicherung
-      # Andere Festplatte/Freigabe: links den Pfad ändern, z. B. /volume2/sicherung/reisebuch
+      - ./sicherung:/backup-extern   # Zweite Sicherung (Ordner kommt mit git). Der Ordner links muss existieren,
+      # die Synology legt fehlende Ordner nicht an. Andere Festplatte: links z. B. /volume2/sicherung/reisebuch
     # Auf der Synology: UID/GID des DSM-Benutzers, dem der Ordner ./data gehört
     # (per SSH mit `id <benutzer>` ermitteln), z. B.:
     # user: "1026:100"
