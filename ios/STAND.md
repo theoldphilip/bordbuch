@@ -1,5 +1,10 @@
 # STAND (iOS), 19.12.2026
 
+**Nachtrag 1.7.1 (Build 28):** nur Texte unter Einstellungen → Live-Zugstatus: „OpenBoards“ statt „Timetables“ (die DB nimmt für Timetables keine
+Abos mehr an, Server 1.7.1 fragt OpenBoards). IPA `ios/Installation/1.7.1-b28/Reisebuch-1.7.1-b28.ipa`, 2 334 582 Bytes, SHA256
+`90d05addffe78efe93cdbc6a06941e4bbdcab1f719f57f658071f312b5067b86` (auf dem Mint nachgerechnet). Im Ordner 1.6.0-b26, 1.7.0-b27, 1.7.1-b28;
+1.5.0-b25 entfernt. Release-Build ohne Warnungen. Der Rest unten gilt für 1.7.0.
+
 1.7.0 (Build 27), kein Auftragsdokument. Philip: „1 (DB wäre noch wichtiger) 2. ja 3 ja HA COOL“ (Live-Zugstatus mit Deutscher Bahn,
 Fristen, Pass, Home Assistant). Braucht **Server 1.7.0** (Commit `a3b735e`, noch nicht auf der Synology). Rückgabe zu 1.6.0 steht in der
 Git-Historie dieser Datei (Commit `7fd3e3d`).

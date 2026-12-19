@@ -303,3 +303,5 @@ am Zug wie `trainLine` in Trip.tsx, rot ab 5 min/Ausfall, `has` nonisolated; `GE
 `DeadlineLogic`: Fristen `details.cancelUntil`/`bookBy` im Formular außer Notiz/Ausgabe, `passportBody`; `HaLogic`). `TrainHaSettings.swift`: Admin-Bereiche
 `SettingsSection.trainStatus` (DB Client-ID/API-Key, `/train-status/config`) und `.homeAssistant` (`/ha/config`, `/ha/test`). Pass in `EntryCheck.swift`
 (`passportExpiry`), Schalter `notifications.deadlines`, Status `trainLine`/`haLine`. Tests `V17Tests.swift`.
+
+**Neu in 1.7.1** (Build 28, Server 1.7.1): Texte im Bereich Live-Zugstatus nennen „OpenBoards“ statt „Timetables“ (DB nimmt für Timetables keine Abos mehr an).

@@ -26,11 +26,11 @@ struct TrainStatusSettingsView: View {
             if let c = config {
                 Section {
                     Text("Schweiz: immer an (transport.opendata.ch, ohne Schlüssel).")
-                    Text(c.dbConfigured ? "Deutschland: an (Client-ID endet auf \(String((c.dbClientHint ?? "").drop { $0 == "…" })))." : "Deutschland: aus, braucht einen Zugang zur „Timetables“-Schnittstelle der Deutschen Bahn.")
+                    Text(c.dbConfigured ? "Deutschland: an (Client-ID endet auf \(String((c.dbClientHint ?? "").drop { $0 == "…" })))." : "Deutschland: aus, braucht einen Zugang zur „OpenBoards“-Schnittstelle der Deutschen Bahn.")
                 }
                 if !c.dbConfigured {
                     Section("So bekommst du den Zugang") {
-                        Text("1. Auf developers.deutschebahn.com ein Konto anlegen.\n2. Unter „Anwendungen“ eine Anwendung anlegen (z. B. „Reisebuch“).\n3. Im Katalog „Timetables“ öffnen und mit der Anwendung abonnieren (Tarif „Free“).\n4. Client-ID und API-Key hier eintragen.")
+                        Text("1. Auf developers.deutschebahn.com ein Konto anlegen.\n2. Unter „Anwendungen“ eine Anwendung anlegen (z. B. „Reisebuch“).\n3. Im Katalog „OpenBoards“ öffnen und mit der Anwendung abonnieren (kostenloser Tarif).\n4. Client-ID und API-Key hier eintragen.")
                             .font(.footnote)
                     }
                 }
@@ -45,7 +45,7 @@ struct TrainStatusSettingsView: View {
                         Button("Zugang entfernen", role: .destructive) { confirmRemove = true }.disabled(busy)
                     }
                 } footer: {
-                    Text("Daten: Deutsche Bahn (Timetables API), SBB über transport.opendata.ch. Live-Daten gibt es nur für Abfahrten in Deutschland und der Schweiz.")
+                    Text("Daten: Deutsche Bahn (OpenBoards API), SBB über transport.opendata.ch. Live-Daten gibt es nur für Abfahrten in Deutschland und der Schweiz.")
                 }
             } else if notice == nil {
                 Section { ProgressView() }
