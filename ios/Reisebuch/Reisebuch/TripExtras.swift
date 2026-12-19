@@ -68,6 +68,8 @@ enum ReadyJump: Equatable {
     case tab(TripTab)
     case interview
     case review
+    /// Einreise-Checkliste (1.6.0)
+    case entry
 }
 
 enum ReadinessLogic {
@@ -94,12 +96,17 @@ enum ReadinessLogic {
         daysLeft == 0 ? "heute" : daysLeft == 1 ? "morgen" : "in \(daysLeft) Tagen"
     }
 
+    /// Die fertige Einreise-Checkliste ist eine Erinnerung, nichts Offenes (wie ReadinessPanel, 1.6.0).
+    static func open(_ points: [ReadinessPoint]) -> [ReadinessPoint] { points.filter { $0.code != "entry" } }
+
     static func icon(_ points: [ReadinessPoint]) -> String {
-        points.isEmpty ? "✅" : points.contains { $0.level != "info" } ? "🧳" : "💡"
+        let o = open(points)
+        return o.isEmpty ? "✅" : o.contains { $0.level != "info" } ? "🧳" : "💡"
     }
 
     static func summary(_ points: [ReadinessPoint]) -> String {
-        points.isEmpty ? "alles erledigt" : "\(points.count) offen"
+        let n = open(points).count
+        return n == 0 ? "alles erledigt" : "\(n) offen"
     }
 
     static func title(_ p: ReadinessPoint) -> String {
@@ -111,6 +118,7 @@ enum ReadinessLogic {
         switch target {
         case "interview": return .interview
         case "review": return .review
+        case "entry": return .entry
         case "costs": return .tab(.costs)
         case "docs": return .tab(.docs)
         case "packing": return .tab(.packing)

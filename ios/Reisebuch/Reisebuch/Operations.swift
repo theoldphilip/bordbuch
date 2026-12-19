@@ -28,6 +28,22 @@ nonisolated struct AdminStatus: Codable, Equatable {
     struct Backup: Codable, Equatable {
         var latest: String? = nil
         var check: BackupCheck? = nil
+        /// Zweite Sicherung (Server 1.6.0), null ohne BACKUP_COPY_DIR.
+        var copy: BackupCopy? = nil
+    }
+    struct BackupCopy: Codable, Equatable {
+        var dir: String? = nil
+        var ok: Bool? = nil
+        var at: String? = nil
+        var file: String? = nil
+        var uploads: Int? = nil
+        var message: String? = nil
+    }
+    /// Suche im Inhalt (Server 1.6.0).
+    struct DocIndex: Codable, Equatable {
+        var documents: Int? = nil
+        var indexed: Int? = nil
+        var withMeaning: Int? = nil
     }
     struct FilesSize: Codable, Equatable {
         var files: Int? = nil
@@ -91,6 +107,7 @@ nonisolated struct AdminStatus: Codable, Equatable {
     var counts: Counts? = nil
     var backup: Backup? = nil
     var storage: Storage? = nil
+    var docIndex: DocIndex? = nil
     var expiries: [Expiry]? = nil
     var ai: AI? = nil
     var flight: Flight? = nil
@@ -177,6 +194,20 @@ nonisolated enum StatusLogic {
             + ", Modell \(o.model ?? "?") " + (o.installed == true ? "installiert" : "⚠️ nicht installiert (ollama pull)")
             + ", " + (loaded.isEmpty ? "gerade nichts geladen (normal nach einigen Minuten Pause)" : "geladen: \(loaded.joined(separator: ", "))")
         return (text, o.installed != true)
+    }
+
+    /// „Zweite Sicherung …“ wie Status.tsx (1.6.0); nil ohne Angabe.
+    static func copyLine(_ c: AdminStatus.BackupCopy?) -> (text: String, warn: Bool)? {
+        guard let c else { return nil }
+        let dir = c.dir ?? "?"
+        guard c.ok == true else { return ("⚠️ Zweite Sicherung in \(dir): \(c.message ?? "Fehler")", true) }
+        return ("✓ Zweite Sicherung in \(dir): \(c.file ?? "?"), \(c.uploads ?? 0) Dokumente", false)
+    }
+
+    static func docIndexLine(_ d: AdminStatus.DocIndex?) -> String? {
+        guard let d, let n = d.documents else { return nil }
+        let meaning = (d.withMeaning ?? 0) > 0 ? ", \(d.withMeaning!) auch nach Sinn (Ollama)" : ""
+        return "Suche im Inhalt: \(d.indexed ?? 0) von \(n) Dokumenten durchsuchbar" + meaning
     }
 
     static func flightLine(_ f: AdminStatus.Flight?) -> String {
@@ -318,6 +349,9 @@ struct SystemStatusView: View {
                     if let c = s.backup?.check {
                         Text(StatusLogic.checkLine(c)).foregroundStyle(c.ok == true ? Color.primary : Color.red)
                     }
+                    if let line = StatusLogic.copyLine(s.backup?.copy) {
+                        Text(line.text).foregroundStyle(line.warn ? Color.red : Color.primary)
+                    }
                     Button(busy ? "Prüft …" : "Backup jetzt prüfen") { Task { await run("Backup geprüft.") { try await $0.checkBackup() } } }
                         .disabled(busy || s.backup?.latest == nil)
                 }
@@ -326,6 +360,7 @@ struct SystemStatusView: View {
                     if let o = StatusLogic.ollamaLine(s.ai?.ollama) {
                         Text(o.text).foregroundStyle(o.warn ? Color.red : Color.primary)
                     }
+                    if let line = StatusLogic.docIndexLine(s.docIndex) { Text(line) }
                     Text(StatusLogic.flightLine(s.flight))
                     Text(StatusLogic.pushLine(s.push))
                     if let line = StatusLogic.mailLine(s.mail) {

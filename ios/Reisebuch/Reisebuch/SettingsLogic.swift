@@ -108,6 +108,18 @@ nonisolated struct TripCosts: Decodable {
     let missingPrice: [MissingPrice]
     let due: [CostEntry]
     let entries: [CostEntry]
+    /// Ungefähre Summe in der eigenen Währung (EZB-Kurse, Server 1.6.0); fehlt bei älteren Servern.
+    var converted: ConvertedCosts? = nil
+    var convertError: String? = nil
+}
+
+nonisolated struct ConvertedCosts: Decodable, Equatable {
+    let currency: String
+    let total: Double
+    let paid: Double
+    let open: Double
+    let rateDate: String
+    let missing: [String]
 }
 
 enum CostLogic {
@@ -249,6 +261,8 @@ nonisolated struct NotificationPrefs: Codable, Equatable {
     var lockScreen: Bool? = nil
     /// Seit Server 0.19.0.
     var readiness: Bool? = nil
+    /// Automatische KI-Prüfung 7 und 1 Tag vorher (Server 1.6.0).
+    var autoReview: Bool? = nil
 }
 
 nonisolated struct UserSettings: Decodable {
@@ -260,6 +274,10 @@ nonisolated struct UserSettings: Decodable {
     var autoArchive: Bool? = nil
     /// Sichere Vorschläge aus dem Hintergrund ohne Prüfen übernehmen (Server 1.5.0); fehlt = aus.
     var autoApply: Bool? = nil
+    /// Eigene Währung für die ungefähre Summe (Server 1.6.0).
+    var homeCurrency: String? = nil
+    /// Staatsangehörigkeit für die Einreise-Prüfung (Server 1.6.0).
+    var nationality: String? = nil
 }
 
 /// Dokumente automatisch übernehmen (1.5.0), Texte wie Profile.tsx.
@@ -371,6 +389,10 @@ enum Invite {
             "2. Die Adresse oben in Safari öffnen und anmelden.",
             "3. Dem Einrichtungsdialog folgen (Zertifikat, Home-Bildschirm, Erinnerungen).",
             "4. Das Passwort unter Einstellungen → Konto ändern.",
+            "",
+            "iPhone-App (statt der Web-App, kann mehr: Sperrbildschirm, Widget, Erinnerungen am Ort):",
+            "Die App gibt es nicht im App Store. Schick mir die Geräte-ID deines iPhones (UDID), ich trage es ein und gebe dir die",
+            "Installationsdatei. In der App dieselbe Adresse, denselben Benutzernamen und dasselbe Passwort eingeben.",
         ].joined(separator: "\n")
     }
 }

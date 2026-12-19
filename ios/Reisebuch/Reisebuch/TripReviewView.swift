@@ -91,7 +91,7 @@ struct TripReviewView: View {
             }
             Section {
                 if let s = r.summary, !s.isEmpty { Text(s) }
-                Text(ReviewLogic.countText(r.findings ?? []) + (r.finishedAt.map { " · Stand \(Fmt.stamp(isoDate($0)))" } ?? ""))
+                Text(ReviewLogic.countText(r.findings ?? []) + (r.auto == true ? " · automatisch" : "") + (r.finishedAt.map { " · Stand \(Fmt.stamp(isoDate($0)))" } ?? ""))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             ForEach(Array(ReviewLogic.sorted(r.findings ?? []).enumerated()), id: \.offset) { _, f in

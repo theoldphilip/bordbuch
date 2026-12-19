@@ -230,6 +230,8 @@ nonisolated struct AIStatus: Codable, Equatable {
     var placeLookup: Bool? = nil
     var research: Bool? = nil
     var review: Bool? = nil
+    /// Einreise-Prüfung mit Websuche (Server 1.6.0).
+    var entryCheck: Bool? = nil
     /// Anbieter in Reihenfolge, z. B. ["Claude", "ChatGPT"].
     var providers: [String]? = nil
     /// Anbieter und Modell, die zuletzt geantwortet haben.

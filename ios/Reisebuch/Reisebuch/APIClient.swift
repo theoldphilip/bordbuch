@@ -212,9 +212,11 @@ nonisolated struct APIClient {
     }
 
     /// Lädt eine Datei hoch (POST /trips/:id/documents?background=1), Body aus einer Datei gestreamt.
-    func uploadDocument(tripId: String, itemId: String? = nil, file: URL, filename: String) async throws -> Upload.Outcome {
+    func uploadDocument(tripId: String, itemId: String? = nil, file: URL, filename: String, receipt: Bool = false) async throws -> Upload.Outcome {
         var path = "/api/trips/\(Self.pathID(tripId))/documents?background=1"
         if let itemId { path += "&itemId=\(Self.pathID(itemId))" }
+        // Kassenbeleg aus dem Reiter Kosten (Server 1.6.0): die KI schlägt eine Ausgabe vor.
+        if receipt { path += "&receipt=1" }
         let (status, data) = try await uploadMultipart(path: path, file: file, filename: filename)
         return Upload.outcome(status: status, response: try? JSONDecoder().decode(UploadResponse.self, from: data))
     }

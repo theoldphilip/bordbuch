@@ -29,6 +29,8 @@ nonisolated struct TripReview: Decodable {
     let error: String?
     let finishedAt: String?
     let model: String?
+    /// Vom Server selbst gestartet, 7 oder 1 Tag vor der Reise (Server 1.6.0).
+    var auto: Bool? = nil
 }
 
 nonisolated struct TripReviewState: Decodable {

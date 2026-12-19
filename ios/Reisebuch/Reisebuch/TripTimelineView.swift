@@ -51,6 +51,7 @@ struct TripTimelineView: View {
     @State private var docToOpen: String?
     @State private var reviewDoc: DocumentsView.ReviewTarget?
     @State private var showTripReview = false
+    @State private var showEntry = false
     @State private var tab: TripTab = .timeline
     @State private var flightLive: [String: FlightLive] = [:]
     @State private var weather: [String: DayWeather] = [:]
@@ -278,6 +279,9 @@ struct TripTimelineView: View {
                 }
             }
             .sheet(isPresented: $showEmergency) { EmergencyView(tripId: trip.id).presentationSizing(.form) }
+            .sheet(isPresented: $showEntry, onDismiss: {
+                Task { if let timeline, !started(timeline), !isArchived { readiness = try? await session.call { try await $0.readiness(tripId: trip.id) } } }
+            }) { EntryCheckView(tripId: trip.id).presentationSizing(.form) }
             .sheet(item: $entrySheet) { s in
                 NavigationStack {
                     ItemDetailView(item: s.entry.item, warnings: timeline.map { openWarningsByItem($0.warnings)[s.entry.itemId] ?? [] } ?? [],
@@ -413,6 +417,7 @@ struct TripTimelineView: View {
                 }
                 Divider()
                 Button("🆘 Notfall") { showEmergency = true }
+                Button("🛂 Einreise") { showEntry = true }
                 if ViewMode.showsInterview(role: role) { Button("💶 Kosten-Interview") { showInterview = true } }
                 Button(reportBusy ? "Rückblick wird erstellt …" : "🖨️ Rückblick (PDF)") { Task { await makeReport() } }
                     .disabled(reportBusy)
@@ -480,6 +485,7 @@ struct TripTimelineView: View {
         switch ReadinessLogic.jump(target, tabs: tabs) {
         case .interview: showInterview = true
         case .review: showTripReview = true
+        case .entry: showEntry = true
         case .tab(let t): tab = t
         }
     }

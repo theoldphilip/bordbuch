@@ -112,6 +112,12 @@ struct CostsTabView: View {
             if let onInterview, !offline {
                 Section { Button("💶 Kosten-Interview: fehlende Preise nacheinander erfassen") { onInterview() } }
             }
+            if ReceiptLogic.shows(canEdit: edit.canEdit, aiEnabled: session.aiStatus?.enabled), !offline {
+                ReceiptSection(tripId: edit.tripId)
+            }
+            if let costs, !offline {
+                HomeCurrencySection(costs: costs) { await load() }
+            }
             if let costs {
                 content(costs)
             } else if errorText == nil {

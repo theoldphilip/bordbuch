@@ -48,6 +48,11 @@ struct DocumentsView: View {
     let openId: String?
     @State private var passItem: PassItem?
     @State private var linking: Attachment?
+    // Suche im Inhalt (1.6.0)
+    @State private var query = ""
+    @State private var searchResult: DocSearchResponse?
+    @State private var searching = false
+    @State private var searchError: String?
 
     init(edit: EditContext, itemTitles: [String: String], itemOrder: [String] = [], initial: [Attachment], openId: String? = nil) {
         self.edit = edit
@@ -66,6 +71,11 @@ struct DocumentsView: View {
             }
             if let message {
                 Section { Label(message, systemImage: "checkmark.circle").foregroundStyle(.secondary) }
+            }
+            if DocSearchLogic.ready(query) {
+                DocSearchResults(result: searchResult, searching: searching, errorText: searchError) { id in
+                    if let a = attachments.first(where: { $0.id == id }) { Task { await open(a) } }
+                }
             }
             if visible.isEmpty {
                 Section { Text("Noch keine Dokumente.").foregroundStyle(.secondary) }
@@ -103,6 +113,14 @@ struct DocumentsView: View {
             }
         }
         .refreshable { await reload() }
+        .searchable(text: $query, prompt: DocSearchLogic.prompt)
+        .task(id: query) {
+            // Kurz warten, bis fertig getippt ist.
+            guard DocSearchLogic.ready(query) else { searchResult = nil; return }
+            try? await Task.sleep(for: .milliseconds(450))
+            if Task.isCancelled { return }
+            await search()
+        }
         .task { await adoptTitleIfNeeded() }
         .task {
             if let openId, let a = attachments.first(where: { $0.id == openId }) { await open(a) }
@@ -224,6 +242,21 @@ struct DocumentsView: View {
             passItem = PassItem(pass: try await WalletLoader.pass(a, session: session))
         } catch {
             errorText = "Wallet: \(SaveError.text(error))"
+        }
+    }
+
+    /// Suche im Inhalt (1.6.0); braucht den Server.
+    private func search() async {
+        searching = true
+        defer { searching = false }
+        do {
+            let q = query
+            let r = try await session.call { try await $0.docSearch(tripId: edit.tripId, query: q) }
+            if q == query { searchResult = r; searchError = nil }
+        } catch is CancellationError {
+            return
+        } catch {
+            searchError = SaveError.text(error)
         }
     }
 

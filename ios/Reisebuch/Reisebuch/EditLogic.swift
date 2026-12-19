@@ -20,7 +20,7 @@ enum ItemKinds {
 
     /// Reihenfolge der Auswahl wie ITEM_TYPES in format.ts.
     static let all = ["flight", "train", "transfer", "stop", "hotel", "parking", "car_rental", "bus", "ferry", "excursion",
-                      "activity", "restaurant", "note"]
+                      "activity", "restaurant", "expense", "note"]
 
     /// Landausflug nur bei Kreuzfahrt, Station nur sonst (wie ItemForm.tsx; mit Kreuzfahrt-Daten gilt die Reise als Kreuzfahrt).
     static func available(tripKind: String?, hasCruises: Bool) -> [String] {

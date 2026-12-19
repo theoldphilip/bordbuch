@@ -436,6 +436,10 @@ struct ReminderSettingsView: View {
                    hint: "Ab 15 Minuten Verspätung und bei jeder Änderung um 15 Minuten. Nur wenn der Admin den Flugstatus eingerichtet hat.")
             toggle("Bereit für die Reise?", n.readiness ?? true, key: "readiness",
                    hint: "7 Tage und 1 Tag vor der Abreise um 9 Uhr, nur wenn noch etwas offen ist (Hinweise, Zahlungen, Vorschläge, Packliste).")
+            if n.autoReview != nil {
+                toggle("Reise automatisch prüfen", n.autoReview ?? true, key: "autoReview",
+                       hint: "7 Tage und 1 Tag vor der Abreise um 8 Uhr prüft die KI die ganze Reise. Eine Mitteilung kommt nur bei neuen Fehlern oder Warnungen. Für Besitzer und Bearbeiter.")
+            }
             // iPad (1.3.0): nur anbieten, wenn Live-Aktivitäten erlaubt sind.
             if DeviceInfo.offersLiveActivity(enabled: LiveActivityController.activitiesEnabled, isPad: DeviceInfo.isPad) {
                 toggle("Sperrbildschirm am Reisetag", n.lockScreen ?? true, key: "lockScreen",

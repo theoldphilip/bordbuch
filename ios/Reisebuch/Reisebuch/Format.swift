@@ -166,6 +166,7 @@ enum Labels {
         case "excursion": return ("🧭", "Landausflug")
         case "activity": return ("🎟️", "Aktivität")
         case "restaurant": return ("🍽️", "Restaurant")
+        case "expense": return ("🧾", "Ausgabe")
         case "note": return ("📝", "Notiz")
         default: return ("•", type)
         }

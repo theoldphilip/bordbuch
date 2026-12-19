@@ -291,3 +291,9 @@ Dokumente und Teilen (`TripTab.menu`) oben im Menü „…“. Test `SettingsLog
 `Attachment.itemIds`/`allItemIds` (Rückfall `itemId`), `LinkItemsSheet` und `DocumentLinks` in `DocumentsView.swift` (Wischen/Kontextmenü „Zuordnen“,
 `PATCH /attachments/:id` mit `itemIds`). Automatisch übernommen: `autoApplied`, Knopf „Rückgängig“ (`POST …/undo-auto`), Schalter `AutoApply` unter
 Konto (nur wenn der Server `autoApply` liefert). Systemstatus: `StatusLogic.ollamaLine`. Tests `LinksMapsTests.swift`.
+
+**Neu in 1.6.0** (Build 26, Server 1.6.0, Philip 19.12.2026 „mach alles“): `CostsExtras.swift` (`ReceiptLogic`/`ReceiptSection`: Beleg scannen oder
+Foto, `uploadDocument(…, receipt: true)` → `?background=1&receipt=1`; `ConvertLogic`/`HomeCurrencySection`: eigene Währung `homeCurrency`, `TripCosts.converted`),
+Eintragsart `expense` („Ausgabe“ 🧾). `EntryCheck.swift` (`EntryLogic`, `EntryCheckView`, `GET/POST /trips/:id/entry`, Sprung `ReadyJump.entry`, Menü
+„🛂 Einreise“; `ReadinessLogic.open` zählt `entry` nicht als offen). `DocSearch.swift` (`DocSearchLogic`, `.searchable` in `DocumentsView`, `GET
+/trips/:id/doc-search`). Schalter `notifications.autoReview`, `TripReview.auto`, Status `copyLine`/`docIndexLine`. Einladung mit iPhone-App. Tests `V16Tests.swift`.
