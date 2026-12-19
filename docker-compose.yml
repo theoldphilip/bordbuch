@@ -1,9 +1,23 @@
 services:
+  # Setzt vor dem Start die Rechte des Sicherungsordners (git legt ihn als root an, der Server läuft als UID 1000).
+  # Scheitert das, startet der Server trotzdem (|| true).
+  sicherung-rechte:
+    image: node:24-alpine
+    pull_policy: missing
+    user: root
+    restart: "no"
+    command: ["sh", "-c", "chown 1000:1000 /backup-extern || true"]
+    volumes:
+      - ./sicherung:/backup-extern
+
   bordbuch:
     build: .
     image: bordbuch:latest
     container_name: bordbuch
     restart: unless-stopped
+    depends_on:
+      sicherung-rechte:
+        condition: service_completed_successfully
     ports:
       - "8080:8080"          # links: Port auf der Synology, frei wählbar
     environment:

@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 19.12.2026, App-Version 1.6.2, Datenbank-Stand 20, 287 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 19.12.2026, App-Version 1.6.3, Datenbank-Stand 20, 287 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -208,7 +208,7 @@ hängt an alle angelegten/aktualisierten Einträge, Löschen eines Eintrags läs
 meta `fx_rates`, Einstellung `homeCurrency`, `converted` in `/costs`), Einreise-Checkliste (`ai/entry.ts`, `routes/entry.ts`, Tabelle `entry_checks`, Einstellung
 `nationality`, Punkte `entry`/`entry_missing` in `/readiness`), automatische Reise-Prüfung (`runAutoReviewTick` in `routes/review.ts`, 08:00, 7/1 Tag vorher, nur
 neue Fehler/Warnungen, `notifications.autoReview`), Suche im Dokumentinhalt (`docsearch.ts`, Tabellen `doc_index`/`doc_chunks`, `OLLAMA_EMBED_MODEL` Standard
-`bge-m3`, Indexieren alle 2 min, `GET /trips/:id/doc-search`), zweite Sicherung (`BACKUP_COPY_DIR`, `copyBackup` in `backup.ts`, Status `backup.copy`; seit 1.6.1 Standard `/backup-extern` = `./sicherung` im Projekt; die Syno legt fehlende Bind-Mount-Ordner nicht an),
+`bge-m3`, Indexieren alle 2 min, `GET /trips/:id/doc-search`), zweite Sicherung (`BACKUP_COPY_DIR`, `copyBackup` in `backup.ts`, Status `backup.copy`; seit 1.6.1 Standard `/backup-extern` = `./sicherung` im Projekt; die Syno legt fehlende Bind-Mount-Ordner nicht an; seit 1.6.3 setzt der Hilfsdienst `sicherung-rechte` in docker-compose.yml vor dem Start chown 1000),
 Einladungstext mit iPhone-App, PDF-Doku auf 1.6.0.
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
