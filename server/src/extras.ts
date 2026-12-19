@@ -4,6 +4,7 @@
  */
 import type { DB } from './db.ts';
 import { computeCosts, PRICED_TYPES } from './costs.ts';
+import { entryPlaces, entryStale, readEntry } from './routes/entry.ts';
 import { loadCruises, loadItems, loadMembers, loadTrip, type Cruise, type Item } from './model.ts';
 import { placeInfo } from './place.ts';
 import type { Info } from './schemas.ts';
@@ -37,7 +38,7 @@ export interface ReadinessPoint {
   target: string;
 }
 
-export function readiness(db: DB, tripId: string, opts: { defaultTz: string; pace?: Pace; today: string; aiReview: boolean }): { start: string | null; daysLeft: number | null; points: ReadinessPoint[] } {
+export function readiness(db: DB, tripId: string, opts: { defaultTz: string; pace?: Pace; today: string; aiReview: boolean; entry?: { nationality: string | null; available: boolean } }): { start: string | null; daysLeft: number | null; points: ReadinessPoint[] } {
   const items = loadItems(db, tripId);
   const cruises = loadCruises(db, tripId);
   const { start } = tripSpan(db, tripId);
@@ -79,6 +80,15 @@ export function readiness(db: DB, tripId: string, opts: { defaultTz: string; pac
     const trip = loadTrip(db, tripId);
     if (!data || data.status !== 'done' || data.basedOn !== trip.updatedAt) {
       add({ code: 'review', level: 'info', title: data ? 'Reise-Prüfung veraltet' : 'Reise noch nicht geprüft', text: 'Die KI sieht die ganze Reise auf Lücken durch.', count: 1, target: 'review' });
+    }
+  }
+  // Entry requirements (1.6.0): the checklist of the person's nationality, or a reminder to make it.
+  if (opts.entry?.nationality && (daysLeft === null || daysLeft >= 0)) {
+    const check = readEntry(db, tripId, opts.entry.nationality);
+    if (check?.status === 'done' && !entryStale(db, tripId, check)) {
+      add({ code: 'entry', level: 'info', title: 'Einreise-Checkliste', text: check.points.map((p) => `${p.country}: ${p.title}`).join(' · ') || (check.summary ?? ''), count: check.points.length, target: 'entry' });
+    } else if (opts.entry.available && entryPlaces(db, tripId).length > 0) {
+      add({ code: 'entry_missing', level: 'info', title: check ? 'Einreise-Prüfung veraltet' : 'Einreise noch nicht geprüft', text: `Pass, Visum und Einreiseregeln für ${opts.entry.nationality} prüfen lassen.`, count: 1, target: 'entry' });
     }
   }
   const order = { error: 0, warning: 1, info: 2 } as const;

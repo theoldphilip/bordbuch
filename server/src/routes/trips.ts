@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Ctx } from '../app.ts';
 import { requireTripRole, requireUser } from '../auth.ts';
 import { computeCosts } from '../costs.ts';
+import { convertCosts, currentFx } from '../fx.ts';
 import { tx } from '../db.ts';
 import { unlinkAttachmentFiles } from '../files.ts';
 import { loadCruises, loadItems, loadMembers, loadTrip, loadTripDetail, touchTrip, tripFromRow } from '../model.ts';
@@ -15,7 +16,7 @@ import { readSettings } from '../settings.ts';
 type P = { Params: { tripId: string } };
 type PM = { Params: { tripId: string; userId: string } };
 
-export function registerTripRoutes(app: FastifyInstance, { db, config, uploadDir }: Ctx) {
+export function registerTripRoutes(app: FastifyInstance, { db, config, uploadDir, fxFetch }: Ctx) {
   /** All trips the user is a member of, with dates derived from contents when not set. */
   app.get('/api/trips', async (req) => {
     const user = requireUser(req);
@@ -107,7 +108,12 @@ export function registerTripRoutes(app: FastifyInstance, { db, config, uploadDir
   app.get<P>('/api/trips/:tripId/costs', async (req) => {
     const user = requireUser(req);
     requireTripRole(db, req.params.tripId, user.id, 'viewer');
-    return computeCosts(loadItems(db, req.params.tripId), loadCruises(db, req.params.tripId));
+    const costs = computeCosts(loadItems(db, req.params.tripId), loadCruises(db, req.params.tripId));
+    // Approximate total in the person's own currency (1.6.0), only when other currencies are in the trip.
+    const { homeCurrency } = readSettings(db, user.id);
+    if (!homeCurrency || !costs.currencies.some((c) => c.currency !== homeCurrency)) return { ...costs, converted: null };
+    const fx = await currentFx(db, fxFetch);
+    return { ...costs, converted: fx ? convertCosts(costs, homeCurrency, fx) : null, ...(fx ? {} : { convertError: 'Kurse der EZB nicht erreichbar.' }) };
   });
 
   app.patch<P>('/api/trips/:tripId', async (req) => {

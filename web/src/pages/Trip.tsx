@@ -1,8 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, Fragment } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type FormEvent, Fragment } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { AiImportDialog } from '../components/AiImportDialog.tsx';
 import { PackingTab } from '../components/PackingTab.tsx';
-import { CopyTripDialog, CostInterview, EmergencyDialog, openReport, ReadinessPanel } from '../components/TripExtras.tsx';
+import { CopyTripDialog, CostInterview, EmergencyDialog, EntryDialog, openReport, ReadinessPanel } from '../components/TripExtras.tsx';
 import { api, errorMessage } from '../api.ts';
 import { useAuth } from '../App.tsx';
 import {
@@ -23,7 +23,7 @@ import {
   tripKindInfo,
   tzLabel,
 } from '../format.ts';
-import type { Attachment, Cruise, CruiseDay, FlightLive, Item, ItemType, Role, Timeline, TimelineEntry, TimelinePhase, TimelineWarning, TripDetail, User, TripKind } from '../types.ts';
+import type { Attachment, Cruise, CruiseDay, FlightLive, Item, ItemType, Role, Timeline, TimelineEntry, TimelinePhase, TimelineWarning, TripDetail, User, TripKind, DocSearchResponse } from '../types.ts';
 
 /** Live flight status by item id, shown in the flight entries of the timeline. */
 const FlightLiveContext = createContext<Record<string, FlightLive>>({});
@@ -60,7 +60,7 @@ export function TripPage() {
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('timeline');
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [extra, setExtra] = useState<null | 'interview' | 'copy' | 'emergency'>(null);
+  const [extra, setExtra] = useState<null | 'interview' | 'copy' | 'emergency' | 'entry'>(null);
   const [queue, setQueue] = useState<string[]>([]);
   const [queueTotal, setQueueTotal] = useState(0);
   const [aiEnabled, setAiEnabled] = useState(false);
@@ -270,6 +270,7 @@ export function TripPage() {
 
       <div className="trip-actions">
         <button className="btn btn-ghost small" onClick={() => setExtra('emergency')}>🆘 Notfall</button>
+        <button className="btn btn-ghost small" onClick={() => setExtra('entry')}>🛂 Einreise</button>
         {isEditor && <button className="btn btn-ghost small" onClick={() => setExtra('interview')}>💶 Kosten-Interview</button>}
         <button className="btn btn-ghost small" onClick={() => openReport(detail.trip.id).catch((e) => setError(errorMessage(e)))}>🖨️ Rückblick</button>
         <button className="btn btn-ghost small" onClick={() => setExtra('copy')}>📋 Als Vorlage</button>
@@ -277,12 +278,14 @@ export function TripPage() {
       {extra === 'interview' && <CostInterview detail={detail} onClose={() => setExtra(null)} onSaved={load} />}
       {extra === 'copy' && <CopyTripDialog detail={detail} onClose={() => setExtra(null)} />}
       {extra === 'emergency' && <EmergencyDialog tripId={detail.trip.id} onClose={() => setExtra(null)} />}
+      {extra === 'entry' && <EntryDialog tripId={detail.trip.id} onClose={() => { setExtra(null); load(); }} />}
       {tab === 'timeline' && (
         <ReadinessPanel
           tripId={detail.trip.id}
           version={detail.trip.updatedAt}
           onGo={(target) => {
             if (target === 'interview') setExtra('interview');
+            else if (target === 'entry') setExtra('entry');
             else if (target === 'review') setDialog({ kind: 'tripreview' });
             else if (target === 'costs' || target === 'docs' || target === 'packing' || target === 'cruise') setTab(target as Tab);
             else setTab('timeline');
@@ -311,7 +314,7 @@ export function TripPage() {
       {tab === 'cruise' && (
         <CruiseTab detail={detail} canEdit={canEdit} aiImport={aiImport} onEditCruise={(cruise) => setDialog({ kind: 'cruise', cruise })} onEditDay={(cruise, day) => setDialog({ kind: 'day', cruise, day })} />
       )}
-      {tab === 'costs' && <CostsTab detail={detail} onOpenItem={(item) => setDialog({ kind: 'item', item })} onOpenCruise={(cruise) => (canEdit ? setDialog({ kind: 'cruise', cruise }) : setTab('cruise'))} />}
+      {tab === 'costs' && <CostsTab detail={detail} canEdit={canEdit} aiEnabled={aiEnabled} onReview={(id) => openReview([id])} onOpenItem={(item) => setDialog({ kind: 'item', item })} onOpenCruise={(cruise) => (canEdit ? setDialog({ kind: 'cruise', cruise }) : setTab('cruise'))} />}
       {tab === 'docs' && <DocsTab detail={detail} canEdit={canEdit} onChanged={load} onReview={(id) => openReview([id])} onReviewMany={openReview} />}
       {tab === 'packing' && <PackingTab detail={detail} canEdit={canEdit} />}
       {tab === 'share' && <ShareTab detail={detail} onChanged={load} />}
@@ -869,6 +872,60 @@ function CruiseTab({ detail, canEdit, aiImport, onEditCruise, onEditDay }: { det
 // ---------------------------------------------------------------------------
 // Documents tab
 // ---------------------------------------------------------------------------
+/**
+ * Search in the content of the documents (1.6.0): words always; with Ollama in the home network also by meaning.
+ * Results open the document.
+ */
+function DocSearch({ tripId, onOpen }: { tripId: string; onOpen: (id: string, name: string) => void }) {
+  const [q, setQ] = useState('');
+  const [result, setResult] = useState<DocSearchResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = async (e?: FormEvent) => {
+    e?.preventDefault();
+    if (q.trim().length < 2) return;
+    setBusy(true);
+    setError(null);
+    try {
+      setResult(await api.get<DocSearchResponse>(`/api/trips/${tripId}/doc-search?q=${encodeURIComponent(q.trim())}`));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card doc-search">
+      <form className="doc-search-form" onSubmit={run}>
+        <input type="search" value={q} onChange={(e) => { setQ(e.target.value); if (!e.target.value) setResult(null); }} placeholder="In Dokumenten suchen, z. B. Frühstück, Buchungsnummer" aria-label="In Dokumenten suchen" />
+        <button className="btn" disabled={busy || q.trim().length < 2}>{busy ? '…' : 'Suchen'}</button>
+      </form>
+      {error && <ErrorBox error={error} />}
+      {result && (
+        <>
+          {result.results.length === 0 ? (
+            <p className="muted small-print">Nichts gefunden.</p>
+          ) : (
+            <ul className="plain-list doc-hits">
+              {result.results.map((h) => (
+                <li key={h.attachmentId}>
+                  <button className="link-like" onClick={() => onOpen(h.attachmentId, h.filename)}>📄 {h.filename}</button>
+                  {h.how !== 'words' && <span className="badge small">{h.how === 'both' ? 'Wort und Sinn' : 'ähnlicher Sinn'}</span>}
+                  <p className="muted small-print">{h.snippet}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="muted small-print">
+            {result.indexed < result.documents ? `${result.indexed} von ${result.documents} Dokumenten durchsuchbar, der Rest folgt in wenigen Minuten. ` : ''}
+            {result.meaning ? 'Suche nach Wörtern und Sinn (Ollama).' : 'Suche nach Wörtern.'}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
 function DocsTab({ detail, canEdit, onChanged, onReview, onReviewMany }: { detail: TripDetail; canEdit: boolean; onChanged: () => void; onReview: (attachmentId: string) => void; onReviewMany: (ids: string[]) => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [itemId, setItemId] = useState('');
@@ -950,6 +1007,7 @@ function DocsTab({ detail, canEdit, onChanged, onReview, onReviewMany }: { detai
 
   return (
     <div className="stack">
+      {detail.attachments.length > 0 && <DocSearch tripId={detail.trip.id} onOpen={open} />}
       {canEdit && (
         <section className="card upload">
           <Field label="Zuordnen zu">

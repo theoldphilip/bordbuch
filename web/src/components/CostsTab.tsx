@@ -1,22 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../api.ts';
 import { costKindInfo, fmtDate, fmtMoney, paymentLabel, todayIso } from '../format.ts';
-import type { CostEntry, Cruise, Item, TripCosts, TripDetail } from '../types.ts';
+import type { Attachment, CostEntry, Cruise, Item, TripCosts, TripDetail, UserSettings } from '../types.ts';
 import { Empty, ErrorBox, Spinner } from './ui.tsx';
 
 interface Props {
   detail: TripDetail;
   onOpenItem: (item: Item) => void;
   onOpenCruise: (cruise: Cruise) => void;
+  /** Receipt photo (1.6.0): only for editors with AI. */
+  canEdit?: boolean;
+  aiEnabled?: boolean;
+  onReview?: (attachmentId: string) => void;
 }
+
+/** Currencies offered for the approximate total; the trip's own currencies come first. */
+const COMMON_CURRENCIES = ['CHF', 'EUR', 'USD', 'GBP', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'HUF', 'JPY', 'CAD', 'AUD'];
 
 /**
  * Cost overview of a trip. The numbers come from the server (GET /api/trips/:id/costs), so web and iOS agree.
  * Currencies are never added up or converted; amounts without currency are listed apart.
  */
-export function CostsTab({ detail, onOpenItem, onOpenCruise }: Props) {
+export function CostsTab({ detail, onOpenItem, onOpenCruise, canEdit, aiEnabled, onReview }: Props) {
   const [costs, setCosts] = useState<TripCosts | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   const tripId = detail.trip.id;
   const version = detail.trip.updatedAt;
 
@@ -29,10 +37,13 @@ export function CostsTab({ detail, onOpenItem, onOpenCruise }: Props) {
     return () => {
       alive = false;
     };
-  }, [tripId, version]);
+  }, [tripId, version, reload]);
 
   if (error) return <ErrorBox error={error} />;
   if (!costs) return <Spinner />;
+
+  const receipt = canEdit && aiEnabled && onReview ? <ReceiptButton tripId={tripId} onReview={onReview} /> : null;
+  const converter = <HomeCurrency costs={costs} onChanged={() => setReload((n) => n + 1)} />;
 
   const open = (source: 'item' | 'cruise', id: string) => {
     if (source === 'cruise') {
@@ -49,6 +60,7 @@ export function CostsTab({ detail, onOpenItem, onOpenCruise }: Props) {
   if (costs.entries.length === 0) {
     return (
       <div className="stack">
+        {receipt}
         <Empty icon="💶" title="Noch keine Preise erfasst">
           <p>Trage bei Einträgen und bei der Kreuzfahrt Kosten und Währung ein, dann erscheint hier die Übersicht je Währung und Art, mit bezahlt und offen.</p>
         </Empty>
@@ -59,6 +71,8 @@ export function CostsTab({ detail, onOpenItem, onOpenCruise }: Props) {
 
   return (
     <div className="stack costs">
+      {receipt}
+      {converter}
       {costs.currencies.map((c) => (
         <section className="card" key={c.currency}>
           <div className="cost-head">
@@ -175,6 +189,86 @@ function MissingPrices({ costs, detail, onOpen }: { costs: TripCosts; detail: Tr
           );
         })}
       </div>
+    </section>
+  );
+}
+
+/**
+ * Photo of a receipt (1.6.0): uploaded with ?receipt=1, the AI proposes one spending entry with amount, currency and date, which is
+ * reviewed like any document before anything is saved.
+ */
+function ReceiptButton({ tripId, onReview }: { tripId: string; onReview: (attachmentId: string) => void }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const send = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const r = await api.post<{ attachment: Attachment }>(`/api/trips/${tripId}/documents?receipt=1`, fd);
+      if (r.attachment.analysisStatus === 'done') onReview(r.attachment.id);
+      else setError(r.attachment.analysisError ?? 'Der Beleg konnte nicht gelesen werden. Er liegt unter Dokumente.');
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+      if (ref.current) ref.current.value = '';
+    }
+  };
+  return (
+    <section className="card receipt">
+      <input ref={ref} type="file" accept="image/*,application/pdf" capture="environment" hidden onChange={(e) => send(e.target.files?.[0])} />
+      <button className="btn btn-primary" onClick={() => ref.current?.click()} disabled={busy}>{busy ? 'Beleg wird gelesen…' : '🧾 Ausgabe per Foto'}</button>
+      <p className="muted small-print">Kassenbeleg fotografieren: Die KI liest Betrag, Währung, Datum und Geschäft. Du prüfst den Vorschlag, bevor er gespeichert wird.</p>
+      {error && <ErrorBox error={error} />}
+    </section>
+  );
+}
+
+/** Approximate total in one currency (ECB rates); the choice is a personal setting. */
+function HomeCurrency({ costs, onChanged }: { costs: TripCosts; onChanged: () => void }) {
+  const [home, setHome] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    api.get<UserSettings>('/api/me/settings').then((s) => setHome(s.homeCurrency ?? null)).catch(() => setHome(null));
+  }, []);
+  if (home === undefined || (costs.currencies.length < 2 && !home)) return null;
+  const choose = async (v: string) => {
+    const next = v || null;
+    setHome(next);
+    await api.patch('/api/me/settings', { homeCurrency: next }).catch(() => {});
+    onChanged();
+  };
+  const options = [...new Set([...costs.currencies.map((c) => c.currency), ...COMMON_CURRENCIES])];
+  const c = costs.converted;
+  return (
+    <section className="card">
+      <div className="cost-head">
+        <h3>Alles zusammen</h3>
+        <select value={home ?? ''} onChange={(e) => choose(e.target.value)} aria-label="Währung für die Summe">
+          <option value="">nicht umrechnen</option>
+          {options.map((o) => <option key={o} value={o}>{o}</option>)}
+        </select>
+      </div>
+      {c ? (
+        <>
+          <p><strong className="cost-total">ca. {fmtMoney(c.total, c.currency)}</strong></p>
+          <div className="cost-split">
+            <span>bezahlt <strong>ca. {fmtMoney(c.paid, c.currency)}</strong></span>
+            <span className={c.open > 0 ? 'cost-open' : ''}>offen <strong>ca. {fmtMoney(c.open, c.currency)}</strong></span>
+          </div>
+          <p className="muted small-print">
+            Umgerechnet mit den Referenzkursen der EZB vom {fmtDate(c.rateDate)}. Der Kurs der Bank oder Karte weicht ab.
+            {c.missing.length > 0 && ` Ohne Kurs und nicht enthalten: ${c.missing.join(', ')}.`}
+          </p>
+        </>
+      ) : home ? (
+        <p className="muted small-print">{costs.convertError ?? `Alle Beträge sind schon in ${home}.`}</p>
+      ) : (
+        <p className="muted small-print">Mehrere Währungen: Wähle eine Währung, dann zeigt die App die ungefähre Summe.</p>
+      )}
     </section>
   );
 }

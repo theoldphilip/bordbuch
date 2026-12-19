@@ -3,6 +3,8 @@
  * own trips as ZIP.
  */
 import type { FastifyInstance } from 'fastify';
+import { readBackupCopy } from '../backup.ts';
+import { indexCounts } from '../docsearch.ts';
 import { z } from 'zod';
 import type { Ctx } from '../app.ts';
 import { requireAdmin, requireUser } from '../auth.ts';
@@ -41,8 +43,15 @@ export function registerOpsRoutes(app: FastifyInstance, { db, config, uploadDir,
         trips: Number((db.prepare('SELECT COUNT(*) AS n FROM trips').get() as { n: number }).n),
         documents: Number((db.prepare('SELECT COUNT(*) AS n FROM attachments').get() as { n: number }).n),
       },
-      backup: { latest: backup ? backup.split('/').at(-1) : null, check: readBackupCheck(db) },
+      backup: {
+        latest: backup ? backup.split('/').at(-1) : null,
+        check: readBackupCheck(db),
+        // Second place (1.6.0): null when BACKUP_COPY_DIR is not set.
+        copy: config.backupCopyDir ? (readBackupCopy(db) ?? { dir: config.backupCopyDir, ok: false, at: null, file: null, uploads: 0, message: 'Noch nicht gelaufen.' }) : null,
+      },
       storage: storage(config.dataDir),
+      // Content search (1.6.0): documents indexed, with meaning (embeddings from Ollama).
+      docIndex: indexCounts(db),
       expiries: expiries(db, config.dataDir, today),
       ai: { active: ai.chain().map((m) => `${PROVIDER_LABEL[m.id]} (${m.extractor.model})`), costThisMonth: usage.total, costComplete: usage.complete, ollama: await ollama() },
       flight: { configured: !!fl.key, used: flightUsage(db).count, limit: fl.monthlyLimit },

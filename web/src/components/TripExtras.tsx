@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, errorMessage } from '../api.ts';
-import type { Info, TripDetail } from '../types.ts';
+import type { EntryResponse, Info, TripDetail, UserSettings } from '../types.ts';
 import { ErrorBox, Field, Modal } from './ui.tsx';
 
 // ---------------------------------------------------------------------------
@@ -20,19 +20,21 @@ export function ReadinessPanel({ tripId, version, onGo }: { tripId: string; vers
   }, [tripId, version]);
   if (!r || r.daysLeft === null || r.daysLeft < 0) return null;
   const serious = r.points.filter((p) => p.level !== 'info').length;
+  // The finished entry checklist is a reminder, not something open.
+  const openCount = r.points.filter((p) => p.code !== 'entry').length;
   const when = r.daysLeft === 0 ? 'heute' : r.daysLeft === 1 ? 'morgen' : `in ${r.daysLeft} Tagen`;
   return (
     <section className={`card readiness${serious ? ' has-open' : ''}`}>
       <button className="readiness-head" onClick={() => setOpen(!open)} aria-expanded={open}>
-        <span>{r.points.length === 0 ? '✅' : serious ? '🧳' : '💡'} <strong>Bereit für die Reise?</strong> Abreise {when}</span>
-        <span className="muted">{r.points.length === 0 ? 'alles erledigt' : `${r.points.length} offen`} {open ? '▴' : '▾'}</span>
+        <span>{openCount === 0 ? '✅' : serious ? '🧳' : '💡'} <strong>Bereit für die Reise?</strong> Abreise {when}</span>
+        <span className="muted">{openCount === 0 ? 'alles erledigt' : `${openCount} offen`} {open ? '▴' : '▾'}</span>
       </button>
       {open && r.points.length > 0 && (
         <ul className="plain-list readiness-list">
           {r.points.map((p) => (
             <li key={p.code} className={`lvl-${p.level}`}>
               <button className="link-like" onClick={() => onGo(p.target)}>
-                <strong>{p.title}{p.count > 1 ? ` (${p.count})` : ''}</strong>
+                <strong>{p.code === 'entry' ? '🛂 ' : ''}{p.title}{p.count > 1 ? ` (${p.count})` : ''}</strong>
               </button>
               {p.text && <small className="muted"> · {p.text}</small>}
             </li>
@@ -285,4 +287,96 @@ export async function openReport(tripId: string): Promise<void> {
   if (win) win.location.href = url;
   else window.location.href = url;
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+// ---------------------------------------------------------------------------
+// Entry requirements (1.6.0)
+// ---------------------------------------------------------------------------
+
+const TOPIC_LABEL: Record<string, string> = { passport: 'Ausweis', visa: 'Visum / Genehmigung', health: 'Gesundheit', customs: 'Zoll', transit: 'Transit', other: 'Sonstiges' };
+
+/**
+ * Checklist of entry requirements for the person's nationality: made by the AI with web search, every point with its source and
+ * marked "bitte prüfen". Asks for the nationality first (stored in the personal settings).
+ */
+export function EntryDialog({ tripId, onClose }: { tripId: string; onClose: () => void }) {
+  const [r, setR] = useState<EntryResponse | null>(null);
+  const [nationality, setNationality] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(() => api.get<EntryResponse>(`/api/trips/${tripId}/entry`).then((x) => {
+    setR(x);
+    if (x.nationality) setNationality(x.nationality);
+    return x;
+  }), [tripId]);
+  useEffect(() => {
+    load().catch((e) => setError(errorMessage(e)));
+  }, [load]);
+  // Poll while the check runs in the background.
+  useEffect(() => {
+    if (r?.check?.status !== 'pending') return;
+    const t = setInterval(() => load().catch(() => {}), 4000);
+    return () => clearInterval(t);
+  }, [r?.check?.status, load]);
+
+  const start = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (nationality.trim() && nationality.trim() !== r?.nationality) await api.patch<UserSettings>('/api/me/settings', { nationality: nationality.trim() });
+      setR(await api.post<EntryResponse>(`/api/trips/${tripId}/entry`, {}));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const c = r?.check;
+  const byCountry = new Map<string, NonNullable<typeof c>['points']>();
+  for (const p of c?.points ?? []) byCountry.set(p.country, [...(byCountry.get(p.country) ?? []), p]);
+  return (
+    <Modal title="🛂 Einreise" onClose={onClose}>
+      {error && <ErrorBox error={error} />}
+      {!r ? (
+        <p className="muted">Lädt…</p>
+      ) : (
+        <div className="stack">
+          <Field label="Staatsangehörigkeit">
+            <input value={nationality} onChange={(e) => setNationality(e.target.value)} placeholder="z. B. Schweiz" maxLength={60} />
+          </Field>
+          {c?.status === 'pending' && <p className="muted">Die KI sucht auf offiziellen Seiten (Außenministerium, Botschaften). Das dauert ein bis zwei Minuten…</p>}
+          {c?.status === 'failed' && <ErrorBox error={c.error ?? 'Die Prüfung ist fehlgeschlagen.'} />}
+          {c?.status === 'done' && (
+            <>
+              {r.stale && <p className="badge warn">Die Orte der Reise haben sich geändert. Bitte neu prüfen.</p>}
+              {c.summary && <p>{c.summary}</p>}
+              {[...byCountry.entries()].map(([country, points]) => (
+                <section key={country}>
+                  <h3>{country}</h3>
+                  <ul className="plain-list">
+                    {points.map((p, i) => (
+                      <li key={i} className="entry-point">
+                        <strong>{p.title}</strong> <span className="badge small">{TOPIC_LABEL[p.topic] ?? p.topic}</span> <span className="badge small warn">bitte prüfen</span>
+                        <p className="small-print">{p.text}</p>
+                        <a className="small-print" href={p.source.url} target="_blank" rel="noreferrer">Quelle: {p.source.title || p.source.url}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+              <p className="muted small-print">Stand {c.finishedAt ? new Date(c.finishedAt).toLocaleDateString('de-CH') : ''}{c.model ? `, ${c.model}` : ''}. Einreiseregeln ändern sich: Vor der Reise auf der verlinkten Seite nachsehen.</p>
+            </>
+          )}
+          {!r.available && <p className="muted small-print">Dafür braucht es eine KI mit Websuche (Claude, ChatGPT oder Gemini, Einstellungen → KI und Dokumente).</p>}
+          <div className="row">
+            <button className="btn btn-primary" onClick={start} disabled={busy || !r.available || c?.status === 'pending' || nationality.trim().length < 2}>
+              {c?.status === 'done' || c?.status === 'failed' ? 'Neu prüfen' : 'Einreise prüfen'}
+            </button>
+            <button className="btn" onClick={onClose}>Schließen</button>
+          </div>
+          <p className="privacy-note">An die KI gehen nur Staatsangehörigkeit, Orte und Daten der Reise, keine Namen und Buchungsnummern.</p>
+        </div>
+      )}
+    </Modal>
+  );
 }

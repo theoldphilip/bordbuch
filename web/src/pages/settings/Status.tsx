@@ -9,7 +9,14 @@ interface Status {
   startedAt: string;
   schema: number;
   counts: { users: number; trips: number; documents: number };
-  backup: { latest: string | null; check: { at: string; file: string; ok: boolean; message: string; size: number } | null };
+  backup: {
+    latest: string | null;
+    check: { at: string; file: string; ok: boolean; message: string; size: number } | null;
+    /** Second copy (server 1.6.0), null without BACKUP_COPY_DIR. */
+    copy?: { dir: string; ok: boolean; at: string | null; file: string | null; uploads: number; message: string } | null;
+  };
+  /** Content search (server 1.6.0). */
+  docIndex?: { documents: number; indexed: number; withMeaning: number };
   storage: { database: number; uploads: { files: number; bytes: number }; backups: { files: number; bytes: number }; diskFree: number | null; diskTotal: number | null };
   expiries: Expiry[];
   ai: { active: string[]; costThisMonth: number; costComplete: boolean; ollama?: { url: string; model: string; reachable: boolean; version: string | null; installed: boolean; loaded: string[]; error: string | null } | null };
@@ -85,6 +92,13 @@ export function StatusAdmin() {
           <li>Datenbank {mb(s.storage.database)}, Dokumente {s.storage.uploads.files} ({mb(s.storage.uploads.bytes)}), Backups {s.storage.backups.files} ({mb(s.storage.backups.bytes)})</li>
           {s.storage.diskFree !== null && <li className={lowDisk ? 'text-error' : ''}>{lowDisk ? '⚠️ ' : ''}Freier Speicher: {mb(s.storage.diskFree)} von {mb(s.storage.diskTotal ?? 0)}</li>}
           <li>Letztes Backup: {s.backup.latest ?? 'noch keins'}</li>
+          {s.backup.copy ? (
+            <li className={s.backup.copy.ok ? '' : 'text-error'}>
+              {s.backup.copy.ok ? '✓' : '⚠️'} Zweite Sicherung in {s.backup.copy.dir}: {s.backup.copy.ok ? `${s.backup.copy.file}, ${s.backup.copy.uploads} Dokumente${s.backup.copy.at ? `, ${when(s.backup.copy.at)}` : ''}` : s.backup.copy.message}
+            </li>
+          ) : s.backup.copy === null ? (
+            <li className="muted">Keine zweite Sicherung eingerichtet (BACKUP_COPY_DIR).</li>
+          ) : null}
           {s.backup.check && (
             <li className={s.backup.check.ok ? '' : 'text-error'}>
               {s.backup.check.ok ? '✓' : '⚠️'} Prüfung {when(s.backup.check.at)} ({s.backup.check.file}): {s.backup.check.message}
@@ -98,6 +112,9 @@ export function StatusAdmin() {
         <h3>Dienste</h3>
         <ul className="plain-list">
           <li>KI: {s.ai.active.length ? s.ai.active.join(' → ') : 'aus'} · diesen Monat ca. {s.ai.costThisMonth.toFixed(2).replace('.', ',')} ${s.ai.costComplete ? '' : ' (ohne Anbieter ohne Preis)'}</li>
+          {s.docIndex && (
+            <li>Suche im Inhalt: {s.docIndex.indexed} von {s.docIndex.documents} Dokumenten durchsuchbar{s.docIndex.withMeaning ? `, ${s.docIndex.withMeaning} auch nach Sinn (Ollama)` : ''}</li>
+          )}
           {s.ai.ollama && (
             <li className={!s.ai.ollama.reachable || !s.ai.ollama.installed ? 'text-error' : ''}>
               Ollama ({s.ai.ollama.url}):{' '}

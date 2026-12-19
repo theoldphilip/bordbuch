@@ -138,7 +138,7 @@ export function TripReviewDialog({ detail, canEdit, onClose, onOpenItem, onOpenD
             {review.summary && <p>{review.summary}</p>}
             <p className="small-print muted">
               {review.findings.length === 0 ? 'Keine Auffälligkeiten.' : `${counts[0]} Fehler · ${counts[1]} ${counts[1] === 1 ? 'Warnung' : 'Warnungen'} · ${counts[2]} ${counts[2] === 1 ? 'Hinweis' : 'Hinweise'}`}
-              {review.finishedAt && ` · Stand ${new Date(review.finishedAt).toLocaleString('de-CH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
+              {review.auto ? ' · automatisch' : ''}{review.finishedAt && ` · Stand ${new Date(review.finishedAt).toLocaleString('de-CH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
             </p>
             {review.findings.length > 0 && <ul className="review-list">{review.findings.map(renderFinding)}</ul>}
             <p className="small-print muted">KI-Einschätzung auf Basis der erfassten Daten. Bitte selbst gegenprüfen, bevor du etwas änderst{review.model ? ` (${review.model})` : ''}.</p>

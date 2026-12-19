@@ -21,6 +21,7 @@ import { applyAnalysis, applyInput, autoMessage, groupMembers as membersOf, tryA
 import { attachmentsWithItems, loadCruises, loadItems, loadTrip } from '../model.ts';
 import { HttpError, newId, nowIso } from '../util.ts';
 import { receiveUpload } from './attachments.ts';
+import { forgetIndex } from '../docsearch.ts';
 import { deliverToUser } from '../push.ts';
 import { readSettings } from '../settings.ts';
 
@@ -69,9 +70,10 @@ export function registerDocumentRoutes(app: FastifyInstance, ctx: Ctx) {
   const setStatus = (id: string, status: string | null, error: string | null = null) =>
     db.prepare('UPDATE attachments SET analysis_status = ?, analysis_error = ? WHERE id = ?').run(status, error, id);
 
-  function contextFor(tripId: string): ExtractionContext {
+  function contextFor(tripId: string, purpose: string | null = null): ExtractionContext {
     const trip = loadTrip(db, tripId);
     return {
+      ...(purpose === 'receipt' ? { receipt: true } : {}),
       today: new Date().toISOString().slice(0, 10),
       defaultTz: config.defaultTz,
       tripTitle: trip.title,
@@ -96,13 +98,14 @@ export function registerDocumentRoutes(app: FastifyInstance, ctx: Ctx) {
     try {
       const rows = [row, ...groupMembers(id, row.trip_id)];
       const files = rows.map((r) => ({ data: fs.readFileSync(path.join(uploadDir, r.stored_name)), mime: r.mime as string, filename: r.filename as string }));
-      const context = contextFor(row.trip_id);
+      const context = contextFor(row.trip_id, row.purpose ?? null);
       const result = await extractor.extract({ files, context });
       const normalized = normalizeExtraction(result, context, extractor.model);
       db.prepare("UPDATE attachments SET analysis = ?, analysis_status = 'done', analysis_error = NULL WHERE id = ?").run(
         JSON.stringify(normalized),
         id,
       );
+      forgetIndex(db, id); // the content search picks up what the analysis read
     } catch (err) {
       app.log.warn({ err }, 'Dokument-Analyse fehlgeschlagen');
       setStatus(id, 'failed', describeAiError(err));
@@ -146,13 +149,13 @@ export function registerDocumentRoutes(app: FastifyInstance, ctx: Ctx) {
   // ----- status & key check -----
   app.get('/api/ai/status', async () => {
     const extractor = ai.current();
-    return { enabled: !!extractor, model: extractor?.model ?? null, providers: ai.chain().map((m) => PROVIDER_LABEL[m.id]), research: typeof extractor?.research === 'function', review: typeof extractor?.review === 'function', placeLookup: typeof extractor?.lookupPlace === 'function'  };
+    return { enabled: !!extractor, model: extractor?.model ?? null, providers: ai.chain().map((m) => PROVIDER_LABEL[m.id]), research: typeof extractor?.research === 'function', review: typeof extractor?.review === 'function', placeLookup: typeof extractor?.lookupPlace === 'function', entryCheck: typeof extractor?.entryCheck === 'function' };
   });
 
   // POST /api/ai/check is in aiConfig.ts (checks every provider).
 
   // ----- upload + analyse -----
-  app.post<{ Params: { tripId: string }; Querystring: { itemId?: string; background?: string } }>('/api/trips/:tripId/documents', async (req, reply) => {
+  app.post<{ Params: { tripId: string }; Querystring: { itemId?: string; background?: string; receipt?: string } }>('/api/trips/:tripId/documents', async (req, reply) => {
     const user = requireUser(req);
     const { tripId } = req.params;
     requireTripRole(db, tripId, user.id, 'editor');
@@ -161,6 +164,8 @@ export function registerDocumentRoutes(app: FastifyInstance, ctx: Ctx) {
       throw new HttpError(400, 'Eintrag gehört nicht zu dieser Reise');
     }
     const id = await receiveUpload(ctx, req, tripId, user.id, itemId);
+    // ?receipt=1: photo of a receipt from the cost tab (1.6.0); the analysis proposes one spending entry.
+    if (req.query.receipt === '1') db.prepare("UPDATE attachments SET purpose = 'receipt' WHERE id = ?").run(id);
     const extractor = ai.current();
     const row = attachmentRow(id);
     const analyzable = classifyFile(row.mime, row.filename) !== null;

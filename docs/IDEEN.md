@@ -33,11 +33,12 @@ Sammlung nach Server 0.14.0 und iPhone-App 0.9.0. Nichts davon ist bestellt. Auf
 - **Packliste** (M): Reiter je Reise mit Checkliste für alle Mitglieder. Vorlagen je Reiseart (Kreuzfahrt mit Abendgarderobe,
   Städtetrip …), auf Wunsch KI-Vorschlag nach Ziel, Dauer und Wetter. Haken in der App, auch offline (wird später abgeglichen).
 - **Einreise-Checkliste** (M): Die KI listet für Ziel und Staatsangehörigkeit nötige Dokumente (Pass, ESTA, eTA, Visum, Impfungen) mit
-  Quelle, als „bitte prüfen“. Dazu Ablaufdaten von Pässen je Person mit Erinnerung, wenn er für eine Reise zu knapp gültig ist.
+  Quelle, als „bitte prüfen“. **Erledigt in 1.6.0** (Knopf „🛂 Einreise“, Punkt in „Bereit für die Reise?“). Offen: Ablaufdaten von Pässen je Person
+  mit Erinnerung, wenn er für eine Reise zu knapp gültig ist.
 - ~~**Kosten pro Person**~~ (Philip 19.12.2026: brauchen wir nicht) (M): Ausgaben auf Mitreisende aufteilen, wer hat was bezahlt, wer schuldet wem. Optional Umrechnung in eine
-  Heimatwährung mit Tageskursen der EZB (kostenlos), immer als „ca.“ gekennzeichnet.
+  Heimatwährung mit Tageskursen der EZB (kostenlos), immer als „ca.“ gekennzeichnet. **Die Umrechnung allein ist erledigt in 1.6.0** (Kosten → „Alles zusammen“).
 - **Nächtliche Reise-Prüfung** (S, Server): 7 Tage und 1 Tag vor Abreise prüft die KI die Reise automatisch und schickt nur bei neuen
-  Problemen eine Mitteilung.
+  Problemen eine Mitteilung. **Erledigt in 1.6.0** (08:00, Schalter unter Erinnerungen).
 - **Reise kopieren** (S): Eine Reise als Vorlage für die nächste (gleiche Anreise, gleicher Parkplatz).
 
 ## Dokumente und Eingang
@@ -48,19 +49,24 @@ Sammlung nach Server 0.14.0 und iPhone-App 0.9.0. Nichts davon ist bestellt. Auf
 - **„Automatisch übernehmen, wenn sicher“** (S, **erledigt in 1.5.0**): Vorschläge mit hoher Sicherheit und ohne Probleme ohne Prüfbildschirm übernehmen, mit
   Rückgängig (offener Wunsch).
 
+- **Ausgaben unterwegs per Foto** (M): Kassenbeleg fotografieren, die KI legt eine Ausgabe mit Betrag und Währung an. **Erledigt in 1.6.0**
+  (Kosten → „🧾 Ausgabe per Foto“, Eintragstyp „Ausgabe“, mit Ollama über `qwen3-vl:8b`).
+- **Suche im Dokumentinhalt** (M): Volltext und, mit Ollama, Suche nach Sinn (`bge-m3`). **Erledigt in 1.6.0** (Dokumente → Suchfeld).
+
 ## Familie und Teilen
 
 - **Kalender-Abo** (S, Server): Je Person eine geheime ICS-Adresse; iPhone-Kalender zeigt alle Termine der Reisen (nur im Heimnetz/VPN
   erreichbar, aktualisiert sich selbst).
-- **Einladung für die iPhone-App** (S): Der Einladungstext erklärt heute nur die Web-App; eine Variante für Familienmitglieder mit der App.
+- **Einladung für die iPhone-App** (S): Der Einladungstext erklärt heute nur die Web-App; eine Variante für Familienmitglieder mit der App. **Erledigt in 1.6.0.**
 - ~~**Reisetagebuch**~~ (Philip 19.12.2026: brauchen wir nicht) (M): Pro Tag Notiz und Fotos, am Ende ein PDF-Reisebericht zum Teilen (Generator gibt es schon).
 
 ## Betrieb und Sicherheit
 
 - **KI-Kosten** (S): Tokens und geschätzte Kosten je Anbieter und Monat in „KI und Dokumente“, Warnung ab einem eigenen Limit.
 - **Update-Skript** (S, Philip): Korrigierte Zeile, damit ein gescheitertes `git pull` nicht mehr „App antwortet nicht“ meldet (liegt bereit).
-- **Doku-PDF** (S): „Bedienung und Betrieb“ auf den Stand mit iPhone-App, Push, Teilen, KI-Anbietern bringen.
-- **Externe Sicherung** (S): Tägliche Kopie der Datenbank zusätzlich auf ein anderes Ziel (Hyper Backup oder USB), Prüfung im Status.
+- **Doku-PDF** (S): „Bedienung und Betrieb“ auf den Stand mit iPhone-App, Push, Teilen, KI-Anbietern bringen. **Erledigt in 1.6.0.**
+- **Externe Sicherung** (S): Tägliche Kopie der Datenbank zusätzlich auf ein anderes Ziel (Hyper Backup oder USB), Prüfung im Status. **Erledigt in 1.6.0**
+  (`BACKUP_COPY_DIR`, auch die Dokumente; Philip muss den Ordner noch einbinden).
 - **Export** (S): Eine Reise als JSON und PDF herunterladen, z. B. als Notfallkopie offline auf dem iPhone.
 - **Notfall-Seite** (S, App): Offline eine Seite mit Notrufnummern, Versicherung, Kartensperre, Botschaft je Reiseland. Keine Ausweiskopien
   ohne ausdrücklichen Wunsch (sensibel).

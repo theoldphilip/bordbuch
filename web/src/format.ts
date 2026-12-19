@@ -80,6 +80,7 @@ export const ITEM_TYPES: { type: ItemType; label: string; icon: string }[] = [
   { type: 'excursion', label: 'Landausflug', icon: '🧭' },
   { type: 'activity', label: 'Aktivität', icon: '🎟️' },
   { type: 'restaurant', label: 'Restaurant', icon: '🍽️' },
+  { type: 'expense', label: 'Ausgabe', icon: '🧾' },
   { type: 'note', label: 'Notiz', icon: '📝' },
 ];
 export const TRIP_KINDS: { kind: TripKind; label: string; icon: string; hint: string }[] = [

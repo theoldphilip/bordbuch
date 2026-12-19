@@ -191,6 +191,13 @@ export function NotificationSettings() {
             <small className="muted">7 Tage und 1 Tag vor der Abreise um 9 Uhr, nur wenn noch etwas offen ist (Hinweise, Zahlungen, Vorschläge, Packliste).</small>
           </div>
           <div className="notify-rule">
+            <label className="check">
+              <input type="checkbox" checked={n.autoReview ?? true} onChange={(e) => patch({ autoReview: e.target.checked })} />
+              Reise automatisch prüfen
+            </label>
+            <small className="muted">7 Tage und 1 Tag vor der Abreise um 8 Uhr prüft die KI die ganze Reise. Eine Mitteilung kommt nur bei neuen Fehlern oder Warnungen. Für Besitzer und Bearbeiter.</small>
+          </div>
+          <div className="notify-rule">
             <span className="field-label">Abflug</span>
             <select value={n.flightLead} onChange={(e) => patch({ flightLead: Number(e.target.value) })} aria-label="Vorlauf Abflug">
               {[...new Set([...LEADS, n.flightLead])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{m >= 60 && m % 60 === 0 ? `${m / 60} h` : `${m} min`} vorher</option>)}

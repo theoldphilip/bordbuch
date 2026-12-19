@@ -31,6 +31,8 @@ export const ITEM_TYPES = [
   'restaurant',
   'stop',
   'note',
+  /** Spending on the way (receipt photo, 1.6.0). */
+  'expense',
 ] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 export const TRANSPORT_TYPES: readonly ItemType[] = ['flight', 'train', 'bus', 'ferry', 'transfer'];
@@ -98,11 +100,13 @@ export const notificationInput = z.object({
   lockScreen: z.boolean().default(true),
   /** "Ready for the trip?": 7 days and 1 day before, when something is still open. */
   readiness: z.boolean().default(true),
+  /** Automatic AI review 7 days and 1 day before (1.6.0): notify only about new errors and warnings. */
+  autoReview: z.boolean().default(true),
 });
 export const userSettingsInput = z.object({
   pace: paceInput.default({ enabled: false, factor: 1.5, extraMinutes: 0 }),
   notifications: notificationInput.default({
-    enabled: false, boarding: true, boardingLead: 60, excursion: true, excursionLead: 45, transport: true, transportLead: 90, flightLead: 180, infoChange: true, checkin: true, flightStatus: true, lockScreen: true, readiness: true,
+    enabled: false, boarding: true, boardingLead: 60, excursion: true, excursionLead: 45, transport: true, transportLead: 90, flightLead: 180, infoChange: true, checkin: true, flightStatus: true, lockScreen: true, readiness: true, autoReview: true,
   }),
   /** Own mail addresses: booking mails from these senders to the Reisebuch mailbox are read for this person. */
   mailAddresses: z.array(z.string().trim().toLowerCase().email('Keine gültige Mail-Adresse').max(200)).max(5).default([]),
@@ -110,6 +114,10 @@ export const userSettingsInput = z.object({
   autoArchive: z.boolean().default(true),
   /** Proposals from documents read in the background (share sheet, booking mail) are applied without review when safe (1.5.0). */
   autoApply: z.boolean().default(false),
+  /** Currency for the approximate total in the cost overview (ECB rates, 1.6.0). null = no conversion. */
+  homeCurrency: z.string().trim().toUpperCase().regex(/^[A-Z]{3}$/, 'Währung als Code mit drei Buchstaben (z. B. CHF)').nullable().default(null),
+  /** Nationality for the entry requirements check (1.6.0), free text like "Schweiz". */
+  nationality: z.string().trim().min(2).max(60).nullable().default(null),
 });
 export type UserSettings = z.infer<typeof userSettingsInput>;
 

@@ -42,6 +42,8 @@ export interface ReviewData {
   model?: string;
   /** trips.updated_at at the time of the run; the review is outdated once the trip changed. */
   basedOn: string;
+  /** Started by the automatic review before the trip (1.6.0). */
+  auto?: boolean;
 }
 
 export interface ReviewInput {

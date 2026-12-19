@@ -12,6 +12,7 @@ import { analysisOutline, cleanResearch, researchSchema } from './research.ts';
 import { reviewSchema } from './review.ts';
 import { cleanPlaceFindings, describeForLookup, PLACE_PROMPT, PLACE_STRUCTURE_PROMPT, placeSchema } from './placeLookup.ts';
 import { PACKING_PROMPT, packingPrompt, packingSchema } from './packing.ts';
+import { cleanEntry, ENTRY_NOTHING, ENTRY_PROMPT, ENTRY_STRUCTURE_PROMPT, entryPrompt, entrySchema } from './entry.ts';
 import { ExtractionError, type Extractor, type InputFile, type ResearchSource } from './types.ts';
 
 export type Part =
@@ -134,6 +135,14 @@ export function createGenericExtractor(p: Primitives): Extractor {
         maxTokens: 4000,
       });
       return { ...base, ...cleanPlaceFindings(out, input.fields, s.sources) };
+    },
+
+    async entryCheck(input) {
+      const s = await p.search({ system: ENTRY_PROMPT, prompt: entryPrompt(input), maxSearches: 8, readPages: true, maxTokens: 6000 });
+      const base = { searches: s.searches, queries: s.queries.slice(0, 12) };
+      if (!s.notes || s.sources.length === 0) return { ...base, summary: ENTRY_NOTHING, points: [] };
+      const out = await p.structured({ system: ENTRY_STRUCTURE_PROMPT, parts: [{ type: 'text', text: `Notizen:\n${s.notes}` }], schema: entrySchema, name: 'einreise', maxTokens: 6000 });
+      return { ...base, ...cleanEntry(out, s.sources) };
     },
 
     packing: (input) => p.structured({ system: PACKING_PROMPT, parts: [{ type: 'text', text: packingPrompt(input) }], schema: packingSchema, name: 'packliste', maxTokens: 4000 }),

@@ -102,6 +102,8 @@ export interface Attachment {
   analysisError: string | null;
   /** Set when the proposals were applied automatically (1.5.0) and can still be undone. */
   autoApplied: { at: string; itemCount: number } | null;
+  /** 'receipt' for a receipt photo from the cost tab (1.6.0), else null. */
+  purpose: 'receipt' | null;
 }
 
 export interface TripDetail {
@@ -192,6 +194,7 @@ export const attachmentFromRow = (r: Row, itemIds?: string[]): Attachment => ({
   analysisStatus: r.analysis_status ?? null,
   analysisError: r.analysis_error ?? null,
   autoApplied: autoInfo(r),
+  purpose: r.purpose === 'receipt' ? 'receipt' : null,
 });
 
 const autoInfo = (r: Row): Attachment['autoApplied'] => {

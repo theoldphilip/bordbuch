@@ -33,6 +33,9 @@ HTTP-Status (400 Validierung, 401 nicht angemeldet, 403 keine Berechtigung, 404,
 | GET | `/me/settings` | `{pace: {enabled, factor, extraMinutes}}` des angemeldeten Benutzers |
 | PATCH | `/me/settings` | Teil-Update, z. B. `{pace: {enabled: true, factor: 1.5}}`. `factor` 1 bis 4, `extraMinutes` 0 bis 120 |
 
+Seit 1.6.0 außerdem: `homeCurrency` (eigene Währung für die ungefähre Kostensumme, `null` = aus), `nationality` (Staatsangehörigkeit für die
+Einreise-Prüfung, Freitext, `null`), `notifications.autoReview` (automatische KI-Prüfung 7 Tage und 1 Tag vorher, Standard `true`).
+
 `pace` (persönlicher Zeitbedarf): Jede empfohlene Mindestzeit des Puffer-Checks wird mit `factor` multipliziert, um `extraMinutes` verlängert und auf 5 Minuten aufgerundet. Die Einstellung gilt pro Benutzer; die Timeline des jeweiligen Aufrufers enthält `pace` (oder `null`).
 
 ### HTTPS-Zertifikat für das iPhone
@@ -282,6 +285,34 @@ Nur lesend: die KI sieht alle Einträge und Kreuzfahrt-Tage zusammen und meldet 
 
 `findings[]`: `{severity: error/warning/hint, title, text, itemIds[], dayIds[], suggestion}`. `/ai/status` meldet zusätzlich `review: true/false`.
 
+**Automatisch (seit 1.6.0):** 7 Tage und 1 Tag vor dem ersten Reisetag um 08:00 (`DEFAULT_TZ`) startet der Server die Prüfung selbst, wenn eine KI
+mit Prüffunktion eingerichtet ist (einmal je Stufe, nicht wenn alle Mitglieder die Reise archiviert haben). Das Ergebnis trägt `auto: true`.
+Besitzer und Bearbeiter mit `notifications.enabled` und `notifications.autoReview` bekommen eine Mitteilung nur bei **neuen** Fehlern und
+Warnungen gegenüber der letzten fertigen Prüfung (gleich = gleiche Stufe und gleicher Titel, ohne Groß/Klein und Satzzeichen).
+
+### Einreise-Checkliste (seit 1.6.0)
+
+| Methode | Pfad | Rolle | Beschreibung |
+|---|---|---|---|
+| GET | `/trips/:id/entry?nationality=` | viewer | `{nationality, check, stale, available}`. Ohne Parameter die Staatsangehörigkeit aus `/me/settings`. `check` = `null` oder `{status: pending\|done\|failed, nationality, startedAt, finishedAt?, error?, summary?, points, model?}`; `stale`: Orte der Reise haben sich seither geändert; `available`: eine KI mit Websuche ist eingerichtet |
+| POST | `/trips/:id/entry` | viewer | Startet die Prüfung im Hintergrund (202, Body optional `{nationality}`), danach `GET` abfragen. 400 ohne Staatsangehörigkeit oder ohne Orte, 409 ohne passende KI oder wenn sie schon läuft |
+
+`points`: `[{country, topic: passport|visa|health|customs|transit|other, title, text, source: {title, url}}]`. Nur Punkte mit einer Quelle, die in
+der Websuche wirklich vorkam (offizielle Seiten). An die KI gehen nur Staatsangehörigkeit, Zeitraum, Orte (Häfen, Stationen, Hotels, Von/Nach von
+Flügen und Zügen) und die Reiseart. „Bereit für die Reise?“ (`/readiness`) zeigt den Punkt `entry` (Checkliste, `level: info`) oder `entry_missing`
+(noch nicht geprüft oder veraltet), beide mit `target: "entry"`. `/ai/status` meldet `entryCheck`. Ollama kann nicht suchen, die Kette springt weiter.
+
+### Suche im Dokumentinhalt (seit 1.6.0)
+
+| Methode | Pfad | Rolle | Beschreibung |
+|---|---|---|---|
+| GET | `/trips/:id/doc-search?q=` | viewer | `{documents, indexed, meaning, results: [{attachmentId, filename, snippet, score, how: words\|meaning\|both}]}`, beste Stelle je Dokument, höchstens 20 |
+
+Der Server zerlegt jedes Dokument einmal in Textstücke (PDF-Text, Mail, Textdateien und was die Analyse gelesen hat, also auch Fotos über ihren
+Inhalt). Mit Ollama im Heimnetz bekommt jedes Stück eine Einbettung (`OLLAMA_EMBED_MODEL`, Standard `bge-m3`); dann findet die Suche auch nach Sinn
+(`meaning: true`). Ohne Ollama oder wenn es nicht antwortet: Suche nach Wörtern (alle Wörter der Anfrage müssen vorkommen). Indexiert wird alle
+2 Minuten, einige Dokumente je Runde; `indexed` < `documents` heißt: der Rest folgt.
+
 ### Stationen
 
 Eine Station ist ein Eintrag vom Typ `stop`: `title` ist der Ort, `startLocal` die Ankunft, `endLocal` die Abreise, `startTz` die Zeitzone, `details.country` das Land. Sie erscheint in der Zeitleiste mit Ankunft und Abreise und wird wie Hotels als mehrtägiger Eintrag behandelt.
@@ -425,7 +456,7 @@ Bei 80 % und 100 % des Monatsbudgets bekommen Admins je einmal eine Mitteilung (
 
 | Methode | Pfad | Rolle | Beschreibung |
 |---|---|---|---|
-| GET | `/admin/status` | Admin | `{version, builtAt, startedAt, schema, counts, backup: {latest, check}, storage: {database, uploads, backups, diskFree, diskTotal}, expiries: [{kind: certificate\|appProfile, label, date, daysLeft, action}], ai: {active[], costThisMonth, costComplete, ollama: null | {url, model, reachable, version, installed, loaded[], error}}, flight: {configured, used, limit}, mail: {configured, lastPoll, lastError}, push: {apns, webDevices, appDevices}, problems: [{at, level, message}]}` |
+| GET | `/admin/status` | Admin | `{version, builtAt, startedAt, schema, counts, backup: {latest, check, copy: null | {dir, ok, at, file, uploads, message}}, storage: {database, uploads, backups, diskFree, diskTotal}, docIndex: {documents, indexed, withMeaning}, expiries: [{kind: certificate\|appProfile, label, date, daysLeft, action}], ai: {active[], costThisMonth, costComplete, ollama: null | {url, model, reachable, version, installed, loaded[], error}}, flight: {configured, used, limit}, mail: {configured, lastPoll, lastError}, push: {apns, webDevices, appDevices}, problems: [{at, level, message}]}` |
 | POST | `/admin/backup/check` | Admin | Neuestes Backup jetzt prüfen (sonst einmal täglich): `{at, file, ok, message, trips, size}` |
 | PUT | `/admin/expiries` | Admin | `{appProfile: "JJJJ-MM-TT" \| null}` Ablauf der App-Signatur (Standard 2027-11-01); das Zertifikat liest der Server selbst |
 | GET | `/export` | – | Alle eigenen Reisen (mit Archiv) als ZIP: je Reise `reise.json`, `rueckblick.html`, `dokumente/…`; dazu `reisen.json` und `LIESMICH.txt` |
@@ -494,5 +525,14 @@ einen eingetragenen Preis und einen eingetragenen Zahlungsstand ändert es nie.
 `CostEntry`: `{id, source: item|cruise, kind, title, date, cost, currency, paymentStatus, paid, open, dueDate}`. `kind` ist der Eintragstyp oder
 `cruise`. Währungen werden nie zusammengezählt oder umgerechnet; die größte Summe steht zuerst. Beträge ohne Währung stehen nur in
 `withoutCurrency`. `missingPrice` nennt gebuchte Leistungen ohne Preis (Kreuzfahrt, Flug, Zug, Bus, Fähre, Transfer, Mietwagen, Parkplatz,
-Übernachtung, Landausflug), nicht Aktivitäten, Restaurants, Stationen und Notizen. `due` enthält offene Beträge mit Fälligkeit, früheste zuerst.
+Übernachtung, Landausflug), nicht Aktivitäten, Restaurants, Ausgaben, Stationen und Notizen. `due` enthält offene Beträge mit Fälligkeit, früheste zuerst.
+
+**Umrechnung (seit 1.6.0):** Hat der Aufrufer in `/me/settings` eine eigene Währung `homeCurrency` (3 Buchstaben, Standard `null`) und kommen in der
+Reise andere Währungen vor, enthält die Antwort `converted: {currency, total, paid, open, rateDate, missing}`: ungefähre Summe aller Währungen mit den
+Referenzkursen der EZB (täglich, im Server zwischengespeichert, höchstens alle 12 h neu geladen). `missing` nennt Währungen ohne EZB-Kurs (nicht
+enthalten). Sonst `converted: null`; sind die Kurse nie erreichbar gewesen, zusätzlich `convertError`. Gespeicherte Beträge ändern sich nie.
+
+**Ausgabe per Foto (seit 1.6.0):** Eintragstyp `expense` („Ausgabe“). `POST /trips/:id/documents?receipt=1` (sonst wie unten) markiert das Dokument
+als Beleg (`purpose: "receipt"` am Dokument); die KI schlägt genau einen Eintrag vor (`expense` oder `restaurant`, Betrag, Währung, Datum, Geschäft,
+`paymentStatus: paid`). Gespeichert wird erst mit „Übernehmen“ wie bei jedem Dokument.
 

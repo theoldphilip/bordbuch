@@ -110,7 +110,8 @@ export type ItemType =
   | 'excursion'
   | 'restaurant'
   | 'stop'
-  | 'note';
+  | 'note'
+  | 'expense';
 
 export interface Item extends Money {
   id: string;
@@ -146,6 +147,8 @@ export interface Attachment {
   itemIds?: string[];
   /** Proposals applied automatically, can still be undone (server 1.5.0). */
   autoApplied?: { at: string; itemCount: number } | null;
+  /** 'receipt' for a receipt photo from the cost tab (server 1.6.0). */
+  purpose?: 'receipt' | null;
 }
 
 export interface TripDetail {
@@ -403,6 +406,9 @@ export interface TripCosts {
   missingPrice: { kind: CostKind; count: number; entryIds: string[] }[];
   due: CostEntry[];
   entries: CostEntry[];
+  /** Approximate total in the person's own currency (ECB rates, server 1.6.0); null without own currency or other currencies. */
+  converted?: { currency: string; total: number; paid: number; open: number; rateDate: string; missing: string[] } | null;
+  convertError?: string;
 }
 
 export interface Pace {
@@ -426,6 +432,8 @@ export interface NotificationPrefs {
   flightStatus: boolean;
   lockScreen: boolean;
   readiness: boolean;
+  /** Automatic AI review 7 days and 1 day before (server 1.6.0). */
+  autoReview?: boolean;
 }
 
 export interface UserSettings {
@@ -436,6 +444,50 @@ export interface UserSettings {
   autoArchive?: boolean;
   /** Safe proposals from the background (share sheet, booking mail) are applied without review (default off). */
   autoApply?: boolean;
+  /** Own currency for the approximate total (server 1.6.0). */
+  homeCurrency?: string | null;
+  /** Nationality for the entry requirements check (server 1.6.0). */
+  nationality?: string | null;
+}
+
+// ---------- entry requirements (server/src/routes/entry.ts, 1.6.0) ----------
+export interface EntryPoint {
+  country: string;
+  topic: 'passport' | 'visa' | 'health' | 'customs' | 'transit' | 'other';
+  title: string;
+  text: string;
+  source: { title: string; url: string };
+}
+export interface EntryCheck {
+  status: 'pending' | 'done' | 'failed';
+  nationality: string;
+  startedAt: string;
+  finishedAt?: string;
+  error?: string;
+  summary?: string;
+  points: EntryPoint[];
+  model?: string;
+}
+export interface EntryResponse {
+  nationality: string | null;
+  check: EntryCheck | null;
+  stale: boolean;
+  available: boolean;
+}
+
+// ---------- content search (server/src/docsearch.ts, 1.6.0) ----------
+export interface DocHit {
+  attachmentId: string;
+  filename: string;
+  snippet: string;
+  score: number;
+  how: 'words' | 'meaning' | 'both';
+}
+export interface DocSearchResponse {
+  documents: number;
+  indexed: number;
+  meaning: boolean;
+  results: DocHit[];
 }
 
 export interface ReviewFinding {
@@ -456,6 +508,8 @@ export interface TripReview {
   findings: ReviewFinding[];
   model?: string;
   basedOn: string;
+  /** Started by the automatic review before the trip (server 1.6.0). */
+  auto?: boolean;
 }
 
 /** Live status of one flight (GET /api/trips/:id/flight-status). Local times "YYYY-MM-DDTHH:MM". */

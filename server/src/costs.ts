@@ -70,7 +70,7 @@ export const PRICED_TYPES: readonly CostKind[] = [
 
 /** Display order of the groups. */
 const KIND_ORDER: readonly CostKind[] = [
-  'cruise', 'flight', 'train', 'bus', 'ferry', 'transfer', 'car_rental', 'parking', 'hotel', 'excursion', 'activity', 'restaurant', 'stop', 'note',
+  'cruise', 'flight', 'train', 'bus', 'ferry', 'transfer', 'car_rental', 'parking', 'hotel', 'excursion', 'activity', 'restaurant', 'expense', 'stop', 'note',
 ];
 
 /** Rounds to cents so sums of floats do not show 0.30000000000000004. */

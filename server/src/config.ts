@@ -19,6 +19,8 @@ export interface AppConfig {
   /** Live flight status (AeroDataBox via RapidAPI); can also be set in the settings (admin). */
   flightDataKey?: string | null;
   flightDataHost?: string | null;
+  /** Second place for the daily backup (1.6.0), e.g. a share mounted into the container. */
+  backupCopyDir?: string | null;
 }
 
 export function configFromEnv(): AppConfig & { port: number; host: string } {
@@ -39,5 +41,6 @@ export function configFromEnv(): AppConfig & { port: number; host: string } {
     ollamaModel: process.env.OLLAMA_MODEL?.trim() || null,
     flightDataKey: process.env.FLIGHTDATA_API_KEY?.trim() || null,
     flightDataHost: process.env.FLIGHTDATA_HOST?.trim() || null,
+    backupCopyDir: process.env.BACKUP_COPY_DIR?.trim() || null,
   };
 }

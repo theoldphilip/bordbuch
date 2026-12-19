@@ -138,6 +138,8 @@ das Modell installiert ist.
 - Ollama liest Buchungsmails, Text und PDFs mit Text (der Server wandelt das PDF vorher in Text um), prüft Reisen und schlägt Packlisten vor.
 - Was Ollama nicht kann, übernimmt mit **Ausweich** der nächste Anbieter (z. B. Claude): Websuche (Recherche, Reisetag-Abfrage), gescannte
   PDFs, Fotos (außer mit einem Bild-Modell wie `gemma3:12b`), Antworten, die nicht zum erwarteten Aufbau passen, und alles, wenn der Mac aus ist.
+- Seit 1.6.0: Ist zusätzlich `qwen3-vl:8b` installiert (`ollama pull qwen3-vl:8b`), liest Ollama Fotos und Belege selbst. Mit `ollama pull bge-m3`
+  durchsucht die App den Inhalt der Dokumente auch nach Sinn (Dokumente → Suchfeld), sonst nach Wörtern.
 - Langsamer als die Cloud (das erste Dokument lädt das Modell); Wartezeit bis 10 Minuten je Anfrage. Im KI-Verbrauch mit 0 $.
 
 **Alternativ über die `.env`** (wie bisher): `ANTHROPIC_API_KEY`, `AI_MODEL`, `OPENAI_API_KEY`, `OPENAI_MODEL`, `GEMINI_API_KEY`,
@@ -328,11 +330,14 @@ Für Hyper Backup reicht es, `data/backups/` und `data/uploads/` zu sichern.
 | `DEFAULT_TZ` | `Europe/Zurich` | Zeitzone für Einträge ohne eigene Zeitzone |
 | `MAX_UPLOAD_MB` | `25` | maximale Dateigröße |
 | `BACKUP_KEEP` | `14` | Anzahl aufbewahrter Tages-Backups |
+| `BACKUP_COPY_DIR` | leer | Zweite Sicherung (seit 1.6.0): täglich Kopie des Backups und aller Dokumente in diesen Ordner im Container; Ordner per `volumes` einbinden, Beispiel in `docker-compose.yml`. Fehlt der Ordner, meldet der Systemstatus einen Fehler |
 | `ANTHROPIC_API_KEY` | leer | Schlüssel für Claude (aus `.env`; Einstellungen gehen vor) |
 | `AI_MODEL` | `claude-opus-5-5` | Modell für Claude |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | leer, `gpt-5` | ChatGPT |
 | `GEMINI_API_KEY`, `GEMINI_MODEL` | leer, `gemini-2.5-pro` | Gemini |
 | `OLLAMA_URL`, `OLLAMA_MODEL` | leer, `qwen3:14b` | Ollama im Heimnetz (`http://<IP>:11434`) |
+| `OLLAMA_VISION_MODEL` | `qwen3-vl:8b` | Seit 1.6.0: liest Fotos (Belege), wenn das Hauptmodell keine Bilder kann; nur wenn installiert (`ollama pull qwen3-vl:8b`) |
+| `OLLAMA_EMBED_MODEL` | `bge-m3` | Seit 1.6.0: Suche im Dokumentinhalt nach Sinn (`ollama pull bge-m3`); ohne: Suche nach Wörtern |
 | `FLIGHTDATA_API_KEY`, `FLIGHTDATA_HOST` | leer, `aerodatabox.p.rapidapi.com` | Live-Flugstatus |
 | `MAIL_IMAP_HOST`, `MAIL_IMAP_PORT`, `MAIL_IMAP_SECURE`, `MAIL_IMAP_USER`, `MAIL_IMAP_PASSWORD`, `MAIL_IMAP_FOLDER`, `MAIL_ADDRESS` | leer, `993`, `true`, –, –, `INBOX`, Benutzername | Postfach für Buchungsmails (lieber in den Einstellungen) |
 

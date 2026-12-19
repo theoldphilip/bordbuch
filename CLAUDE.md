@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 18.12.2026, App-Version 1.5.0, Datenbank-Stand 19, 272 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 19.12.2026, App-Version 1.6.0, Datenbank-Stand 20, 287 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -202,7 +202,14 @@ echtes Ollama nicht geprüft (Mac noch nicht da). · **1.5.0** (Philips Wahl 18.
 hängt an alle angelegten/aktualisierten Einträge, Löschen eines Eintrags lässt mehrfach zugeordnete Dokumente stehen), automatisch übernehmen (`apply.ts`:
 `autoPlan` „sicher“ = nur neue Einträge, alle `high`, keine Probleme/Warnungen/Kreuzfahrt; nur bei Hintergrund-Analysen und Mail/Teilen; Einstellung
 `autoApply`, Standard aus; `POST /attachments/:id/undo-auto`), Ollama: doppelter Anbieter (= Titel) entfernt, Ollama-Zeile im Systemstatus
-(`ollamaStatus`). Übernehmen liegt jetzt in `server/src/apply.ts` (aus `routes/documents.ts` verschoben). iOS 1.5.0 (Build 25).
+(`ollamaStatus`). Übernehmen liegt jetzt in `server/src/apply.ts` (aus `routes/documents.ts` verschoben). iOS 1.5.0 (Build 25). · **1.6.0** (Philip
+19.12.2026 „mach alles“ zu den übrigen Ideen): Ausgabe per Foto (Eintragstyp `expense`, Upload `?receipt=1`, Spalte `attachments.purpose`, Hinweis
+`RECEIPT_HINT` im Kontext, Ollama-Bildmodell `OLLAMA_VISION_MODEL` Standard `qwen3-vl:8b` nur wenn installiert), Umrechnung (`fx.ts`, EZB-Tageskurse in
+meta `fx_rates`, Einstellung `homeCurrency`, `converted` in `/costs`), Einreise-Checkliste (`ai/entry.ts`, `routes/entry.ts`, Tabelle `entry_checks`, Einstellung
+`nationality`, Punkte `entry`/`entry_missing` in `/readiness`), automatische Reise-Prüfung (`runAutoReviewTick` in `routes/review.ts`, 08:00, 7/1 Tag vorher, nur
+neue Fehler/Warnungen, `notifications.autoReview`), Suche im Dokumentinhalt (`docsearch.ts`, Tabellen `doc_index`/`doc_chunks`, `OLLAMA_EMBED_MODEL` Standard
+`bge-m3`, Indexieren alle 2 min, `GET /trips/:id/doc-search`), zweite Sicherung (`BACKUP_COPY_DIR`, `copyBackup` in `backup.ts`, Status `backup.copy`),
+Einladungstext mit iPhone-App, PDF-Doku auf 1.6.0.
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
 
@@ -285,6 +292,9 @@ aufmerksam nachfragen und Philips Rückmeldung (Screenshots) ernst nehmen:
   Gemini `generateContent` mit `responseJsonSchema`, `googleSearch`, `urlContext`, Auflösen der Google-Weiterleitungen) nur mit nachgebauten
   Antworten getestet. Voreingestellte Modelle `gpt-5` und `gemini-2.5-pro` konnten nicht gegen aktuelle Listen geprüft werden (keine Websuche);
   „Verbindung testen“ prüft Schlüssel und Modell. Bei Problemen zuerst dort und im Server-Log nachsehen (`ai/openai.ts`, `ai/gemini.ts`).
+- **1.6.0 nie echt geprüft:** EZB-Datei (nur nachgebaut, Format nach Doku), Einreise-Prüfung mit echter Websuche (Qualität und Quellen), `qwen3-vl:8b`
+  beim Lesen echter Belege, `/api/embed` mit `bge-m3` (Antwortformat nach Doku, Schwelle 0,55 für „ähnlicher Sinn“ geschätzt), zweite Sicherung auf
+  einem echten eingebundenen Ordner der Syno.
 - ob die Reisetag-Abfrage echte Live-Seiten findet und lesen kann (Abflugtafeln sind oft per JavaScript geladen; dann findet sie nichts),
   und wie lange sie mit echtem Modell dauert.
 Bekannte Eigenheiten: Der Ansichtsmodus ist nur Oberfläche; Notrufnummern aus KI-Wissen sind unzuverlässig und gekennzeichnet; Erinnerungen werden
@@ -293,6 +303,6 @@ nach 5 Minuten Verspätung nicht mehr gesendet.
 ## 10. Erste Schritte in einer neuen Sitzung
 
 1. `git pull`, diese Datei und `README.md` lesen, `git log --oneline -10` ansehen.
-2. `npm run install:all`, `cd server && npm test` (sollte 272 grün sein), `cd web && npm run build`. Auf dem Mint liegt Node 24 unter
+2. `npm run install:all`, `cd server && npm test` (sollte 287 grün sein), `cd web && npm run build`. Auf dem Mint liegt Node 24 unter
    `~/.local/node/bin` (System-Node ist 20, zu alt): `export PATH=$HOME/.local/node/bin:$PATH`.
 3. Philip begrüßen, kurz den Stand nennen (Server 1.5.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.

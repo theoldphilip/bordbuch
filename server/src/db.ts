@@ -280,6 +280,30 @@ const migrations: string[] = [
   CREATE INDEX attachment_items_item ON attachment_items(item_id);
   ALTER TABLE attachments ADD COLUMN auto_applied TEXT;
   `,
+  // 1.6.0: receipts (purpose 'receipt'), search in document content (text pieces with optional embedding),
+  // entry requirements per trip and nationality (AI with web search, stored like the trip review).
+  `
+  ALTER TABLE attachments ADD COLUMN purpose TEXT;
+  CREATE TABLE doc_index (
+    attachment_id TEXT PRIMARY KEY REFERENCES attachments(id) ON DELETE CASCADE,
+    status        TEXT NOT NULL,
+    model         TEXT,
+    indexed_at    TEXT NOT NULL
+  );
+  CREATE TABLE doc_chunks (
+    attachment_id TEXT NOT NULL REFERENCES attachments(id) ON DELETE CASCADE,
+    idx           INTEGER NOT NULL,
+    text          TEXT NOT NULL,
+    embedding     BLOB,
+    PRIMARY KEY (attachment_id, idx)
+  );
+  CREATE TABLE entry_checks (
+    trip_id     TEXT NOT NULL REFERENCES trips(id) ON DELETE CASCADE,
+    nationality TEXT NOT NULL,
+    data        TEXT NOT NULL,
+    PRIMARY KEY (trip_id, nationality)
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {

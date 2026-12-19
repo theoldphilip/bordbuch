@@ -5,6 +5,7 @@ import { reviewSchema } from './review.ts';
 import { aiResultSchema, type AiResult } from './schema.ts';
 import { analysisOutline, cleanResearch, researchSchema } from './research.ts';
 import { lookupPlace } from './placeLookup.ts';
+import { entryCheckAnthropic } from './entry.ts';
 import { PACKING_PROMPT, packingPrompt, packingSchema } from './packing.ts';
 import { ExtractionError, type ExtractInput, type Extractor, type InputFile, type ResearchSource } from './types.ts';
 import { anthropicUsage, recordUsage } from './usage.ts';
@@ -35,7 +36,7 @@ Einträge (items), ein Eintrag pro Leistung:
 - parking: startLocal ist die Einfahrt/der Beginn, endLocal die Ausfahrt/das Ende. details: lot (Parkhaus/Bereich), plate (Kennzeichen), shuttle (Shuttle-Hinweis).
 - car_rental: startLocal Abholung, endLocal Rückgabe. details: carClass, returnLocation.
 - excursion: Landausflug während einer Kreuzfahrt. details: bookedVia ("ship" wenn über die Reederei, "private" wenn privat gebucht), meetingPoint. Gehört er zu einem der unten angegebenen Kreuzfahrt-Tage (gleiches Datum und Hafen), setze cruiseDayId auf dessen id, sonst null.
-- activity: Eintrittskarten, Führungen, Veranstaltungen. restaurant: Reservierungen. note: wichtige Information ohne Termin-Charakter, nur wenn nichts anderes passt.
+- activity: Eintrittskarten, Führungen, Veranstaltungen. restaurant: Reservierungen. expense: bezahlte Ausgabe unterwegs ohne Buchung (Kassenbeleg, Quittung). note: wichtige Information ohne Termin-Charakter, nur wenn nichts anderes passt.
 - stop: eine Station einer Rundreise oder eines Städtetrips, also ein Ort mit Aufenthalt von-bis (z. B. aus einem Reiseprogramm: "12.–15. Mai Florenz"). title ist der Ortsname, startLocal die Ankunft, endLocal die Abreise (nur Datum, wenn keine Uhrzeit steht), startTz die Zeitzone des Ortes, location Ort und Land, details: country. Lege pro Ort nur eine Station an. Die zugehörige Hotelbuchung bleibt ein eigener hotel-Eintrag. Eine Station nur anlegen, wenn das Dokument Orte mit Aufenthaltszeiten nennt, nicht für jede Adresse.
 
 Zusatzinfos (infos) gehören an den Reisepunkt, zu dem sie passen (Eintrag, Hafentag oder die Kreuzfahrt selbst). Jede Info hat label (z. B. "Rezeption", "Notruf Italien"), value und kind:
@@ -137,6 +138,10 @@ export function collectSources(content: unknown[], into: Map<string, ResearchSou
   walk(content);
 }
 
+/** Photo of a receipt from the cost tab (1.6.0): exactly one spending entry. */
+export const RECEIPT_HINT =
+  'Dies ist ein Kassenbeleg oder eine Quittung einer Ausgabe unterwegs. Lege genau EINEN Eintrag an: type "restaurant" bei Essen und Getränken, sonst "expense". title: Geschäft und kurz wofür (z. B. "Taxi Flughafen"). startLocal: Datum und Uhrzeit des Belegs (ohne Uhrzeit nur das Datum). provider: Name des Geschäfts. cost: Endbetrag, den man bezahlt hat (mit Steuer und Trinkgeld). currency: Währung des Belegs als ISO-Code. details: paymentStatus "paid". location: Adresse des Geschäfts, falls lesbar. Keine Buchungsnummer, keine weiteren Einträge, keine Infos, kein Kreuzfahrt-Teil.';
+
 export function contextText(input: ExtractInput): string {
   const c = input.context;
   const days = c.cruiseDays.length
@@ -153,6 +158,7 @@ export function contextText(input: ExtractInput): string {
     input.files.length > 1
       ? `Die ${input.files.length} Dateien gehören zu EINER Unterlage (${input.files.map((f) => f.filename).join(', ')}). Lies sie zusammen, fasse sie zu einer Auswertung zusammen und lege nichts doppelt an.`
       : `Dateiname: ${input.files[0]?.filename ?? ''}`,
+    ...(c.receipt ? [RECEIPT_HINT] : []),
     'Lies das Dokument und gib die Daten zurück.',
   ].join('\n\n');
 }
@@ -289,6 +295,10 @@ export function createAnthropicExtractor(opts: { apiKey: string; model: string; 
 
     lookupPlace(input) {
       return lookupPlace({ client, model, useFallback, webSearchTool, webFetchTool, collectSources, refusal: (m) => new ExtractionError(m) }, input);
+    },
+
+    entryCheck(input) {
+      return entryCheckAnthropic({ client, model, useFallback, webSearchTool, webFetchTool, collectSources, refusal: (m) => new ExtractionError(m) }, input);
     },
 
     async review({ outline, today, tripTitle, kind }) {

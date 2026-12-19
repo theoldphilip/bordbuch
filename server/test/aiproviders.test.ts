@@ -185,6 +185,19 @@ describe('Ollama (local)', () => {
     assert.equal('think' in c.body, false);
   });
 
+  test('photo with a blind main model: the installed vision model reads it (1.6.0)', async () => {
+    const img = { type: 'image' as const, data: Buffer.from('RECEIPT'), mime: 'image/jpeg', filename: 'beleg.jpg' };
+    const f = fakeFetch([show(['completion', 'thinking']), () => ({ json: { models: [{ name: 'qwen3:14b' }, { name: 'qwen3-vl:8b' }] } }), show(['completion', 'vision']), chat(review)]);
+    await createOllamaPrimitives({ url, model: 'qwen3:14b', visionModel: 'qwen3-vl:8b', fetch: f.fn }).structured({ system: 'S', parts: [img], schema: reviewSchema, name: 'x', maxTokens: 10 });
+    const c = f.calls[3]!;
+    assert.equal(c.body.model, 'qwen3-vl:8b');
+    assert.deepEqual(c.body.messages[1].images, [Buffer.from('RECEIPT').toString('base64')]);
+    // Not installed: refused with a hint, no chat request.
+    const g = fakeFetch([show(['completion']), () => ({ json: { models: [{ name: 'qwen3:14b' }] } })]);
+    await assert.rejects(createOllamaPrimitives({ url, model: 'qwen3:14b', visionModel: 'qwen3-vl:8b', fetch: g.fn }).structured({ system: 'S', parts: [img], schema: reviewSchema, name: 'x', maxTokens: 10 }), /qwen3-vl:8b ist nicht installiert/);
+    assert.equal(g.calls.length, 2);
+  });
+
   test('cut off, empty or wrong answers are errors (then Claude steps in)', async () => {
     const run = (a: () => unknown) => createOllamaPrimitives({ url, model: 'm', fetch: fakeFetch([show([]), a as any]).fn }).structured({ system: 'S', parts: [], schema: reviewSchema, name: 'x', maxTokens: 10 });
     await assert.rejects(run(chat(review, { done_reason: 'length' })), /abgeschnitten/);

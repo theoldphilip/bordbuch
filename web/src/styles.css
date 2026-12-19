@@ -583,3 +583,13 @@ a.btn { text-decoration: none; }
 .link-items { flex-basis: 100%; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px 0 4px; }
 .link-items .check { font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
 .link-items input[type='checkbox'] { width: auto; }
+
+/* 1.6.0: search in documents, receipts, entry checklist */
+.doc-search-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.doc-hits li { padding: 6px 0; border-bottom: 1px solid var(--line, #e5e5e5); }
+.doc-hits li:last-child { border-bottom: 0; }
+.doc-hits p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.receipt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.entry-point { padding: 6px 0; overflow-wrap: anywhere; }
+.entry-point p { margin: 2px 0; }
+.badge.warn { background: var(--warning-bg); }

@@ -3,6 +3,7 @@ import type { AiResult } from './schema.ts';
 import type { ReviewInput, ReviewModelOutput } from './review.ts';
 import type { PlaceLookupInput, PlaceLookupOutput } from './placeLookup.ts';
 import type { PackingInput, PackingModelOutput } from './packing.ts';
+import type { EntryInput, EntryOutput } from './entry.ts';
 
 export class ExtractionError extends Error {}
 
@@ -16,6 +17,8 @@ export interface ExtractionContext {
   /** Ships of the cruises already in this trip (for general documents that cover several ships). */
   ships?: string[];
   cruiseDays: { id: string; date: string; kind: CruiseDayKind; portName: string | null; country: string | null; shipName: string }[];
+  /** Photo of a receipt (1.6.0): one spending entry. */
+  receipt?: boolean;
 }
 
 export interface InputFile {
@@ -125,6 +128,8 @@ export interface Extractor {
   lookupPlace?(input: PlaceLookupInput): Promise<PlaceLookupOutput>;
   /** Optional suggestions for the packing list (no web, nothing is saved). */
   packing?(input: PackingInput): Promise<PackingModelOutput>;
+  /** Optional entry requirements for the countries of a trip (web search, sources required, nothing is changed in the trip). */
+  entryCheck?(input: EntryInput): Promise<EntryOutput>;
   /** Cheap request to verify key, model and network. Throws ExtractionError with a readable message. */
   check(): Promise<void>;
 }

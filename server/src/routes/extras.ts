@@ -21,7 +21,11 @@ export function registerExtraRoutes(app: FastifyInstance, { db, config, ai }: Ct
   app.get<{ Params: { tripId: string } }>('/api/trips/:tripId/readiness', async (req) => {
     const user = requireUser(req);
     requireTripRole(db, req.params.tripId, user.id, 'viewer');
-    return readiness(db, req.params.tripId, { defaultTz: config.defaultTz, pace: readSettings(db, user.id).pace, today: todayIn(config.defaultTz), aiReview: typeof ai.current()?.review === 'function' });
+    const settings = readSettings(db, user.id);
+    return readiness(db, req.params.tripId, {
+      defaultTz: config.defaultTz, pace: settings.pace, today: todayIn(config.defaultTz), aiReview: typeof ai.current()?.review === 'function',
+      entry: { nationality: settings.nationality, available: typeof ai.current()?.entryCheck === 'function' },
+    });
   });
 
   app.get<{ Params: { tripId: string } }>('/api/trips/:tripId/costs/interview', async (req) => {

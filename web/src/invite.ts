@@ -29,6 +29,10 @@ export function inviteText(input: { displayName: string; username: string; passw
     '2. Die Adresse oben in Safari öffnen und anmelden.',
     '3. Dem Einrichtungsdialog folgen (Zertifikat, Home-Bildschirm, Erinnerungen).',
     '4. Das Passwort unter Einstellungen → Konto ändern.',
+    '',
+    'iPhone-App (statt der Web-App, kann mehr: Sperrbildschirm, Widget, Erinnerungen am Ort):',
+    'Die App gibt es nicht im App Store. Schick mir die Geräte-ID deines iPhones (UDID), ich trage es ein und gebe dir die',
+    'Installationsdatei. In der App dieselbe Adresse, denselben Benutzernamen und dasselbe Passwort eingeben.',
   ].join('\n');
 }
 

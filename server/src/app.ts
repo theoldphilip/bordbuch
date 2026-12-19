@@ -15,7 +15,7 @@ import { registerCruiseRoutes } from './routes/cruises.ts';
 import { registerItemRoutes } from './routes/items.ts';
 import { registerAttachmentRoutes } from './routes/attachments.ts';
 import { registerDocumentRoutes } from './routes/documents.ts';
-import { registerReviewRoutes } from './routes/review.ts';
+import { registerReviewRoutes, runAutoReviewTick } from './routes/review.ts';
 import { registerPushRoutes } from './routes/push.ts';
 import { BUILT_AT, VERSION } from './version.ts';
 import { registerCertificateRoutes } from './routes/certificate.ts';
@@ -29,6 +29,9 @@ import { registerAiConfigRoutes, registerAiUsageRoutes } from './routes/aiConfig
 import { registerPackingRoutes, registerWeatherRoutes } from './routes/packing.ts';
 import { registerExtraRoutes, runAutoArchiveTick, runReadinessTick } from './routes/extras.ts';
 import { registerOpsRoutes } from './routes/ops.ts';
+import { registerEntryRoutes } from './routes/entry.ts';
+import { embedConfig, registerDocSearchRoutes } from './routes/docsearch.ts';
+import { indexDocuments } from './docsearch.ts';
 import { recordProblem, runBackupCheck, runExpiryTick } from './ops.ts';
 import { monthKey, monthUsage, readPriceSettings, setUsageSink, writeUsage } from './ai/usage.ts';
 import { deliverToUser } from './push.ts';
@@ -52,6 +55,8 @@ export interface Ctx {
   flight: FlightHub;
   /** fetch for Open-Meteo (weather); tests pass a stand-in. */
   weatherFetch: typeof fetch;
+  /** ECB exchange rates (1.6.0); injectable for tests. */
+  fxFetch: typeof fetch;
   /** fetch for the Ollama status on the admin page (1.5.0); tests pass a stand-in. */
   ollamaFetch: typeof fetch;
   sender: PushSender;
@@ -87,7 +92,7 @@ export interface FlightHub {
 /** Default monthly cap in API units (AeroDataBox Basic has 400 with a hard limit; leave room for key checks). */
 export const DEFAULT_FLIGHT_LIMIT = 380;
 
-export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFile?: string; backups?: number; extractor?: Extractor | null; aiFactory?: ExtractorFactory; flightClient?: FlightDataClient | null; flightFactory?: (c: FlightDataConfig) => FlightDataClient; weatherFetch?: typeof fetch; ollamaFetch?: typeof fetch; pushSender?: PushSender; apnsSender?: ApnsSender | null; mailFactory?: MailSourceFactory; scheduler?: boolean } = {}) {
+export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFile?: string; backups?: number; extractor?: Extractor | null; aiFactory?: ExtractorFactory; flightClient?: FlightDataClient | null; flightFactory?: (c: FlightDataConfig) => FlightDataClient; weatherFetch?: typeof fetch; fxFetch?: typeof fetch; ollamaFetch?: typeof fetch; pushSender?: PushSender; apnsSender?: ApnsSender | null; mailFactory?: MailSourceFactory; scheduler?: boolean } = {}) {
   fs.mkdirSync(config.dataDir, { recursive: true });
   const uploadDir = path.join(config.dataDir, 'uploads');
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -169,7 +174,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
       return mailRunning;
     },
   };
-  const ctx: Ctx = { db, config, uploadDir, ai, flight, sender, apns, mail, weatherFetch: opts.weatherFetch ?? fetch, ollamaFetch: opts.ollamaFetch ?? fetch };
+  const ctx: Ctx = { db, config, uploadDir, ai, flight, sender, apns, mail, weatherFetch: opts.weatherFetch ?? fetch, fxFetch: opts.fxFetch ?? fetch, ollamaFetch: opts.ollamaFetch ?? fetch };
 
   // AI usage: summed per month; when the estimated cost passes 80 % and 100 % of the admin's budget, admins get a message (once each).
   setUsageSink((provider, model, u) => {
@@ -274,6 +279,8 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
   registerPackingRoutes(app, ctx);
   registerWeatherRoutes(app, ctx);
   registerExtraRoutes(app, ctx);
+  registerEntryRoutes(app, ctx);
+  registerDocSearchRoutes(app, ctx);
   registerOpsRoutes(app, ctx);
 
   // Web app (PWA) with SPA fallback.
@@ -290,7 +297,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
     app.setNotFoundHandler((_req, reply) => reply.status(404).send({ error: 'Nicht gefunden' }));
   }
 
-  const stopBackup = opts.backups ? startDailyBackup(db, config.dataDir, opts.backups, (m) => app.log.info(m)) : () => {};
+  const stopBackup = opts.backups ? startDailyBackup(db, config.dataDir, opts.backups, (m) => app.log.info(m), config.backupCopyDir ?? null, (m) => app.log.warn(m)) : () => {};
   let ticking = false;
   const reminderTimer = opts.scheduler
     ? setInterval(() => {
@@ -299,6 +306,8 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
         runReminderTick({ db, config, sender, apns })
           .then(() => runLiveActivityTick({ db, apns, defaultTz: config.defaultTz }))
           .then(() => runAutoArchiveTick({ db, defaultTz: config.defaultTz }))
+          // Automatic AI review before the trip (1.6.0): starts in the background, does not hold up the other reminders.
+          .then(() => void runAutoReviewTick({ db, config, extractor: ai.current(), senders: { sender, apns }, log: (err) => app.log.warn({ err }, 'Automatische Reise-Prüfung fehlgeschlagen') }))
           .then(() => runReadinessTick({ db, defaultTz: config.defaultTz, senders: { sender, apns }, aiReview: typeof ai.current()?.review === 'function' }))
           .then(() => runExpiryTick({ db, dataDir: config.dataDir, defaultTz: config.defaultTz, senders: { sender, apns } }))
           .then(() => runBackupCheck({ db, dataDir: config.dataDir, senders: { sender, apns } }))
@@ -326,6 +335,18 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
       }, 60_000)
     : null;
   flightTimer?.unref();
+  // Content search (1.6.0): index new documents every 2 minutes, a few at a time.
+  let indexing = false;
+  const indexTimer = opts.scheduler
+    ? setInterval(() => {
+        if (indexing) return;
+        indexing = true;
+        indexDocuments(db, uploadDir, embedConfig(db, config, ctx.ollamaFetch), (m) => app.log.info(m))
+          .catch((err) => app.log.warn({ err }, 'Suche: Indexieren fehlgeschlagen'))
+          .finally(() => (indexing = false));
+      }, 120_000)
+    : null;
+  indexTimer?.unref();
   // Booking mails: every 3 minutes.
   const mailTimer = opts.scheduler ? setInterval(() => void mail.poll(), 180_000) : null;
   mailTimer?.unref();
@@ -334,6 +355,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
     if (reminderTimer) clearInterval(reminderTimer);
     if (flightTimer) clearInterval(flightTimer);
     if (mailTimer) clearInterval(mailTimer);
+    if (indexTimer) clearInterval(indexTimer);
     await mailRunning?.catch(() => null);
     setUsageSink(null);
     stopBackup();

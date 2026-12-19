@@ -158,5 +158,6 @@ export function chainExtractor(chain: ChainMember[]): Extractor | null {
   if (has('review')) ext.review = (input) => run((e) => e.review, [input]);
   if (has('lookupPlace')) ext.lookupPlace = (input) => run((e) => e.lookupPlace, [input]);
   if (has('packing')) ext.packing = (input) => run((e) => e.packing, [input]);
+  if (has('entryCheck')) ext.entryCheck = (input) => run((e) => e.entryCheck, [input]);
   return ext;
 }
