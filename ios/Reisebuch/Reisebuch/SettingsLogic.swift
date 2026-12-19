@@ -183,7 +183,7 @@ enum ShareRights {
 // MARK: - Einstellungen
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case account, pace, reminders, device, family, ai, mail, flightStatus, status, about
+    case account, pace, reminders, device, family, ai, mail, flightStatus, trainStatus, homeAssistant, status, about
     var id: String { rawValue }
 
     var icon: String {
@@ -196,6 +196,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .ai: return "✨"
         case .mail: return "📧"
         case .flightStatus: return "🛫"
+        case .trainStatus: return "🚆"
+        case .homeAssistant: return "🏠"
         case .status: return "🩺"
         case .about: return "ℹ️"
         }
@@ -211,6 +213,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .ai: return "KI und Dokumente"
         case .mail: return "Postfach für Buchungen"
         case .flightStatus: return "Live-Flugstatus"
+        case .trainStatus: return "Live-Zugstatus"
+        case .homeAssistant: return "Home Assistant"
         case .status: return "Systemstatus"
         case .about: return "Über Reisebuch"
         }
@@ -226,13 +230,15 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .ai: return "Claude, ChatGPT, Gemini"
         case .mail: return "Buchungsmails per IMAP"
         case .flightStatus: return "Schlüssel und Abfragen"
+        case .trainStatus: return "Deutsche Bahn und SBB"
+        case .homeAssistant: return "Urlaubsmodus und Lebenszeichen"
         case .status: return "Server, Ablaufdaten, Backup"
         case .about: return "Version und Stand"
         }
     }
 
     /// Nur für Admins (wie Settings.tsx: Familie). „KI und Dokumente“ zeigt allen den Stand, Admins zusätzlich die Einrichtung.
-    var adminOnly: Bool { self == .family || self == .mail || self == .flightStatus || self == .status }
+    var adminOnly: Bool { [.family, .mail, .flightStatus, .trainStatus, .homeAssistant, .status].contains(self) }
 
     static func visible(isAdmin: Bool) -> [SettingsSection] {
         allCases.filter { !$0.adminOnly || isAdmin }
@@ -263,6 +269,8 @@ nonisolated struct NotificationPrefs: Codable, Equatable {
     var readiness: Bool? = nil
     /// Automatische KI-Prüfung 7 und 1 Tag vorher (Server 1.6.0).
     var autoReview: Bool? = nil
+    /// Fristen und Pass (Server 1.7.0).
+    var deadlines: Bool? = nil
 }
 
 nonisolated struct UserSettings: Decodable {
@@ -278,6 +286,8 @@ nonisolated struct UserSettings: Decodable {
     var homeCurrency: String? = nil
     /// Staatsangehörigkeit für die Einreise-Prüfung (Server 1.6.0).
     var nationality: String? = nil
+    /// Nur das Ablaufdatum des Passes, YYYY-MM-DD (Server 1.7.0).
+    var passportExpiry: String? = nil
 }
 
 /// Dokumente automatisch übernehmen (1.5.0), Texte wie Profile.tsx.

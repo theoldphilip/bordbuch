@@ -102,7 +102,8 @@ struct EditLogicTests {
         #expect(!city.contains("excursion") && city.contains("stop"))
         let cityWithCruise = ItemKinds.available(tripKind: "city", hasCruises: true)
         #expect(cityWithCruise.contains("excursion") && !cityWithCruise.contains("stop"))
-        #expect(ItemKinds.formKeys("excursion") == ["meetingPoint", "bookedVia"])
+        #expect(ItemKinds.formKeys("excursion") == ["meetingPoint", "bookedVia", "cancelUntil", "bookBy"])
+        #expect(ItemKinds.formKeys("note") == (ItemKinds.formKeys("note").filter { $0 != "cancelUntil" && $0 != "bookBy" }))
     }
 }
 

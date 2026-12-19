@@ -107,6 +107,8 @@ struct SettingsView: View {
         case .ai: AISettingsView()
         case .mail: MailSettingsView()
         case .flightStatus: FlightStatusSettingsView()
+        case .trainStatus: TrainStatusSettingsView()
+        case .homeAssistant: HomeAssistantSettingsView()
         case .status: SystemStatusView()
         case .about: AboutSettingsView()
         }
@@ -432,13 +434,17 @@ struct ReminderSettingsView: View {
             }
             toggle("Online-Check-in ist offen", n.checkin ?? true, key: "checkin",
                    hint: "Bei Flügen 24 h vor Abflug (oder wann der Check-in laut Buchung öffnet, Angabe „Online-Check-in ab“ im Flug).")
-            toggle("Live-Flugstatus: Verspätung, Annullierung", n.flightStatus ?? true, key: "flightStatus",
-                   hint: "Ab 15 Minuten Verspätung und bei jeder Änderung um 15 Minuten. Nur wenn der Admin den Flugstatus eingerichtet hat.")
+            toggle("Live-Status: Verspätung, Annullierung, Zugausfall", n.flightStatus ?? true, key: "flightStatus",
+                   hint: "Flüge ab 15 Minuten Verspätung (nur wenn der Admin den Flugstatus eingerichtet hat), Züge ab 5 Minuten und bei Ausfall (Schweiz immer, Deutschland mit DB-Zugang).")
             toggle("Bereit für die Reise?", n.readiness ?? true, key: "readiness",
                    hint: "7 Tage und 1 Tag vor der Abreise um 9 Uhr, nur wenn noch etwas offen ist (Hinweise, Zahlungen, Vorschläge, Packliste).")
             if n.autoReview != nil {
                 toggle("Reise automatisch prüfen", n.autoReview ?? true, key: "autoReview",
                        hint: "7 Tage und 1 Tag vor der Abreise um 8 Uhr prüft die KI die ganze Reise. Eine Mitteilung kommt nur bei neuen Fehlern oder Warnungen. Für Besitzer und Bearbeiter.")
+            }
+            if n.deadlines != nil {
+                toggle("Fristen und Pass", n.deadlines ?? true, key: "deadlines",
+                       hint: "Eine Woche und einen Tag vor Zahlungsfristen, dem Ende der kostenlosen Stornierung und „Buchen bis“, um 9 Uhr. Dazu eine Warnung, wenn dein Pass für eine Reise in den nächsten 4 Monaten nicht lange genug gilt.")
             }
             // iPad (1.3.0): nur anbieten, wenn Live-Aktivitäten erlaubt sind.
             if DeviceInfo.offersLiveActivity(enabled: LiveActivityController.activitiesEnabled, isPad: DeviceInfo.isPad) {

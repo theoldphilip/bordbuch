@@ -400,6 +400,16 @@ struct ItemFormView: View {
                     Section("Preis") {
                         MoneyFields(money: $money)
                     }
+                    if DeadlineLogic.offered(type: type) {
+                        Section {
+                            OptionalDateField(label: "Kostenlos stornierbar bis", date: deadlineBinding("cancelUntil"))
+                            OptionalDateField(label: "Buchen bis", date: deadlineBinding("bookBy"))
+                        } header: {
+                            Text("Fristen")
+                        } footer: {
+                            Text("Eine Woche und einen Tag vorher kommt eine Mitteilung.")
+                        }
+                    }
                 }
                 InfoEditorSection(title: "Zusatzinfos", infos: $infos)
                 Section("Notizen") {
@@ -435,6 +445,11 @@ struct ItemFormView: View {
 
     private func detailBinding(_ key: String) -> Binding<String> {
         Binding(get: { details[key] ?? "" }, set: { details[key] = $0 })
+    }
+
+    /// Frist als Datum (1.7.0); eine Uhrzeit aus dem Dokument bleibt, solange das Datum nicht geändert wird.
+    private func deadlineBinding(_ key: String) -> Binding<String?> {
+        Binding(get: { DeadlineLogic.date(details[key]) }, set: { details[key] = $0 ?? "" })
     }
 
     /// Alles, was das Formular schickt (wie ItemForm.tsx), `details` verlustfrei zusammengeführt.

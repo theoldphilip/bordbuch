@@ -70,6 +70,7 @@ enum ItemKinds {
     /// Schlüssel, die das Formular einer Art kennt (Landausflug zusätzlich „Gebucht über“).
     static func formKeys(_ type: String) -> [String] {
         (detailFields[type] ?? []).map(\.key) + (type == "excursion" ? ["bookedVia"] : [])
+            + (DeadlineLogic.offered(type: type) ? ["cancelUntil", "bookBy"] : [])
     }
 
     static let linkable: Set<String> = ["excursion", "activity", "restaurant", "note", "transfer"]

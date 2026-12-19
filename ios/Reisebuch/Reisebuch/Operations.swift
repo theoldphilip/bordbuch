@@ -31,6 +31,16 @@ nonisolated struct AdminStatus: Codable, Equatable {
         /// Zweite Sicherung (Server 1.6.0), null ohne BACKUP_COPY_DIR.
         var copy: BackupCopy? = nil
     }
+    struct Train: Codable, Equatable {
+        var db: Bool? = nil
+    }
+
+    struct HomeAssistant: Codable, Equatable {
+        var lastAt: String? = nil
+        var ok: Bool? = nil
+        var error: String? = nil
+    }
+
     struct BackupCopy: Codable, Equatable {
         var dir: String? = nil
         var ok: Bool? = nil
@@ -111,6 +121,9 @@ nonisolated struct AdminStatus: Codable, Equatable {
     var expiries: [Expiry]? = nil
     var ai: AI? = nil
     var flight: Flight? = nil
+    /// Server 1.7.0: Zugstatus und Home Assistant.
+    var train: Train? = nil
+    var homeAssistant: HomeAssistant? = nil
     var push: PushInfo? = nil
     var problems: [Problem]? = nil
     /// Seit Server 1.1.0.
@@ -208,6 +221,20 @@ nonisolated enum StatusLogic {
         guard let d, let n = d.documents else { return nil }
         let meaning = (d.withMeaning ?? 0) > 0 ? ", \(d.withMeaning!) auch nach Sinn (Ollama)" : ""
         return "Suche im Inhalt: \(d.indexed ?? 0) von \(n) Dokumenten durchsuchbar" + meaning
+    }
+
+    /// „Live-Zugstatus: …“ (1.7.0); nil bei älterem Server.
+    static func trainLine(_ t: AdminStatus.Train?) -> String? {
+        guard let t else { return nil }
+        return "Live-Zugstatus: Schweiz an, Deutsche Bahn \(t.db == true ? "an" : "aus (kein Zugang)")"
+    }
+
+    /// „Home Assistant: …“ (1.7.0). Fehlt das Feld oder ist es null: aus bzw. nichts.
+    static func haLine(_ h: AdminStatus.HomeAssistant?, present: Bool) -> (text: String, warn: Bool)? {
+        guard present else { return nil }
+        guard let h else { return ("Home Assistant: aus", false) }
+        if h.ok == false { return ("⚠️ Home Assistant: \(h.error ?? "Fehler")", true) }
+        return ("Home Assistant: \(h.lastAt.map { "zuletzt gesendet \(when($0))" } ?? "eingerichtet")", false)
     }
 
     static func flightLine(_ f: AdminStatus.Flight?) -> String {
@@ -362,6 +389,10 @@ struct SystemStatusView: View {
                     }
                     if let line = StatusLogic.docIndexLine(s.docIndex) { Text(line) }
                     Text(StatusLogic.flightLine(s.flight))
+                    if let line = StatusLogic.trainLine(s.train) { Text(line) }
+                    if let h = StatusLogic.haLine(s.homeAssistant, present: s.train != nil) {
+                        Text(h.text).foregroundStyle(h.warn ? Color.red : Color.primary)
+                    }
                     Text(StatusLogic.pushLine(s.push))
                     if let line = StatusLogic.mailLine(s.mail) {
                         Text(line).foregroundStyle(s.mail?.lastError?.isEmpty == false ? Color.red : Color.primary)

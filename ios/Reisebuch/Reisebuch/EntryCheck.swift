@@ -94,6 +94,9 @@ struct EntryCheckView: View {
 
     @State private var response: EntryResponse?
     @State private var nationality = ""
+    /// Pass gültig bis (1.7.0); nil = nicht eingetragen. `passportKnown`: Server kennt das Feld.
+    @State private var passport: String?
+    @State private var passportKnown = false
     @State private var busy = false
     @State private var errorText: String?
 
@@ -106,6 +109,16 @@ struct EntryCheckView: View {
                         .textInputAutocapitalization(.words)
                 } header: {
                     Text("Staatsangehörigkeit")
+                }
+                if passportKnown {
+                    Section {
+                        OptionalDateField(label: "Mein Pass gültig bis", date: Binding(get: { passport }, set: { v in
+                            passport = v
+                            Task { await savePassport(v) }
+                        }))
+                    } footer: {
+                        Text("Nur das Ablaufdatum, keine Passnummer. Gilt der Pass keine 6 Monate über das Reiseende hinaus, warnt „Bereit für die Reise?“.")
+                    }
                 }
                 if let c = response?.check {
                     checkSection(c)
@@ -180,9 +193,22 @@ struct EntryCheckView: View {
             let r = try await session.call { try await $0.entryCheck(tripId: tripId) }
             response = r
             if nationality.isEmpty, let n = r.nationality { nationality = n }
+            if !passportKnown, let s = try? await session.call({ try await $0.settings() }) {
+                // Älterer Server ohne das Feld (vor 1.7.0 fehlt auch notifications.deadlines): Abschnitt nicht zeigen.
+                passportKnown = s.passportExpiry != nil || s.notifications.deadlines != nil
+                passport = s.passportExpiry
+            }
             errorText = nil
         } catch is CancellationError {
             return
+        } catch {
+            errorText = SaveError.text(error)
+        }
+    }
+
+    private func savePassport(_ value: String?) async {
+        do {
+            _ = try await session.call { try await $0.patchSettings(DeadlineLogic.passportBody(value)) }
         } catch {
             errorText = SaveError.text(error)
         }

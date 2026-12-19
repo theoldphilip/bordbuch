@@ -139,7 +139,7 @@ struct OperationsTests {
         #expect(SettingsSection.status.adminOnly)
         #expect(!SettingsSection.visible(isAdmin: false).contains(.status))
         let order = SettingsSection.visible(isAdmin: true)
-        #expect(order.firstIndex(of: .status) == order.firstIndex(of: .flightStatus)! + 1)
+        #expect(order.firstIndex(of: .status) == order.firstIndex(of: .homeAssistant)! + 1)
     }
 
     // MARK: Export

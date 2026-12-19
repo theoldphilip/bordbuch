@@ -297,3 +297,9 @@ Foto, `uploadDocument(…, receipt: true)` → `?background=1&receipt=1`; `Conve
 Eintragsart `expense` („Ausgabe“ 🧾). `EntryCheck.swift` (`EntryLogic`, `EntryCheckView`, `GET/POST /trips/:id/entry`, Sprung `ReadyJump.entry`, Menü
 „🛂 Einreise“; `ReadinessLogic.open` zählt `entry` nicht als offen). `DocSearch.swift` (`DocSearchLogic`, `.searchable` in `DocumentsView`, `GET
 /trips/:id/doc-search`). Schalter `notifications.autoReview`, `TripReview.auto`, Status `copyLine`/`docIndexLine`. Einladung mit iPhone-App. Tests `V16Tests.swift`.
+
+**Neu in 1.7.0** (Build 27, Server 1.7.0, Philip 19.12.2026 „1 (DB wäre noch wichtiger) 2. ja 3 ja HA COOL“): `TrainLive.swift` (`TrainLiveLogic`: Zeile
+am Zug wie `trainLine` in Trip.tsx, rot ab 5 min/Ausfall, `has` nonisolated; `GET /trips/:id/train-status` alle 2 min in `TripTimelineView`, nur mit Zug;
+`DeadlineLogic`: Fristen `details.cancelUntil`/`bookBy` im Formular außer Notiz/Ausgabe, `passportBody`; `HaLogic`). `TrainHaSettings.swift`: Admin-Bereiche
+`SettingsSection.trainStatus` (DB Client-ID/API-Key, `/train-status/config`) und `.homeAssistant` (`/ha/config`, `/ha/test`). Pass in `EntryCheck.swift`
+(`passportExpiry`), Schalter `notifications.deadlines`, Status `trainLine`/`haLine`. Tests `V17Tests.swift`.
