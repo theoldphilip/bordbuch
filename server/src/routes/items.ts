@@ -62,7 +62,7 @@ export async function announcePlaceChange(
   { db, sender, apns, defaultTz }: { db: DB; defaultTz: string } & Senders,
   item: ReturnType<typeof itemFromRow>,
   changes: PlaceChange[],
-  /** null = the live flight status changed it, nobody in the trip */
+  /** null = the live flight or train status changed it, nobody in the trip */
   by: { id: string; displayName: string } | null,
   now = Date.now(),
 ): Promise<number> {
@@ -76,7 +76,7 @@ export async function announcePlaceChange(
     if (!prefs.enabled || !prefs.infoChange) continue;
     const results = await deliverToUser(db, { sender, apns }, userId, {
       title: `${item.type === 'flight' ? '✈️' : item.type === 'train' ? '🚆' : '📍'} ${item.title}`,
-      body: `${describeChanges(changes)}. ${by ? `Eingetragen von ${by.displayName}.` : 'Laut Live-Flugstatus.'}`,
+      body: `${describeChanges(changes)}. ${by ? `Eingetragen von ${by.displayName}.` : item.type === 'train' ? 'Laut Live-Zugstatus.' : 'Laut Live-Flugstatus.'}`,
       url: `/trips/${item.tripId}`,
       tag: `info:${item.id}`,
     });

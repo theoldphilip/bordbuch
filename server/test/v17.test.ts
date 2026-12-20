@@ -225,6 +225,8 @@ describe('train status: tick and API', () => {
     const delay = sent.filter((x) => /\+17 min/.test(x.title));
     assert.deepEqual(delay.map((x) => x.user).sort(), ['https://web.push.apple.com/admin', 'https://web.push.apple.com/anna']);
     assert.ok(sent.some((x) => /Gleis/.test(x.title + x.body)), 'Gleiswechsel wird angekündigt');
+    assert.ok(sent.some((x) => /Gleis 9.*Laut Live-Zugstatus\./.test(x.body)), 'Quelle: Zugstatus');
+    assert.ok(sent.every((x) => !/Flugstatus/.test(x.body)), 'kein „Flugstatus“ beim Zug');
   });
 
   test('the next check needs only the changes; nothing new = no notification', async () => {

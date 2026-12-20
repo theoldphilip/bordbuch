@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 19.12.2026, App-Version 1.9.0, Datenbank-Stand 22, 306 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 19.12.2026, App-Version 1.9.1, Datenbank-Stand 22, 306 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -224,7 +224,9 @@ Liste aller eigenen Anmeldungen mit Abmelden, neuer Zugang zeigt das Token einma
 DB-Zugstatus am 20.12.2026 echt geprüft (ICE 1013: Stuttgart/Ulm/Augsburg mit Verspätung, Gleis, Grund). · **1.9.0** Umstieg (Philip „Ja“ zur
 Warnung „Anschluss in Gefahr“): `trainConnections.ts` (Paare: nächster Zug ab Ankunftsbahnhof innerhalb 3 h, `stationScore`), OpenBoards `POST /arrivals`
 (`dbArrivals`), sonst geschätzt aus der Abfahrtsverspätung; Stufen ok/tight/missed je Mitglied mit `needOf(5 min, pace)`, tight nur wenn kürzer als geplant;
-Tabelle `train_connections` (Datenbank-Stand 22), `connections` in `/train-status`, Web-Zeile „Umstieg …“, iOS 1.8.0 (Build 30). Ankunftstafel nicht echt geprüft.
+Tabelle `train_connections` (Datenbank-Stand 22), `connections` in `/train-status`, Web-Zeile „Umstieg …“, iOS 1.8.0 (Build 30). Ankunftstafel am 20.12.2026 echt geprüft (ICE 1013 München 21:40 → 22:09). · **1.9.1** Gleis-Mitteilung beim Zug
+„Laut Live-Zugstatus“ statt „Live-Flugstatus“ (`announcePlaceChange`); Löschen einer Reise setzt `live_activities.trip_id` auf NULL, damit der nächste Lauf
+die Live-Aktivität auf dem iPhone beendet (vorher löschte CASCADE die Zeile, die Aktivität blieb stehen).
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
 

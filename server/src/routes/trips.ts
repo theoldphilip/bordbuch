@@ -131,6 +131,8 @@ export function registerTripRoutes(app: FastifyInstance, { db, config, uploadDir
     const user = requireUser(req);
     requireTripRole(db, req.params.tripId, user.id, 'owner');
     unlinkAttachmentFiles(db, uploadDir, 'trip_id = ?', req.params.tripId);
+    // Running lock-screen activities lose their trip but stay, so the next live-activity pass ends them on the phones.
+    db.prepare("UPDATE live_activities SET trip_id = NULL WHERE trip_id = ? AND kind = 'update'").run(req.params.tripId);
     db.prepare('DELETE FROM trips WHERE id = ?').run(req.params.tripId);
     return reply.status(204).send();
   });

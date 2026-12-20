@@ -114,4 +114,18 @@ describe('lock screen (Live Activity)', () => {
     assert.equal(r.status, 200);
     assert.ok('state' in r.body);
   });
+
+  test('a deleted trip ends its activity on the phone (1.9.1)', async () => {
+    const other = (await ctx.call('POST', '/api/trips', admin, { title: 'Weg damit', kind: 'city' })).body.trip.id;
+    await ctx.call('POST', `/api/trips/${other}/items`, admin, { type: 'train', title: 'Zug', startLocal: '2027-05-09T09:40', startTz: 'Europe/Zurich', details: {} });
+    const tok = 'ef'.repeat(40);
+    assert.equal((await ctx.call('POST', '/api/live-activity/tokens', admin, { token: tok, kind: 'update', tripId: other })).status, 201);
+    assert.equal((await ctx.call('DELETE', `/api/trips/${other}`, admin)).status, 204);
+    sent.length = 0;
+    await tick(dep - 60 * MIN);
+    const mine = sent.filter((x) => x.token === tok);
+    assert.equal(mine.length, 1);
+    assert.equal(mine[0]!.payload.aps.event, 'end');
+    assert.equal((db.prepare('SELECT COUNT(*) AS n FROM live_activities WHERE token = ?').get(tok) as any).n, 0);
+  });
 });
