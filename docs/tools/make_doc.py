@@ -200,7 +200,7 @@ S += TBL([['Voraussetzung', 'Warum'],
 S += H1('Die iPhone-App')
 S += [P('Die native App nutzt denselben Server wie die Web-App und kann alles, was die Web-App kann. Dazu kommen Funktionen, die nur eine echte App kann. Sie wird nie im App Store veröffentlicht; Claude Code auf dem Mac baut sie, die signierte Installationsdatei (IPA) liegt im Repository.')]
 S += H2('Installieren und aktualisieren')
-S += N(['Auf dem Linux-Rechner im Startmenü <b>Reisebuch-IPA</b> starten (eingerichtet mit <i>scripts/mint/reisebuch-ipa.sh --einrichten</i>).',
+S += N(['Auf dem Linux-Rechner im Startmenü <b>App-Installer</b> starten und <b>Reisebuch</b> wählen (eingerichtet mit <i>scripts/mint/reisebuch-ipa.sh --einrichten</i>; dasselbe Werkzeug installiert auch die Gym-App).',
         'Das Werkzeug lädt die neueste IPA aus <i>ios/Installation/</i>, prüft die SHA-256-Prüfsumme und zeigt Version und Gerät.',
         'iPhone per Kabel anschließen und entsperren, <b>Installieren</b> tippen. Stimmt die Prüfsumme nicht, wird nichts installiert.'])
 S += CALL('Hinweis', 'Die App läuft nur auf Geräten, die im Apple-Developer-Account registriert sind. Das Ad-hoc-Profil läuft am 01.11.2027 ab; danach braucht es eine neu signierte Version.')

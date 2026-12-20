@@ -266,21 +266,35 @@ sudo chmod 600 .env
 Die Ad-hoc-Versionen der App nutzen den normalen (Produktions-)Server von Apple. Nur für eine direkt aus Xcode gestartete App wäre
 `APNS_SANDBOX=1` nötig. Der Schlüssel gehört nie ins Repository.
 
-### iPhone-App von Linux aus installieren (Linux Mint)
+### iPhone-Apps von Linux aus installieren (Linux Mint): App-Installer
 
-`scripts/mint/reisebuch-ipa.sh` holt die neueste IPA aus `ios/Installation/`, prüft die SHA-256-Prüfsumme aus `SHA256.txt` und installiert
-sie nach einem Klick auf „Installieren“ per USB (libimobiledevice). Stimmt die Prüfsumme nicht, installiert es nichts. Die Downloads liegen in
-`~/Downloads/Reisebuch/<Version>-b<Build>/`.
+`scripts/mint/reisebuch-ipa.sh` ist der App-Installer für alle iOS-Apps der Familie: **Reisebuch** (`ios/Installation/` in diesem Repo) und
+**Gym-App** (`Installation/` im Repo `theoldphilip/gym-native`). Er holt die neueste IPA (`<Version>-b<Build>/`), prüft die SHA-256-Prüfsumme aus
+`SHA256.txt` und installiert sie nach einem Klick auf „Installieren“ per USB (libimobiledevice). Stimmt die Prüfsumme nicht, installiert er nichts.
+Die Downloads liegen in `~/Downloads/<App>/<Version>-b<Build>/`. Die Watch-App der Gym-App steckt in deren iPhone-IPA und kommt über das
+gekoppelte iPhone auf die Watch.
 
 ```bash
 sudo apt install gh curl zenity ideviceinstaller libimobiledevice-utils usbmuxd
-gh auth login                      # einmalig, Zugriff auf das private Repository
+gh auth login                      # einmalig, Zugriff auf die privaten Repositories
 gh api -H 'Accept: application/vnd.github.raw' repos/theoldphilip/bordbuch/contents/scripts/mint/reisebuch-ipa.sh > /tmp/reisebuch-ipa.sh
-bash /tmp/reisebuch-ipa.sh --einrichten   # kopiert nach ~/.local/bin, Eintrag „Reisebuch-IPA“ im Startmenü
+bash /tmp/reisebuch-ipa.sh --einrichten   # ~/.local/bin/app-installer.sh, Eintrag „App-Installer“ im Startmenü
 ```
 
-Danach im Startmenü „Reisebuch-IPA“ starten, iPhone per Kabel anschließen und entsperren. Weitere Aufrufe: `--terminal` (ohne Fenster),
-`--nur-laden` (nur laden und prüfen), `--udid` (Gerätekennung des angeschlossenen iPhone oder iPad zum Registrieren im Developer-Portal). Das Tool aktualisiert sich nicht selbst; eine neue Fassung holt der `gh api`-Befehl oben.
+`--einrichten` legt `~/.local/bin/app-installer.sh` an, dazu `~/.local/bin/reisebuch-ipa.sh` als Verweis, und ersetzt den alten Startmenü-Eintrag
+„Reisebuch-IPA“ durch „App-Installer“. Danach im Startmenü „App-Installer“ starten, App wählen, iPhone per Kabel anschließen und entsperren.
+
+| Aufruf | Wirkung |
+|---|---|
+| `app-installer.sh` | Fenster mit App-Auswahl |
+| `reisebuch-ipa.sh` | wie bisher gleich das Reisebuch, ohne Auswahl |
+| `--app reisebuch` / `--app gym` | App fest wählen |
+| `--terminal` | ohne Fenster, Rückfragen im Terminal |
+| `--nur-laden` | nur laden und prüfen (ohne `--app`: Reisebuch) |
+| `--udid` | Gerätekennung des angeschlossenen iPhone oder iPad zum Registrieren im Developer-Portal |
+
+Weitere App: eine Zeile in der Tabelle `APPS` am Anfang des Skripts (Repo, IPA-Ordner, Namensanfang der IPA, Bundle-ID). Das Tool aktualisiert sich
+nicht selbst; eine neue Fassung holen der `gh api`-Befehl und `--einrichten` oben.
 
 ### Live-Flugstatus und Check-in-Erinnerung
 

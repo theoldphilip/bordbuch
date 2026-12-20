@@ -11,4 +11,4 @@ Hier liegen fertig signierte Installationsdateien (IPA) der App, je Version ein 
   - Prüfsumme vorher: `shasum -a 256 Reisebuch-<Version>.ipa` muss mit `SHA256.txt` übereinstimmen.
 - Es bleiben nur die **letzten drei Versionen** in diesem Ordner. Ältere werden gelöscht und sind über die Git-Historie erreichbar.
 - Gebaut wird nach `ios/CLAUDE.md` („Bauen und Testen“), seit 1.4.2 mit `ios/scripts/ipa.sh`, Exporteinstellungen in
-  `ios/Reisebuch/ExportOptions.plist`. Installieren vom Linux-Rechner: `scripts/mint/reisebuch-ipa.sh`.
+  `ios/Reisebuch/ExportOptions.plist`. Installieren vom Linux-Rechner: App-Installer `scripts/mint/reisebuch-ipa.sh` (Startmenü „App-Installer“, App „Reisebuch“).

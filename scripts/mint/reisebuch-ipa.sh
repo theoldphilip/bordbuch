@@ -1,44 +1,59 @@
 #!/usr/bin/env bash
-# Reisebuch-IPA: holt die neueste signierte IPA aus dem Repository, prüft die SHA-256-Prüfsumme
-# und installiert sie per USB auf dem iPhone oder iPad (Linux Mint, libimobiledevice).
+# App-Installer (früher „Reisebuch-IPA“): holt die neueste signierte IPA einer App aus ihrem Repository,
+# prüft die SHA-256-Prüfsumme und installiert sie per USB auf iPhone oder iPad (Linux Mint, libimobiledevice).
+# Apps: Reisebuch (theoldphilip/bordbuch) und Gym-App (theoldphilip/gym-native). Weitere Apps: Tabelle APPS ergänzen.
 #
 # Benötigt: gh (angemeldet mit `gh auth login`), curl, python3, sha256sum, zenity,
 #           ideviceinstaller, libimobiledevice-utils (idevice_id, idevicepair, ideviceinfo).
 #   sudo apt install gh curl zenity ideviceinstaller libimobiledevice-utils usbmuxd
 #
 # Aufruf:
-#   reisebuch-ipa.sh                Fenster: laden, prüfen, auf Knopfdruck installieren
-#   reisebuch-ipa.sh --terminal     dasselbe ohne Fenster, Rückfragen im Terminal
-#   reisebuch-ipa.sh --nur-laden    nur laden und prüfen, nichts installieren
-#   reisebuch-ipa.sh --einrichten   Eintrag „Reisebuch-IPA“ im Startmenü anlegen
-#   reisebuch-ipa.sh --udid         Gerätekennung (UDID) des angeschlossenen Geräts anzeigen (zum Registrieren)
+#   app-installer.sh                Fenster: App wählen, laden, prüfen, auf Knopfdruck installieren
+#   reisebuch-ipa.sh                wie bisher: gleich das Reisebuch (ohne Auswahl)
+#   … --app reisebuch|gym           App fest wählen (ohne Auswahl)
+#   … --terminal                    dasselbe ohne Fenster, Rückfragen im Terminal
+#   … --nur-laden                   nur laden und prüfen, nichts installieren (ohne --app: Reisebuch)
+#   … --einrichten                  Eintrag „App-Installer“ im Startmenü anlegen (ersetzt „Reisebuch-IPA“)
+#   … --udid                        Gerätekennung (UDID) des angeschlossenen Geräts anzeigen (zum Registrieren)
 #
 # Das GitHub-Token kommt aus `gh auth token` (oder der Umgebungsvariablen GH_TOKEN) und wird nirgends gespeichert.
-# Ablage der Downloads: ~/Downloads/Reisebuch/<Version>-b<Build>/
+# Ablage der Downloads: ~/Downloads/<App>/<Version>-b<Build>/
 
 # shellcheck disable=SC1111  # deutsche Anführungszeichen sind gewollt
 set -euo pipefail
 
-REPO="theoldphilip/bordbuch"
+# ---------- Apps ----------
+# Schlüssel|Anzeigename|Repository|IPA-Ordner|IPA-Name vor <Version>-b<Build>.ipa|Bundle-ID|Download-Ordner|Hinweis nach der Installation
+APPS=(
+  "reisebuch|Reisebuch|theoldphilip/bordbuch|ios/Installation|Reisebuch-|de.theoldphilip.Reisebuch|Reisebuch|"
+  "gym|Gym-App|theoldphilip/gym-native|Installation|GymNative-|de.theoldphilip.GymNative|Gym-App|Die Watch-App kommt über das gekoppelte iPhone auf die Watch (falls nicht von selbst: auf dem iPhone in der Watch-App installieren)."
+)
 BRANCH="main"
-IPA_DIR="ios/Installation"
-BUNDLE_ID="de.theoldphilip.Reisebuch"
-CACHE="${HOME}/Downloads/Reisebuch"
-TITLE="Reisebuch-IPA"
+TITLE="App-Installer"
 
+APP=""
 MODE="gui"
 ONLY_DOWNLOAD=0
 SHOW_UDID=0
+want_app=0
 for arg in "$@"; do
+  if [[ "$want_app" -eq 1 ]]; then APP="$arg"; want_app=0; continue; fi
   case "$arg" in
+    --app) want_app=1 ;;
+    --app=*) APP="${arg#--app=}" ;;
     --terminal) MODE="tty" ;;
     --nur-laden) ONLY_DOWNLOAD=1; MODE="tty" ;;
     --einrichten) MODE="setup" ;;
     --udid) SHOW_UDID=1 ;;
-    -h|--help) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unbekannte Option: $arg (siehe --help)" >&2; exit 2 ;;
   esac
 done
+[[ "$want_app" -eq 0 ]] || { echo "--app braucht einen Namen: reisebuch oder gym" >&2; exit 2; }
+# Alter Name (reisebuch-ipa.sh, auch als Verweis) und reines Laden: ohne --app wie bisher das Reisebuch.
+if [[ -z "$APP" ]] && { [[ "$(basename "$0")" == reisebuch-ipa* ]] || [[ "$ONLY_DOWNLOAD" -eq 1 ]]; }; then
+  APP="reisebuch"
+fi
 if [[ "$MODE" == "gui" ]] && { ! command -v zenity >/dev/null || [[ -z "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; }; then
   MODE="tty"
 fi
@@ -81,23 +96,28 @@ busy() {
 
 # ---------- Einrichten: Startmenü-Eintrag ----------
 if [[ "$MODE" == "setup" ]]; then
-  target="${HOME}/.local/bin/reisebuch-ipa.sh"
-  mkdir -p "${HOME}/.local/bin" "${HOME}/.local/share/applications"
+  bin="${HOME}/.local/bin"
+  apps="${HOME}/.local/share/applications"
+  target="${bin}/app-installer.sh"
+  mkdir -p "$bin" "$apps"
   if [[ "$(readlink -f "$0")" != "$(readlink -f "$target" 2>/dev/null || true)" ]]; then
     install -m 755 "$0" "$target"
   fi
-  cat >"${HOME}/.local/share/applications/reisebuch-ipa.desktop" <<EOF
+  # Alter Name bleibt als Verweis: `reisebuch-ipa.sh` installiert weiter gleich das Reisebuch.
+  ln -sfn "app-installer.sh" "${bin}/reisebuch-ipa.sh"
+  rm -f "${apps}/reisebuch-ipa.desktop"
+  cat >"${apps}/app-installer.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Reisebuch-IPA
-Comment=Neueste Reisebuch-App laden, prüfen und auf iPhone oder iPad installieren
+Name=App-Installer
+Comment=Neueste Reisebuch- oder Gym-App laden, prüfen und auf iPhone oder iPad installieren
 Exec=${target}
 Icon=phone
 Terminal=false
 Categories=Utility;
-EOF
-  echo "Eingerichtet: ${target}"
-  echo "Startmenü-Eintrag „Reisebuch-IPA“ angelegt (ggf. einmal ab- und anmelden)."
+DESKTOP
+  echo "Eingerichtet: ${target} (dazu ${bin}/reisebuch-ipa.sh als Verweis)"
+  echo "Startmenü-Eintrag „App-Installer“ angelegt, „Reisebuch-IPA“ entfernt (ggf. einmal ab- und anmelden)."
   exit 0
 fi
 
@@ -119,6 +139,39 @@ UDID: ${udid}
 Im Developer-Portal unter Certificates, IDs & Profiles → Devices → + eintragen (Plattform iOS)."
   exit 0
 fi
+
+# ---------- App wählen ----------
+if [[ -z "$APP" ]]; then
+  keys=(); names=()
+  for entry in "${APPS[@]}"; do IFS='|' read -r k n _ <<<"$entry"; keys+=("$k"); names+=("$n"); done
+  if [[ "$MODE" == "gui" ]]; then
+    rows=()
+    for i in "${!keys[@]}"; do rows+=("${keys[$i]}" "${names[$i]}"); done
+    APP="$(zenity --list --title="$TITLE" --width=380 --height=260 --text="Welche App installieren?" \
+      --column=Schlüssel --column=App --hide-column=1 --print-column=1 --ok-label="Weiter" --cancel-label="Abbrechen" \
+      "${rows[@]}" 2>/dev/null || true)"
+    APP="${APP%%|*}"
+    [[ -n "$APP" ]] || exit 0
+  else
+    printf 'Welche App installieren?\n'
+    for i in "${!keys[@]}"; do printf '  %d) %s\n' "$((i + 1))" "${names[$i]}"; done
+    printf 'Nummer [1]: '
+    read -r choice || exit 0
+    choice="${choice:-1}"
+    if ! [[ "$choice" =~ ^[0-9]+$ ]] || ((choice < 1 || choice > ${#keys[@]})); then
+      echo "Keine gültige Auswahl." >&2; exit 2
+    fi
+    APP="${keys[$((choice - 1))]}"
+  fi
+fi
+found=0
+for entry in "${APPS[@]}"; do
+  IFS='|' read -r k APP_NAME REPO IPA_DIR IPA_PREFIX BUNDLE_ID CACHE_NAME DONE_HINT <<<"$entry"
+  if [[ "$k" == "$APP" ]]; then found=1; break; fi
+done
+[[ "$found" -eq 1 ]] || fail "Unbekannte App: ${APP} (bekannt: reisebuch, gym)"
+CACHE="${HOME}/Downloads/${CACHE_NAME}"
+TITLE="${APP_NAME} – App-Installer"
 
 # ---------- Voraussetzungen ----------
 missing=()
@@ -161,7 +214,7 @@ print(names[-1] if names else "")
 version="${latest%-b*}"
 build="${latest##*-b}"
 dir="${CACHE}/${latest}"
-ipa_name="Reisebuch-${latest}.ipa"
+ipa_name="${IPA_PREFIX}${latest}.ipa"
 mkdir -p "$dir"
 
 # ---------- Laden und prüfen ----------
@@ -176,7 +229,7 @@ check() { (cd "$dir" && sha256sum --check --status SHA256.txt); }
 if [[ -f "${dir}/${ipa_name}" && -f "${dir}/SHA256.txt" ]] && check; then
   loaded="schon vorhanden"
 else
-  busy "Lade Reisebuch ${version} (Build ${build}) …" download ||
+  busy "Lade ${APP_NAME} ${version} (Build ${build}) …" download ||
     { rm -f "${dir}"/*.neu; fail "Download von ${latest} fehlgeschlagen."; }
   loaded="neu geladen"
 fi
@@ -191,7 +244,7 @@ fi
 sum="$(cut -c1-12 "${dir}/SHA256.txt")"
 
 if [[ "$ONLY_DOWNLOAD" -eq 1 ]]; then
-  info "Reisebuch ${version} (Build ${build}) ${loaded}, Prüfsumme stimmt (${sum}…).
+  info "${APP_NAME} ${version} (Build ${build}) ${loaded}, Prüfsumme stimmt (${sum}…).
 Datei: ${dir}/${ipa_name}"
   exit 0
 fi
@@ -218,10 +271,10 @@ done
 device="$(ideviceinfo -u "$udid" -k DeviceName 2>/dev/null || echo Gerät)"
 ios="$(ideviceinfo -u "$udid" -k ProductVersion 2>/dev/null || echo ?)"
 current="$(ideviceinstaller -u "$udid" -l 2>/dev/null | grep -F "${BUNDLE_ID}," | head -n1 | cut -d, -f2 | tr -d '" ' || true)"
-if [[ -n "$current" ]]; then current="Reisebuch installiert (${current})"; else current="Reisebuch nicht installiert"; fi
+if [[ -n "$current" ]]; then current="${APP_NAME} installiert (${current})"; else current="${APP_NAME} nicht installiert"; fi
 
 # ---------- Knopfdruck ----------
-ask "Neueste Version: Reisebuch ${version} (Build ${build}), ${loaded}
+ask "Neueste Version: ${APP_NAME} ${version} (Build ${build}), ${loaded}
 Prüfsumme stimmt (${sum}…)
 
 Gerät: ${device} (iOS ${ios})
@@ -232,9 +285,11 @@ Jetzt installieren?" "Installieren" || exit 0
 log="${dir}/installation.log"
 install_ipa() { ideviceinstaller -u "$udid" -i "${dir}/${ipa_name}" >"$log" 2>&1; }
 
-if busy "Installiere Reisebuch ${version} auf ${device} …
+if busy "Installiere ${APP_NAME} ${version} auf ${device} …
 Gerät entsperrt lassen." install_ipa && ! grep -qiE '^ERROR|error:' "$log"; then
-  info "Fertig: Reisebuch ${version} (Build ${build}) ist auf ${device} installiert."
+  info "Fertig: ${APP_NAME} ${version} (Build ${build}) ist auf ${device} installiert.${DONE_HINT:+
+
+${DONE_HINT}}"
 else
   fail "Installation fehlgeschlagen. Letzte Meldungen:
 
