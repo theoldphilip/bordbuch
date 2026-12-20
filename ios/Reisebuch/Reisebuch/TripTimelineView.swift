@@ -55,6 +55,7 @@ struct TripTimelineView: View {
     @State private var tab: TripTab = .timeline
     @State private var flightLive: [String: FlightLive] = [:]
     @State private var trainLive: [String: TrainLive] = [:]
+    @State private var transfers: [String: TrainTransfer] = [:]
     @State private var weather: [String: DayWeather] = [:]
     /// Inhalt für den Sperrbildschirm laut Server (nil = nichts in den nächsten 12 h).
     @State private var lockState: ReisebuchActivityAttributes.ContentState?
@@ -112,7 +113,7 @@ struct TripTimelineView: View {
                     // Live-Zugstatus (1.7.0): alle 2 min, solange die Reise offen ist; nur im Speicher.
                     guard let timeline, TrainLiveLogic.has(timeline) else { return }
                     while !Task.isCancelled {
-                        if let fresh = try? await session.call({ try await $0.trainStatus(tripId: trip.id) }) { trainLive = fresh.trains ?? [:] }
+                        if let fresh = try? await session.call({ try await $0.trainStatus(tripId: trip.id) }) { trainLive = fresh.trains ?? [:]; transfers = fresh.connections ?? [:] }
                         try? await Task.sleep(for: .seconds(120))
                     }
                 }
@@ -235,7 +236,7 @@ struct TripTimelineView: View {
     private func timelineContent(_ timeline: Timeline) -> some View {
         let context = TimelineContext(timeline: timeline, now: now, tripRole: role,
                                       warningsByItem: openWarningsByItem(timeline.warnings),
-                                      reload: { await load() }, edit: editContext(timeline), live: flightLive, trainLive: trainLive,
+                                      reload: { await load() }, edit: editContext(timeline), live: flightLive, trainLive: trainLive, transfers: transfers,
                                       weather: weather, shipLines: ship.lines,
                                       openEntry: LayoutLogic.split(sizeClass) ? { entrySheet = EntrySheet(entry: $0) } : nil,
                                       editEntry: { itemToEdit = $0 }, deleteEntry: { itemToDelete = $0 })
@@ -642,6 +643,8 @@ struct TimelineContext {
     var live: [String: FlightLive] = [:]
     /// Live-Zugstatus je Eintrag (GET /trips/:id/train-status, 1.7.0).
     var trainLive: [String: TrainLive] = [:]
+    /// Umstieg in den nächsten Zug je Eintrag (1.8.0).
+    var transfers: [String: TrainTransfer] = [:]
     /// Wetter je Datum (GET /trips/:id/weather).
     var weather: [String: DayWeather] = [:]
     /// „Zurück zum Schiff: los um 16:40 (35 min Fahrt)“ je Kreuzfahrt-Tag.
@@ -892,7 +895,8 @@ private struct PhaseSection: View {
                            live: entry.item.type == "flight" && entry.role != "end" && FlightLiveLogic.shows(context.live[entry.itemId], past: context.isPast(entry))
                               ? context.live[entry.itemId] : nil,
                            train: entry.item.type == "train" && entry.role != "end" && TrainLiveLogic.shows(context.trainLive[entry.itemId], past: context.isPast(entry))
-                              ? context.trainLive[entry.itemId] : nil)
+                              ? context.trainLive[entry.itemId] : nil,
+                           transfer: entry.item.type == "train" && entry.role != "end" && !context.isPast(entry) ? context.transfers[entry.itemId] : nil)
             .opacity(context.isPast(entry) ? 0.45 : 1)
         if let open = context.openEntry {
             Button { open(entry) } label: {
@@ -1017,6 +1021,7 @@ private struct EntryRow: View {
     let warnings: [TimelineWarning]
     var live: FlightLive? = nil
     var train: TrainLive? = nil
+    var transfer: TrainTransfer? = nil
 
     private var item: Item { entry.item }
 
@@ -1042,6 +1047,10 @@ private struct EntryRow: View {
                 if let train {
                     Text(TrainLiveLogic.line(train)).font(.caption.bold())
                         .foregroundStyle(TrainLiveLogic.isAlert(train) ? Color.red : Color.secondary)
+                }
+                if let transfer {
+                    Text(TrainLiveLogic.transferLine(transfer)).font(.caption.bold())
+                        .foregroundStyle(TrainLiveLogic.isTransferAlert(transfer) ? Color.red : Color.secondary)
                 }
                 if !subtitle.isEmpty {
                     Text(subtitle).font(.caption).foregroundStyle(.secondary)

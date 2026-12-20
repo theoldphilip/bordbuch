@@ -307,3 +307,5 @@ am Zug wie `trainLine` in Trip.tsx, rot ab 5 min/Ausfall, `has` nonisolated; `GE
 **Neu in 1.7.1** (Build 28, Server 1.7.1): Texte im Bereich Live-Zugstatus nennen „OpenBoards“ statt „Timetables“ (DB nimmt für Timetables keine Abos mehr an).
 
 **Neu in 1.7.2** (Build 29, Server 1.7.2): Anleitung im Bereich Live-Zugstatus nennt zusätzlich „StaDa - Station Data“ (Bahnhofssuche des Servers).
+
+**Neu in 1.8.0** (Build 30, Server 1.9.0): Umstieg in den nächsten Zug. `TrainTransfer` und `TrainStatusResponse.connections` (optional), `TrainLiveLogic.transferLine`/`isTransferAlert` in `TrainLive.swift`, Zeile im Ablauf unter dem ersten Zug (rot bei knapp/verpasst), `TimelineContext.transfers`. Tests `V18Tests.swift`.

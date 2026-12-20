@@ -68,3 +68,7 @@ Ergebnis: bestanden.
 ## Nachtrag 19.12.2026: 1.7.2 (Build 29)
 - Nur Text im Bereich „Live-Zugstatus“: Anleitung nennt „OpenBoards“ und „StaDa - Station Data“ (der Server sucht deutsche Bahnhöfe seit 1.7.2 über StaDa).
 - Version 1.7.2 / 29 in allen 10 Vorkommen.
+
+## Nachtrag 20.12.2026: 1.8.0 (Build 30)
+- Umstieg in den nächsten Zug (Server 1.9.0): Zeile „Umstieg Bochum Hbf: noch 1 min (geplant 7 min, nötig 5 min …)“ unter dem ersten Zug, rot bei knapp oder verpasst.
+- Neu `V18Tests.swift` (3 Tests). 165 Tests grün, keine Warnungen. Version 1.8.0 / 30 in allen 10 Vorkommen.

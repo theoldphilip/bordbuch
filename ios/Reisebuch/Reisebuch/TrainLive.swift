@@ -23,10 +23,28 @@ nonisolated struct TrainLive: Codable, Equatable {
     var error: String? = nil
 }
 
+/// Umstieg von diesem Zug in den nächsten (1.8.0, Server 1.9.0): `connections` in GET /trips/:id/train-status.
+nonisolated struct TrainTransfer: Codable, Equatable {
+    var nextItemId: String? = nil
+    var station: String? = nil
+    var arrRevised: String? = nil
+    var arrDelay: Int? = nil
+    var estimated: Bool? = nil
+    var depRevised: String? = nil
+    var plannedMinutes: Int? = nil
+    var minutes: Int? = nil
+    var checkedAt: String? = nil
+    /// ok, tight, missed (mit dem persönlichen Zeitbedarf des Abfragenden)
+    var level: String? = nil
+    var needMinutes: Int? = nil
+    var needNormalMinutes: Int? = nil
+}
+
 nonisolated struct TrainStatusResponse: Codable {
     let enabled: Bool?
     let db: Bool?
     let trains: [String: TrainLive]?
+    var connections: [String: TrainTransfer]? = nil
 }
 
 enum TrainLiveLogic {
@@ -57,6 +75,25 @@ enum TrainLiveLogic {
 
     static func shows(_ l: TrainLive?, past: Bool) -> Bool {
         !past && l?.checkedAt != nil
+    }
+
+    /// „Umstieg Bochum Hbf: noch 1 min (geplant 7 min, nötig 5 min normal, 10 min persönlich) · Ankunft 16:23 (+6)“ wie `transferLine` in Trip.tsx.
+    static func transferLine(_ t: TrainTransfer) -> String {
+        let station = t.station ?? "?"
+        let missed = t.level == "missed"
+        let state = missed
+            ? "nicht erreichbar (Ankunft \(FlightLiveLogic.clock(t.arrRevised) ?? "?"), Abfahrt \(FlightLiveLogic.clock(t.depRevised) ?? "?"))"
+            : "noch \(t.minutes ?? 0) min"
+        let need = t.needMinutes ?? 5
+        let normal = t.needNormalMinutes ?? need
+        let needText = need != normal ? "\(normal) min normal, \(need) min persönlich" : "\(need) min"
+        let arr = !missed && (t.arrDelay ?? 0) != 0 ? " · Ankunft \(FlightLiveLogic.clock(t.arrRevised) ?? "?") (+\(t.arrDelay ?? 0))" : ""
+        let warn = isTransferAlert(t) ? "⚠️ " : ""
+        return "\(warn)Umstieg \(station): \(state) (geplant \(t.plannedMinutes ?? 0) min, nötig \(needText))\(arr)\(t.estimated == true ? ", geschätzt" : "")"
+    }
+
+    static func isTransferAlert(_ t: TrainTransfer) -> Bool {
+        t.level == "tight" || t.level == "missed"
     }
 
     /// Enthält der Ablauf einen Zug?
