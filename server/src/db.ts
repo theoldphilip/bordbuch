@@ -314,6 +314,17 @@ const migrations: string[] = [
     error         TEXT
   );
   `,
+  // 22: transfers between two trains (1.9.0): live arrival of the first against departure of the next
+  `
+  CREATE TABLE train_connections (
+    item_id       TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    next_item_id  TEXT NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+    data          TEXT,
+    checked_at    TEXT,
+    next_check_at INTEGER NOT NULL DEFAULT 0,
+    error         TEXT
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {

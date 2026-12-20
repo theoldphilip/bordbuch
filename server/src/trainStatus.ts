@@ -92,7 +92,7 @@ function isoLocal(v: unknown): string | null {
 }
 
 /** Minutes between two local times of the same station (no zone needed). */
-function minutesBetween(a: string, b: string): number {
+export function minutesBetween(a: string, b: string): number {
   return Math.round((Date.parse(`${b}:00Z`) - Date.parse(`${a}:00Z`)) / MIN);
 }
 
@@ -204,6 +204,16 @@ async function dbPost(cfg: TrainConfig, path: string, body: unknown, fetchFn: Fe
 /** Departures at one station from `fromMs` for `minutes`. */
 export function dbDepartures(cfg: TrainConfig, eva: string, fromMs: number, minutes: number, fetchFn: FetchFn): Promise<any | null> {
   return dbPost(cfg, '/departures', {
+    stopPlaceOrStation: { evaNumbers: [eva], boardConfigurations: ['NONE'] },
+    timeWindow: { timeStart: new Date(fromMs).toISOString(), timeEnd: new Date(fromMs + minutes * MIN).toISOString() },
+    maxEntriesPerTransportType: 50,
+    languages: ['deu'],
+  }, fetchFn);
+}
+
+/** Arrivals at one station from `fromMs` for `minutes` (same format as departures, list `arrivals`). */
+export function dbArrivals(cfg: TrainConfig, eva: string, fromMs: number, minutes: number, fetchFn: FetchFn): Promise<any | null> {
+  return dbPost(cfg, '/arrivals', {
     stopPlaceOrStation: { evaNumbers: [eva], boardConfigurations: ['NONE'] },
     timeWindow: { timeStart: new Date(fromMs).toISOString(), timeEnd: new Date(fromMs + minutes * MIN).toISOString() },
     maxEntriesPerTransportType: 50,

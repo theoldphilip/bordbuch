@@ -531,6 +531,28 @@ export interface TrainLive {
   error: string | null;
 }
 
+/** Transfer from this train to the next one (GET /api/trips/:id/train-status → connections, server 1.9.0). Local times at the station. */
+export interface TrainTransfer {
+  nextItemId: string;
+  station: string;
+  arrScheduled: string | null;
+  arrRevised: string | null;
+  arrDelay: number | null;
+  estimated: boolean;
+  arrCancelled: boolean;
+  depScheduled: string | null;
+  depRevised: string | null;
+  nextCancelled: boolean;
+  plannedMinutes: number;
+  minutes: number;
+  checkedAt: string;
+  error: string | null;
+  /** For the asking user (with their personal time need) */
+  level: 'ok' | 'tight' | 'missed';
+  needMinutes: number;
+  needNormalMinutes: number;
+}
+
 /** Live status of one flight (GET /api/trips/:id/flight-status). Local times "YYYY-MM-DDTHH:MM". */
 export interface FlightLive {
   status: string;

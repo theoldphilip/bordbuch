@@ -299,6 +299,10 @@ Danach im Startmenü „Reisebuch-IPA“ starten, iPhone per Kabel anschließen 
   auf developers.deutschebahn.com ein Konto und eine Anwendung anlegen, „OpenBoards“ und „StaDa - Station Data“ abonnieren, Client-ID und API-Key unter *Einstellungen →
   Live-Zugstatus* eintragen. Die EVA-Nummer des Bahnhofs sucht der Server seit 1.7.2 über StaDa (transport.opendata.ch liefert für deutsche
   Bahnhöfe keine EVA-Nummern und gilt nur noch für die Schweiz).
+- **Umstieg (seit 1.9.0):** Fährt der nächste Zug der Reise innerhalb von 3 h am Ankunftsbahnhof ab, vergleicht der Server die echte Ankunft des
+  ersten Zugs (Ankunftstafel der DB, sonst geschätzt aus der Abfahrtsverspätung) mit der Abfahrt des zweiten. Mitteilung „Anschluss in Gefahr“, wenn weniger
+  als 5 min bleiben (mit persönlichem Zeitbedarf) und weniger als geplant, „wird nicht erreicht“ unter 0 min, „wieder sicher“ danach. Jeder Zug braucht einen
+  eigenen Eintrag mit Ankunftszeit und „Nach“.
 - **Fristen:** „Kostenlos stornierbar bis“ und „Buchen bis“ im Eintrag (die KI liest sie aus Buchungen). Mitteilung eine Woche und einen Tag vorher.
 - **Pass:** Im Einreise-Dialog nur das Ablaufdatum. Warnung, wenn er keine 6 Monate über das Reiseende hinaus gilt.
 

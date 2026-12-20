@@ -23,11 +23,12 @@ import {
   tripKindInfo,
   tzLabel,
 } from '../format.ts';
-import type { Attachment, Cruise, CruiseDay, FlightLive, TrainLive, Item, ItemType, Role, Timeline, TimelineEntry, TimelinePhase, TimelineWarning, TripDetail, User, TripKind, DocSearchResponse } from '../types.ts';
+import type { Attachment, Cruise, CruiseDay, FlightLive, TrainLive, TrainTransfer, Item, ItemType, Role, Timeline, TimelineEntry, TimelinePhase, TimelineWarning, TripDetail, User, TripKind, DocSearchResponse } from '../types.ts';
 
 /** Live flight status by item id, shown in the flight entries of the timeline. */
 const FlightLiveContext = createContext<Record<string, FlightLive>>({});
 const TrainLiveContext = createContext<Record<string, TrainLive>>({});
+const TransferContext = createContext<Record<string, TrainTransfer>>({});
 
 /** Weather by date (Open-Meteo), shown next to the day header. */
 interface DayWeather { date: string; place: string; icon: string; text: string; tMax: number | null; tMin: number | null; rain: number | null; wind: number | null }
@@ -58,6 +59,7 @@ export function TripPage() {
   const [timeline, setTimeline] = useState<Timeline | null>(null);
   const [flightLive, setFlightLive] = useState<Record<string, FlightLive>>({});
   const [trainLive, setTrainLive] = useState<Record<string, TrainLive>>({});
+  const [transfers, setTransfers] = useState<Record<string, TrainTransfer>>({});
   const [weather, setWeather] = useState<Record<string, DayWeather>>({});
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('timeline');
@@ -119,7 +121,7 @@ export function TripPage() {
         api.get<{ flights: Record<string, FlightLive> }>(`/api/trips/${tripId}/flight-status`).then((r) => setFlightLive(r.flights)).catch(() => {});
       }
       if (d.items.some((i) => i.type === 'train')) {
-        api.get<{ trains: Record<string, TrainLive> }>(`/api/trips/${tripId}/train-status`).then((r) => setTrainLive(r.trains ?? {})).catch(() => {});
+        api.get<{ trains: Record<string, TrainLive>; connections?: Record<string, TrainTransfer> }>(`/api/trips/${tripId}/train-status`).then((r) => { setTrainLive(r.trains ?? {}); setTransfers(r.connections ?? {}); }).catch(() => {});
       }
     } catch (err) {
       setError(errorMessage(err));
@@ -134,7 +136,7 @@ export function TripPage() {
     const id = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       if (flights) api.get<{ flights: Record<string, FlightLive> }>(`/api/trips/${tripId}/flight-status`).then((r) => setFlightLive(r.flights)).catch(() => {});
-      if (trains) api.get<{ trains: Record<string, TrainLive> }>(`/api/trips/${tripId}/train-status`).then((r) => setTrainLive(r.trains ?? {})).catch(() => {});
+      if (trains) api.get<{ trains: Record<string, TrainLive>; connections?: Record<string, TrainTransfer> }>(`/api/trips/${tripId}/train-status`).then((r) => { setTrainLive(r.trains ?? {}); setTransfers(r.connections ?? {}); }).catch(() => {});
     }, 120_000);
     return () => clearInterval(id);
   }, [detail, tripId]);
@@ -215,6 +217,7 @@ export function TripPage() {
   return (
     <FlightLiveContext.Provider value={flightLive}>
     <TrainLiveContext.Provider value={trainLive}>
+    <TransferContext.Provider value={transfers}>
     <WeatherContext.Provider value={weather}>
     <div className="page">
       <div className="trip-hero" style={{ ['--trip-color' as string]: detail.trip.color ?? '#14385c' }}>
@@ -381,6 +384,7 @@ export function TripPage() {
       {dialog?.kind === 'review' && <DocReview key={dialog.attachmentId} attachmentId={dialog.attachmentId} tripId={detail.trip.id} tripKind={detail.trip.kind} cruises={detail.cruises} position={{ index: queueTotal - queue.length + 1, total: queueTotal }} onClose={saved} onApplied={reviewDone} />}
     </div>
     </WeatherContext.Provider>
+    </TransferContext.Provider>
     </TrainLiveContext.Provider>
     </FlightLiveContext.Provider>
   );
@@ -797,6 +801,14 @@ function trainLine(l: TrainLive): string {
   return `Live: ${state}${l.cancelled ? '' : platform}${reason} · Stand ${at} (${l.provider === 'db' ? 'Deutsche Bahn' : 'SBB'})`;
 }
 
+/** "Umstieg Bochum Hbf: noch 1 min (geplant 7, nötig 5) · Ankunft 16:23 (+6)" (server 1.9.0) */
+function transferLine(t: TrainTransfer): string {
+  const state = t.level === 'missed' ? `nicht erreichbar (Ankunft ${t.arrRevised?.slice(11, 16) ?? '?'}, Abfahrt ${t.depRevised?.slice(11, 16) ?? '?'})` : `noch ${t.minutes} min`;
+  const need = t.needMinutes !== t.needNormalMinutes ? `${t.needNormalMinutes} min normal, ${t.needMinutes} min persönlich` : `${t.needMinutes} min`;
+  const arr = t.level !== 'missed' && t.arrDelay ? ` · Ankunft ${t.arrRevised?.slice(11, 16)} (+${t.arrDelay})` : '';
+  return `Umstieg ${t.station}: ${state} (geplant ${t.plannedMinutes} min, nötig ${need})${arr}${t.estimated ? ', geschätzt' : ''}`;
+}
+
 function EntryRow({ entry, past, defaultTz, attachments, warnings, onClick }: { entry: TimelineEntry; past?: boolean; defaultTz: string; attachments: number; warnings: Timeline['warnings']; onClick: () => void }) {
   const liveAll = useContext(FlightLiveContext);
   const { item } = entry;
@@ -805,6 +817,8 @@ function EntryRow({ entry, past, defaultTz, attachments, warnings, onClick }: { 
   const trainAll = useContext(TrainLiveContext);
   const trainData = item.type === 'train' && !past ? trainAll[item.id] : undefined;
   const train = trainData?.checkedAt ? trainData : undefined;
+  const transferAll = useContext(TransferContext);
+  const transfer = item.type === 'train' && !past ? transferAll[item.id] : undefined;
   const info = itemTypeInfo(item.type);
   const isEnd = entry.role === 'end';
   const endTime = !isEnd && item.endLocal && item.endLocal.slice(0, 10) === item.startLocal.slice(0, 10) && item.endLocal.length > 10 ? item.endLocal.slice(11, 16) : null;
@@ -825,6 +839,7 @@ function EntryRow({ entry, past, defaultTz, attachments, warnings, onClick }: { 
         {!isEnd && placeLine(item) && <small className="entry-where">{placeLine(item)}</small>}
         {!isEnd && live && <small className={`entry-live${live.cancelled || (live.delayMinutes ?? 0) >= 15 ? ' late' : ''}`}>{liveLine(live)}</small>}
         {!isEnd && train && <small className={`entry-live${train.cancelled || (train.delayMinutes ?? 0) >= 5 ? ' late' : ''}`}>{trainLine(train)}</small>}
+        {!isEnd && transfer && <small className={`entry-live${transfer.level !== 'ok' ? ' late' : ''}`}>{transfer.level === 'ok' ? '' : '⚠️ '}{transferLine(transfer)}</small>}
         {arrivesOtherDay && <small>Ankunft {fmtDate(item.endLocal, { weekday: 'short', day: 'numeric', month: 'short' })} {item.endLocal!.slice(11, 16)}</small>}
         {warnings.filter((w) => w.level !== 'info').map((w, i) => <small key={i} className={`inline-warn ${w.level}`}>{w.personal ? 'Für dich knapp: ' : ''}{w.message}</small>)}
       </span>

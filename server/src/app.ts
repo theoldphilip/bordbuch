@@ -39,6 +39,7 @@ import { createAeroDataBox, DEFAULT_HOST, readFlightConfig, type FlightDataClien
 import { runFlightTick } from './flightStatus.ts';
 import { registerFlightStatusRoutes } from './routes/flightStatus.ts';
 import { runTrainTick } from './trainStatus.ts';
+import { runConnectionTick } from './trainConnections.ts';
 import { registerTrainStatusRoutes } from './routes/trainStatus.ts';
 import { runDeadlineTick } from './deadlines.ts';
 import { readHaConfig, sendHaState } from './homeassistant.ts';
@@ -367,6 +368,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
         if (trainTicking) return;
         trainTicking = true;
         runTrainTick({ db, defaultTz: config.defaultTz, senders: { sender, apns }, fetchFn: ctx.trainFetch })
+          .then(() => runConnectionTick({ db, defaultTz: config.defaultTz, senders: { sender, apns }, fetchFn: ctx.trainFetch }))
           .catch((err) => app.log.warn({ err }, 'Live-Zugstatus fehlgeschlagen'))
           .finally(() => (trainTicking = false));
       }, 60_000)

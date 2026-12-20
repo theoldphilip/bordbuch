@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 19.12.2026, App-Version 1.8.0, Datenbank-Stand 21, 306 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 19.12.2026, App-Version 1.9.0, Datenbank-Stand 22, 306 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -220,7 +220,11 @@ transport.opendata.ch, da OpenBoards keine Bahnhofssuche hat. Live 1.7.0 auf der
 abonniert); transport.opendata.ch gab für Deutschland falsche Nummern (Frankfurt 8011068 statt 8000105) und zählt nur noch mit 85… und passendem Namen.
 Speichern des DB-Zugangs prüft beide APIs. StaDa-Antwortformat nach Doku, nicht echt geprüft. · **1.8.0** Zugänge (Philip 20.12.2026: Schnittstelle, damit
 Claude Reisen für ihn anlegen kann): `GET/POST/DELETE /api/me/tokens` in `routes/auth.ts`, Web Einstellungen → „Angemeldet und Zugänge“ (`Access.tsx`),
-Liste aller eigenen Anmeldungen mit Abmelden, neuer Zugang zeigt das Token einmal. Token für Claude nur auf dem Mint unter `~/.claude/reisebuch/token` (nie im Repo). iOS noch ohne diese Seite.
+Liste aller eigenen Anmeldungen mit Abmelden, neuer Zugang zeigt das Token einmal. Token für Claude nur auf dem Mint unter `~/.claude/reisebuch/token` (nie im Repo). iOS noch ohne diese Seite. Aufrufe über `sh ~/.config/reisebuch/rb METHODE /pfad [json]`.
+DB-Zugstatus am 20.12.2026 echt geprüft (ICE 1013: Stuttgart/Ulm/Augsburg mit Verspätung, Gleis, Grund). · **1.9.0** Umstieg (Philip „Ja“ zur
+Warnung „Anschluss in Gefahr“): `trainConnections.ts` (Paare: nächster Zug ab Ankunftsbahnhof innerhalb 3 h, `stationScore`), OpenBoards `POST /arrivals`
+(`dbArrivals`), sonst geschätzt aus der Abfahrtsverspätung; Stufen ok/tight/missed je Mitglied mit `needOf(5 min, pace)`, tight nur wenn kürzer als geplant;
+Tabelle `train_connections` (Datenbank-Stand 22), `connections` in `/train-status`, Web-Zeile „Umstieg …“, iOS 1.8.0 (Build 30). Ankunftstafel nicht echt geprüft.
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
 

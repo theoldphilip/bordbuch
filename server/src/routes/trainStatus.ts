@@ -6,13 +6,14 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Ctx } from '../app.ts';
 import { checkDb, readTrainConfig, readTrainStatus, writeTrainConfig } from '../trainStatus.ts';
+import { connectionsForUser } from '../trainConnections.ts';
 import { requireAdmin, requireTripRole, requireUser } from '../auth.ts';
 import { HttpError } from '../util.ts';
 
 const token = z.string().trim().min(8, 'Zu kurz.').max(200).regex(/^\S+$/, 'Keine Leerzeichen erlaubt.');
 const configInput = z.object({ dbClientId: token.nullish(), dbApiKey: token.nullish() });
 
-export function registerTrainStatusRoutes(app: FastifyInstance, { db, trainFetch }: Ctx) {
+export function registerTrainStatusRoutes(app: FastifyInstance, { db, trainFetch, config }: Ctx) {
   const view = () => {
     const c = readTrainConfig(db);
     return {
@@ -59,6 +60,6 @@ export function registerTrainStatusRoutes(app: FastifyInstance, { db, trainFetch
         out[id] = rest;
       }
     }
-    return { enabled: true, db: view().dbConfigured, trains: out };
+    return { enabled: true, db: view().dbConfigured, trains: out, connections: connectionsForUser(db, req.params.tripId, user.id, config.defaultTz) };
   });
 }
