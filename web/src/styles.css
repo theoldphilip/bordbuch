@@ -593,3 +593,7 @@ a.btn { text-decoration: none; }
 .entry-point { padding: 6px 0; overflow-wrap: anywhere; }
 .entry-point p { margin: 2px 0; }
 .badge.warn { background: var(--warning-bg); }
+
+/* 1.8.0 Zugänge: Name links, Knopf rechts, lange Namen umbrechen */
+.row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
+.row-between > span { min-width: 0; overflow-wrap: anywhere; }

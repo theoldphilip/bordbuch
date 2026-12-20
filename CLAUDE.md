@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 19.12.2026, App-Version 1.7.2, Datenbank-Stand 21, 306 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 19.12.2026, App-Version 1.8.0, Datenbank-Stand 21, 306 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -218,7 +218,9 @@ nach Ankündigung und dem Open-Source-Client db-timetable-mcp 3.0), transport.op
 OpenBoards umgestellt (Philip fand „Timetables“ nicht mehr im Katalog; keine neuen Abos seit 11/2026, Abschaltung etwa Mitte 2027). EVA-Nummer über
 transport.opendata.ch, da OpenBoards keine Bahnhofssuche hat. Live 1.7.0 auf der Syno seit 19.12.2026. · **1.7.2** EVA-Nummer deutscher Bahnhöfe über DB StaDa (`stadaFind`, gleicher Zugang, Philip hat StaDa
 abonniert); transport.opendata.ch gab für Deutschland falsche Nummern (Frankfurt 8011068 statt 8000105) und zählt nur noch mit 85… und passendem Namen.
-Speichern des DB-Zugangs prüft beide APIs. StaDa-Antwortformat nach Doku, nicht echt geprüft.
+Speichern des DB-Zugangs prüft beide APIs. StaDa-Antwortformat nach Doku, nicht echt geprüft. · **1.8.0** Zugänge (Philip 20.12.2026: Schnittstelle, damit
+Claude Reisen für ihn anlegen kann): `GET/POST/DELETE /api/me/tokens` in `routes/auth.ts`, Web Einstellungen → „Angemeldet und Zugänge“ (`Access.tsx`),
+Liste aller eigenen Anmeldungen mit Abmelden, neuer Zugang zeigt das Token einmal. Token für Claude nur auf dem Mint unter `~/.claude/reisebuch/token` (nie im Repo). iOS noch ohne diese Seite.
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
 

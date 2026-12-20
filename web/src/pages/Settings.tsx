@@ -3,6 +3,7 @@ import { useAuth } from '../App.tsx';
 import { useDeviceSetup } from '../hooks/useDeviceSetup.ts';
 import { useVersion } from '../hooks/useVersion.ts';
 import { AboutSettings } from './settings/About.tsx';
+import { AccessSettings } from './settings/Access.tsx';
 import { AiAdmin } from './settings/Ai.tsx';
 import { DeviceSettings } from './settings/Device.tsx';
 import { FamilyAdmin } from './settings/Family.tsx';
@@ -19,6 +20,7 @@ const SECTIONS = [
   { id: 'konto', icon: '👤', title: 'Konto', sub: 'Name, Passwort, Abmelden' },
   { id: 'zeit', icon: '⏱️', title: 'Zeitbedarf', sub: 'Eigenes Tempo bei Mindestzeiten' },
   { id: 'erinnerungen', icon: '🔔', title: 'Erinnerungen', sub: 'Benachrichtigungen aufs iPhone' },
+  { id: 'zugaenge', icon: '🔑', title: 'Angemeldet und Zugänge', sub: 'Geräte abmelden, Zugang für Programme' },
   { id: 'geraet', icon: '📱', title: 'Dieses Gerät einrichten', sub: 'Zertifikat, Home-Bildschirm' },
   { id: 'familie', icon: '👪', title: 'Familie', sub: 'Konten verwalten', admin: true },
   { id: 'ki', icon: '✨', title: 'KI und Dokumente', sub: 'Claude, ChatGPT, Gemini, Ollama', admin: true },
@@ -36,6 +38,7 @@ const VIEWS: Record<SectionId, () => React.ReactElement> = {
   konto: () => <ProfileSettings />,
   zeit: () => <PaceSettings />,
   erinnerungen: () => <NotificationSettings />,
+  zugaenge: () => <AccessSettings />,
   geraet: () => <DeviceSettings />,
   familie: () => <FamilyAdmin />,
   ki: () => <AiAdmin />,

@@ -14,6 +14,11 @@ Authorization: Bearer <token>
 Tokens laufen nicht ab. Sie werden bei `POST /auth/logout` oder einem Passwortwechsel ungültig.
 Pro Gerät ein Token (`deviceName` beim Login).
 
+Eigene Anmeldungen (seit 1.8.0, jeder Benutzer nur seine):
+- `GET /me/tokens` → `[{id, deviceName, createdAt, lastUsedAt, current}]` (`id` = 16 Zeichen, nie das Token)
+- `POST /me/tokens` `{name}` → 201 `{id, deviceName, token}`: Zugang für ein Programm, Token nur in dieser Antwort, gleiche Rechte wie der Benutzer
+- `DELETE /me/tokens/:id` → 204 (abmelden)
+
 Fehler: `{"error": "Meldung", "issues": [{"path": "startLocal", "message": "…"}]}` mit passendem
 HTTP-Status (400 Validierung, 401 nicht angemeldet, 403 keine Berechtigung, 404, 409 Konflikt, 413 Datei zu groß).
 

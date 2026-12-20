@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Ctx } from '../app.ts';
 import {
@@ -47,6 +48,34 @@ export function registerAuthRoutes(app: FastifyInstance, { db }: Ctx) {
   });
 
   app.get('/api/me', async (req) => requireUser(req));
+
+  // Own sign-ins (devices and access for programs). The id is the start of the token hash; the token itself is shown once.
+  const tokenId = (hash: string) => hash.slice(0, 16);
+  app.get('/api/me/tokens', async (req) => {
+    const user = requireUser(req);
+    const rows = db.prepare('SELECT token_hash, device_name, created_at, last_used_at FROM tokens WHERE user_id = ? ORDER BY last_used_at DESC').all(user.id) as {
+      token_hash: string; device_name: string | null; created_at: string; last_used_at: string;
+    }[];
+    return rows.map((r) => ({ id: tokenId(r.token_hash), deviceName: r.device_name, createdAt: r.created_at, lastUsedAt: r.last_used_at, current: r.token_hash === req.tokenHash }));
+  });
+
+  /** A new access for a program (e.g. a script or an assistant): acts as this user with all of their rights until removed. */
+  app.post('/api/me/tokens', async (req, reply) => {
+    const user = requireUser(req);
+    const name = typeof (req.body as any)?.name === 'string' ? (req.body as any).name.trim() : '';
+    if (!name || name.length > 60) throw new HttpError(400, 'Bitte einen Namen mit höchstens 60 Zeichen angeben.');
+    const token = issueToken(db, user.id, name);
+    return reply.status(201).send({ id: tokenId(createHash('sha256').update(token).digest('hex')), deviceName: name, token });
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/me/tokens/:id', async (req, reply) => {
+    const user = requireUser(req);
+    if (!/^[0-9a-f]{16}$/.test(req.params.id)) throw new HttpError(404, 'Nicht gefunden');
+    const r = db.prepare('DELETE FROM tokens WHERE user_id = ? AND substr(token_hash, 1, 16) = ?').run(user.id, req.params.id);
+    if (!r.changes) throw new HttpError(404, 'Nicht gefunden');
+    return reply.status(204).send();
+  });
+
 
   app.patch('/api/me', async (req) => {
     const user = requireUser(req);
