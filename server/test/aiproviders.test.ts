@@ -198,6 +198,29 @@ describe('Ollama (local)', () => {
     assert.equal(g.calls.length, 2);
   });
 
+  test('photo: the instruct variant goes first when it is installed, with a 2 minute limit and the date hint (1.11.1)', async (t) => {
+    const img = { type: 'image' as const, data: Buffer.from('SCREEN'), mime: 'image/png', filename: 'bahn.png' };
+    const limits: number[] = [];
+    const real = AbortSignal.timeout.bind(AbortSignal);
+    t.mock.method(AbortSignal, 'timeout', (ms: number) => (limits.push(ms), real(ms)));
+    const run = async (installed: string[], parts: any[] = [img]) => {
+      const f = fakeFetch([
+        ...(parts[0].type === 'image' ? [show(['completion', 'thinking']), () => ({ json: { models: installed.map((name) => ({ name })) } }), show(['completion', 'vision'])] : [show(['completion'])]),
+        chat(review),
+      ]);
+      await createOllamaPrimitives({ url, model: 'qwen3:14b', fetch: f.fn }).structured({ system: 'S', parts, schema: reviewSchema, name: 'x', maxTokens: 10 });
+      return f.calls.at(-1)!.body;
+    };
+    const body = await run(['qwen3-vl:8b', 'qwen3:14b', 'qwen3-vl:8b-instruct']);
+    assert.equal(body.model, 'qwen3-vl:8b-instruct');
+    assert.equal(limits.at(-1), 120_000);
+    assert.match(body.messages[1].content, /Im Bild steht kein Datum/);
+    assert.equal((await run(['qwen3-vl:8b', 'qwen3:14b'])).model, 'qwen3-vl:8b', 'ohne instruct wie bisher');
+    const text = await run([], [{ type: 'text', text: 'Mail' }]);
+    assert.equal(limits.at(-1), 600_000, 'Text darf länger dauern');
+    assert.doesNotMatch(text.messages[1].content, /Im Bild/);
+  });
+
   test('cut off, empty or wrong answers are errors (then Claude steps in)', async () => {
     const run = (a: () => unknown) => createOllamaPrimitives({ url, model: 'm', fetch: fakeFetch([show([]), a as any]).fn }).structured({ system: 'S', parts: [], schema: reviewSchema, name: 'x', maxTokens: 10 });
     await assert.rejects(run(chat(review, { done_reason: 'length' })), /abgeschnitten/);
@@ -248,6 +271,15 @@ describe('fallback', () => {
     const out = await e.extract({ files: [], context: {} as any });
     assert.equal(out.summary, 'gpt-x');
     assert.equal(e.model, 'ChatGPT (gpt-x)');
+  });
+
+  test('a change of provider is logged with its reason, without file names; no change, no line (1.11.1)', async () => {
+    const lines: string[] = [];
+    const second = { id: 'anthropic' as const, extractor: fake('claude-x') };
+    await chainExtractor([{ id: 'ollama', extractor: fake('q', 'Ollama: „Rechnung Muster.pdf“ enthält keinen Text (gescannt?).') }, second], (m) => lines.push(m))!.extract({ files: [], context: {} as any });
+    assert.deepEqual(lines, ['KI-Wechsel: Claude (claude-x) hat übernommen. Grund: Ollama: „…“ enthält keinen Text (gescannt?).']);
+    await chainExtractor([{ id: 'ollama', extractor: fake('q') }, second], (m) => lines.push(m))!.extract({ files: [], context: {} as any });
+    assert.equal(lines.length, 1);
   });
 
   test('when all fail, every reason is in the message', async () => {

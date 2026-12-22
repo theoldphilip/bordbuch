@@ -116,6 +116,8 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
   const factory = opts.aiFactory ?? defaultFactory();
   let current: Extractor | null = null;
   let members: ChainMember[] = [];
+  // Set once the logger exists. Info, not a warning: with Ollama a change of provider is normal (web search, scans).
+  let aiLog: (message: string) => void = () => {};
   const ai: AiHub =
     opts.extractor !== undefined
       ? { current: () => opts.extractor ?? null, chain: () => [], reload: () => {}, configurable: false, factory }
@@ -124,7 +126,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
           chain: () => members,
           reload: () => {
             members = buildChain(db, config, factory);
-            current = chainExtractor(members);
+            current = chainExtractor(members, (m) => aiLog(m));
           },
           configurable: true,
           factory,
@@ -245,6 +247,7 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
     trustProxy: true,
   });
 
+  aiLog = (m) => app.log.info(m);
   if (ai.configurable) {
     const chain = ai.chain();
     app.log.info(chain.length ? `KI aktiv: ${chain.map((m) => `${PROVIDER_LABEL[m.id]} (${m.extractor.model})`).join(' → ')}` : 'KI aus (kein Schlüssel in Einstellungen oder .env)');

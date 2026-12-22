@@ -38,7 +38,7 @@ services:
       GEMINI_MODEL: ${GEMINI_MODEL:-}
       OLLAMA_URL: ${OLLAMA_URL:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
-      OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-}   # Fotos/Belege, Standard qwen3-vl:8b (nur wenn installiert)
+      OLLAMA_VISION_MODEL: ${OLLAMA_VISION_MODEL:-}   # Fotos/Belege, Standard qwen3-vl:8b-instruct, sonst qwen3-vl:8b (nur wenn installiert)
       OLLAMA_EMBED_MODEL: ${OLLAMA_EMBED_MODEL:-}     # Suche im Dokumentinhalt, Standard bge-m3
       # Live-Flugstatus (AeroDataBox über RapidAPI), optional; auch als Admin in den Einstellungen eintragbar.
       FLIGHTDATA_API_KEY: ${FLIGHTDATA_API_KEY:-}

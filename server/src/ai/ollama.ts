@@ -13,6 +13,11 @@ import { recordUsage } from './usage.ts';
 const LABEL = 'Ollama';
 /** Local models are slow, the first call also loads the model: allow 10 minutes. */
 const TIMEOUT_MS = 600_000;
+/** With a photo at most 2 minutes, then the next provider steps in (1.11.1). A good vision model needs about 30 seconds. */
+const IMAGE_TIMEOUT_MS = 120_000;
+/** Local models tend to fill in today's date when the picture shows none, without saying so. Repeated at the end of the request. */
+export const IMAGE_HINT =
+  'Wichtig bei Bildern: Prüfe, ob im Bild wirklich ein Datum (Tag und Monat) steht. Steht keines da, setze bei allen Einträgen confidence auf "low" und schreibe in warnings: "Im Bild steht kein Datum, bitte das Datum prüfen." Uhrzeiten allein sind kein Datum. confirmation nur, wenn eine Buchungsnummer im Bild steht, sonst null; eine Zug- oder Flugnummer ist keine Buchungsnummer.';
 /** Context window. Ollama's default (a few thousand tokens) is too small for a booking with many days. */
 const NUM_CTX = 32_768;
 /** Fewer characters than this from a PDF = scan without text. */
@@ -61,11 +66,15 @@ const sameModel = (a: string, b: string) => a === b || a === `${b}:latest` || `$
 
 /** Model for photos (receipts, screenshots) when the main model cannot read images (1.6.0). Used only if installed. */
 export const DEFAULT_VISION_MODEL = 'qwen3-vl:8b';
+/** Tried in this order (1.11.1). Same size, but the instruct variant answers directly instead of thinking for minutes. */
+export const VISION_MODELS = ['qwen3-vl:8b-instruct', DEFAULT_VISION_MODEL];
 
 export function createOllamaPrimitives(opts: { url: string; model: string; visionModel?: string | null; fetch?: FetchFn }): Primitives {
   const fetchFn = opts.fetch ?? fetch;
   const base = ollamaBase(opts.url);
-  const visionModel = (opts.visionModel ?? (process.env.OLLAMA_VISION_MODEL?.trim() || DEFAULT_VISION_MODEL)).trim();
+  /** A model set by the admin wins; otherwise the first installed one of the list. */
+  const chosenVision = (opts.visionModel ?? process.env.OLLAMA_VISION_MODEL ?? '').trim();
+  const visionModels = chosenVision ? [chosenVision] : VISION_MODELS;
   const caps = new Map<string, Promise<string[]>>();
   /** What a model can do ("vision", "thinking", …), asked once. Older Ollama versions do not say: then nothing extra. */
   const capabilitiesOf = (model: string) => {
@@ -84,12 +93,14 @@ export function createOllamaPrimitives(opts: { url: string; model: string; visio
   const capabilities = () => capabilitiesOf(opts.model);
   /** The vision model, if it is installed and can read images; else null. */
   const visionFallback = async (): Promise<string | null> => {
-    if (!visionModel || sameModel(visionModel, opts.model)) return null;
     try {
       const tags = await request(fetchFn, base, '/api/tags', undefined, 30_000);
       const names: string[] = (tags?.models ?? []).map((m: any) => String(m?.name ?? m?.model ?? ''));
-      if (!names.some((n) => sameModel(n, visionModel))) return null;
-      return (await capabilitiesOf(visionModel)).includes('vision') ? visionModel : null;
+      for (const m of visionModels) {
+        if (sameModel(m, opts.model) || !names.some((n) => sameModel(n, m))) continue;
+        if ((await capabilitiesOf(m)).includes('vision')) return m;
+      }
+      return null;
     } catch {
       return null;
     }
@@ -117,11 +128,12 @@ export function createOllamaPrimitives(opts: { url: string; model: string; visio
           if (text.length < MIN_PDF_TEXT) throw new ExtractionError(`${LABEL}: „${p.filename}“ enthält keinen Text (gescannt?).`);
           texts.push(`Inhalt der PDF-Datei "${p.filename}" (als Text):\n\n${text}`);
         } else {
-          if (!can.includes('vision')) throw new ExtractionError(`${LABEL}: Das Modell ${opts.model} kann keine Bilder lesen${visionModel ? ` (und ${visionModel} ist nicht installiert)` : ''}.`);
+          if (!can.includes('vision')) throw new ExtractionError(`${LABEL}: Das Modell ${opts.model} kann keine Bilder lesen (und ${visionModels[0]} ist nicht installiert).`);
           texts.push(`(Bild: ${p.filename})`);
           images.push(p.data.toString('base64'));
         }
       }
+      if (images.length) texts.push(IMAGE_HINT);
       const res = await request(fetchFn, base, '/api/chat', {
         model,
         stream: false,
@@ -132,7 +144,7 @@ export function createOllamaPrimitives(opts: { url: string; model: string; visio
           { role: 'system', content: `${system}\n\nAntworte ausschließlich mit JSON nach dem vorgegebenen Schema.` },
           { role: 'user', content: texts.join('\n\n'), ...(images.length ? { images } : {}) },
         ],
-      });
+      }, images.length ? IMAGE_TIMEOUT_MS : TIMEOUT_MS);
       recordUsage('ollama', model, { input: res?.prompt_eval_count ?? 0, output: res?.eval_count ?? 0 });
       const text = String(res?.message?.content ?? '').trim();
       if (res?.done_reason === 'length') throw new ExtractionError(`${LABEL}: Die Antwort wurde abgeschnitten (zu viele Daten).`);

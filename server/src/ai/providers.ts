@@ -121,9 +121,9 @@ export function buildChain(db: DB, config: AppConfig, factory: ExtractorFactory)
 /**
  * One extractor over the chain: each call goes to the first provider; if it fails, to the next. The error of every
  * provider that was tried ends up in the message, so the admin sees why (key, limit, outage). `model` names the
- * provider and model that answered last.
+ * provider and model that answered last. `log` gets one line per change of provider with the reason (1.11.1); names in „…“ (files) are left out.
  */
-export function chainExtractor(chain: ChainMember[]): Extractor | null {
+export function chainExtractor(chain: ChainMember[], log: (message: string) => void = () => {}): Extractor | null {
   if (chain.length === 0) return null;
   let last = chain[0]!;
   const label = (m: ChainMember) => `${PROVIDER_LABEL[m.id]} (${m.extractor.model})`;
@@ -136,6 +136,7 @@ export function chainExtractor(chain: ChainMember[]): Extractor | null {
       try {
         const out = await fn.apply(m.extractor, args);
         last = m;
+        if (errors.length) log(`KI-Wechsel: ${label(m)} hat übernommen. Grund: ${errors.join(' · ').replace(/„[^“]*“/g, '„…“').slice(0, 500)}`);
         return out;
       } catch (err) {
         const msg = describeAiError(err);
