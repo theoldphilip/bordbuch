@@ -94,6 +94,13 @@ export function normalizeExtraction(ai: AiResult, ctx: ExtractionContext, model:
     const details = Object.fromEntries(Object.entries(allDetails).filter(([k]) => !(PAYMENT_DETAIL_KEYS as readonly string[]).includes(k)));
     // "RE6 (89726)" → "RE 89726": the live train status needs the train number, not the line (1.11.0).
     if (i.type === 'train' && details.trainNumber) details.trainNumber = trainNumberText(details.trainNumber);
+    if (i.type === 'train') {
+      // Local models (1.11.2): "Gl. 10" as platform, the platform again as seat, "n/a".
+      const track = /^(?:Gl\.?|Gleis)\s*(?=\d)/i;
+      if (details.platform) details.platform = details.platform.replace(track, '');
+      if (details.seat && track.test(details.seat)) delete details.seat;
+      for (const key of ['platform', 'seat']) if (/^(n\/a|null|-|–)$/i.test(details[key] ?? '')) delete details[key];
+    }
     // Deadlines (1.7.0) stay in details, but only as a real date (or date and time).
     for (const key of ['cancelUntil', 'bookBy']) {
       if (key in details) {
@@ -113,7 +120,8 @@ export function normalizeExtraction(ai: AiResult, ctx: ExtractionContext, model:
     location: clean(i.location),
     confirmation: clean(i.confirmation),
     // Local models often repeat the hotel name as provider (1.5.0): shown twice in the plan, so dropped.
-    provider: sameText(clean(i.provider), i.title) ? null : clean(i.provider),
+    // Same for a train number as provider (1.11.2).
+    provider: sameText(clean(i.provider), i.title) || (i.type === 'train' && /^[A-Z]{1,4}\s?\d/.test(i.provider?.trim() ?? '')) ? null : clean(i.provider),
     cost,
     currency: currency(i.currency),
     ...payment(cost, allDetails),

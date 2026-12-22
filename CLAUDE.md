@@ -3,7 +3,7 @@
 > **Claude Code auf dem Mac (iPhone-App unter `ios/`): Diese Datei ist nicht dein Briefing.** Für dich gilt `ios/CLAUDE.md`. Server, Web,
 > SSH zur Synology und Updates sind nicht deine Aufgabe; alles außerhalb von `ios/` ist für dich nur zum Lesen.
 
-Stand: 22.12.2026, App-Version 1.11.1, Datenbank-Stand 23, 335 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
+Stand: 22.12.2026, App-Version 1.11.2, Datenbank-Stand 23, 336 Server-Tests grün. Diese Datei ist die vollständige Übergabe aus
 einer früheren Claude-Code-Sitzung (Cloud, Web). Wer sie liest, setzt die Arbeit dort fort, wo sie aufgehört hat. Lies sie ganz,
 bevor du etwas änderst, und prüfe Aussagen über Code im Repo nach, statt dich auf diese Datei zu verlassen (Code gewinnt).
 
@@ -237,7 +237,9 @@ auch im Ansichtsmodus abhakbar), Bahn-Screenshots im KI-Prompt und „RE6 (89726
 „Frankfurt(M)“ = „Frankfurt (Main)“ (`stationWords`). EU 261: Schwelle 3 h gilt, die Reform war am 22.12.2026 nicht anwendbar; bei Änderung `claims.ts` anpassen. iOS 1.9.0 (Build 31). · **1.11.1** Bilder mit Ollama:
 `qwen3-vl:8b-instruct` vor `qwen3-vl:8b` (`VISION_MODELS`; gemessen am 22.12.2026 mit einem bahn.de-Screenshot: 24–32 s, das alte Modell nach 75 s ohne
 Antwort und auf der Syno nach etwa 5 min abgebrochen), Grenze 2 min nur bei Bildern, `IMAGE_HINT` (das Modell setzte sonst ohne Warnung das heutige Datum
-ein), Log-Zeile „KI-Wechsel: … Grund: …“ aus `chainExtractor` (info, ohne Dateinamen).
+ein), Log-Zeile „KI-Wechsel: … Grund: …“ aus `chainExtractor` (info, ohne Dateinamen). · **1.11.2** Zug aus Bild: das Modell nahm die
+Fahrtrichtung („nach Köln/Bonn Flughafen“) als Ziel, `IMAGE_HINT` erklärt jetzt Ziel und Gleis; `normalize.ts` räumt Gleis/Sitzplatz/Anbieter bei Zügen auf.
+Bei jeder Änderung am Hinweis mit echten Bildern nachmessen, das Modell reagiert empfindlich auf die Formulierung.
 
 ## 6. Offene Punkte (Reihenfolge nach Philips Wünschen)
 
@@ -333,6 +335,6 @@ nach 5 Minuten Verspätung nicht mehr gesendet.
 ## 10. Erste Schritte in einer neuen Sitzung
 
 1. `git pull`, diese Datei und `README.md` lesen, `git log --oneline -10` ansehen.
-2. `npm run install:all`, `cd server && npm test` (sollte 335 grün sein), `cd web && npm run build`. Auf dem Mint liegt Node 24 unter
+2. `npm run install:all`, `cd server && npm test` (sollte 336 grün sein), `cd web && npm run build`. Auf dem Mint liegt Node 24 unter
    `~/.local/node/bin` (System-Node ist 20, zu alt): `export PATH=$HOME/.local/node/bin:$PATH`.
 3. Philip begrüßen, kurz den Stand nennen (Server 1.5.0; iPhone-App siehe `ios/STAND.md`) und fragen, was als Nächstes dran ist. Ohne Auftrag nichts ändern.

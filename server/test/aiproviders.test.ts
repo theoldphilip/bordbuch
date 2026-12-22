@@ -215,6 +215,7 @@ describe('Ollama (local)', () => {
     assert.equal(body.model, 'qwen3-vl:8b-instruct');
     assert.equal(limits.at(-1), 120_000);
     assert.match(body.messages[1].content, /Im Bild steht kein Datum/);
+    assert.match(body.messages[1].content, /Fahrtrichtung.*NICHT das Ziel des Reisenden/, 'sonst steht der Endbahnhof des Zuges als Ziel da');
     assert.equal((await run(['qwen3-vl:8b', 'qwen3:14b'])).model, 'qwen3-vl:8b', 'ohne instruct wie bisher');
     const text = await run([], [{ type: 'text', text: 'Mail' }]);
     assert.equal(limits.at(-1), 600_000, 'Text darf länger dauern');

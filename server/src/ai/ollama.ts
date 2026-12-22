@@ -17,7 +17,7 @@ const TIMEOUT_MS = 600_000;
 const IMAGE_TIMEOUT_MS = 120_000;
 /** Local models tend to fill in today's date when the picture shows none, without saying so. Repeated at the end of the request. */
 export const IMAGE_HINT =
-  'Wichtig bei Bildern: Prüfe, ob im Bild wirklich ein Datum (Tag und Monat) steht. Steht keines da, setze bei allen Einträgen confidence auf "low" und schreibe in warnings: "Im Bild steht kein Datum, bitte das Datum prüfen." Uhrzeiten allein sind kein Datum. confirmation nur, wenn eine Buchungsnummer im Bild steht, sonst null; eine Zug- oder Flugnummer ist keine Buchungsnummer.';
+  'Wichtig bei Bildern: Prüfe, ob im Bild wirklich ein Datum (Tag und Monat) steht. Steht keines da, setze bei allen Einträgen confidence auf "low" und schreibe in warnings: "Im Bild steht kein Datum, bitte das Datum prüfen." Uhrzeiten allein sind kein Datum. confirmation nur, wenn eine Buchungsnummer im Bild steht, sonst null; eine Zug- oder Flugnummer ist keine Buchungsnummer. Bei Zügen: Neben der Zugnummer steht oft die Fahrtrichtung ("nach …", "Richtung …"), das ist der Endbahnhof des Zuges und NICHT das Ziel des Reisenden. to (und das Ziel in title) ist der Bahnhof, der bei der Ankunftszeit dieses Zuges steht; bei einem Umstieg ist das der Bahnhof, an dem der nächste Zug abfährt. Zu jedem Zug gehört in details platform mit dem Gleis, das in der Zeile der Abfahrtszeit steht ("Gl. 9" wird "9"). seat nur, wenn ein Sitzplatz genannt ist.';
 /** Context window. Ollama's default (a few thousand tokens) is too small for a booking with many days. */
 const NUM_CTX = 32_768;
 /** Fewer characters than this from a PDF = scan without text. */

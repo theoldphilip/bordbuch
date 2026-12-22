@@ -9,7 +9,7 @@ import { claimText, mayBeEu261, runClaimTick, trainPercent } from '../src/claims
 import { runConnectionTick } from '../src/trainConnections.ts';
 import { parseTrainNumber, pickNextTrains, pickSbbTrains, pickStada, runTrainTick, stationScore } from '../src/trainStatus.ts';
 import { runFlightTick } from '../src/flightStatus.ts';
-import { trainNumberText } from '../src/ai/normalize.ts';
+import { normalizeExtraction, trainNumberText } from '../src/ai/normalize.ts';
 
 const TZ = 'Europe/Berlin';
 const base = { tripId: 't', startTz: TZ, endTz: TZ, location: null, confirmation: null, provider: null, cost: null, currency: null, notes: null, cruiseDayId: null, infos: [], createdAt: '', updatedAt: '' };
@@ -98,6 +98,16 @@ describe('names and numbers', () => {
     assert.deepEqual(parseTrainNumber('RE 6 (Zug 89726)'), { category: 'RE', number: '89726' });
     assert.deepEqual(parseTrainNumber('IC 8 (Richtung Bern)'), { category: 'IC', number: '8' });
     assert.deepEqual(['RE6 (89726)', 'ICE1013', 'ICE 1013', 'Nachtzug'].map(trainNumberText), ['RE 89726', 'ICE 1013', 'ICE 1013', 'Nachtzug']);
+  });
+  test('train from a picture: platform as a plain number, no platform as seat, no train number as provider (1.11.2)', () => {
+    const run = (provider: string, details: Record<string, string>) => {
+      const item: any = { type: 'train', title: 'A → B', startLocal: '2027-02-20T09:12', startTz: null, endLocal: null, endTz: null, location: null, confirmation: null, provider, cost: null, currency: null, notes: null, cruiseDayId: null, details: Object.entries(details).map(([key, value]) => ({ key, value })), infos: [], confidence: 'high' };
+      const i = normalizeExtraction({ suggestedTripTitle: null, documentKind: 'x', summary: '', items: [item], cruise: null, warnings: [] }, { today: '2027-02-01', defaultTz: 'Europe/Zurich', tripTitle: 'T', cruiseDays: [] }, 'm').items[0]!;
+      return [i.provider, i.details];
+    };
+    assert.deepEqual(run('RE6 (89726)', { platform: 'Gl. 10', seat: 'Gl. 5' }), [null, { platform: '10' }]);
+    assert.deepEqual(run('SBB', { platform: 'Gleis 7A', seat: 'Wagen 5, Platz 61' }), ['SBB', { platform: '7A', seat: 'Wagen 5, Platz 61' }]);
+    assert.deepEqual(run('Deutsche Bahn', { platform: 'n/a', seat: 'n/a' }), ['Deutsche Bahn', {}]);
   });
 });
 
