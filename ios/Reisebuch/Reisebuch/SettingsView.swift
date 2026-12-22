@@ -100,6 +100,7 @@ struct SettingsView: View {
     private func page(_ s: SettingsSection) -> some View {
         switch s {
         case .account: AccountSettingsView(onLoggedOut: { dismiss() })
+        case .access: AccessSettingsView()
         case .pace: PaceSettingsView()
         case .reminders: ReminderSettingsView()
         case .device: DeviceSettingsView()

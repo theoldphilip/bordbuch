@@ -74,7 +74,7 @@ struct SettingsLogicTests {
     }
 
     @Test func adminSections() {
-        #expect(SettingsSection.visible(isAdmin: false) == [.account, .pace, .reminders, .device, .ai, .about])
+        #expect(SettingsSection.visible(isAdmin: false) == [.account, .access, .pace, .reminders, .device, .ai, .about])
         #expect(SettingsSection.visible(isAdmin: true).contains(.family))
         #expect(SettingsSection.pace.title == "Zeitbedarf")
     }

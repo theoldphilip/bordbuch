@@ -115,6 +115,9 @@ struct CostsTabView: View {
             if ReceiptLogic.shows(canEdit: edit.canEdit, aiEnabled: session.aiStatus?.enabled), !offline {
                 ReceiptSection(tripId: edit.tripId)
             }
+            if let claims = costs?.claims, !claims.isEmpty {
+                ClaimsSection(tripId: edit.tripId, claims: claims, canEdit: edit.isEditor && !offline) { await load() }
+            }
             if let costs, !offline {
                 HomeCurrencySection(costs: costs) { await load() }
             }

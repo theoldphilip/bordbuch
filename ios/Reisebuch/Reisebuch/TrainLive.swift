@@ -38,6 +38,15 @@ nonisolated struct TrainTransfer: Codable, Equatable {
     var level: String? = nil
     var needMinutes: Int? = nil
     var needNormalMinutes: Int? = nil
+    var nextCancelled: Bool? = nil
+    /// Nächste direkte Züge bei verpasstem Anschluss oder Ausfall (1.9.0, Server 1.11.0).
+    var alternatives: [NextTrain]? = nil
+}
+
+nonisolated struct NextTrain: Codable, Equatable {
+    var train: String
+    var time: String
+    var platform: String? = nil
 }
 
 nonisolated struct TrainStatusResponse: Codable {
@@ -80,6 +89,8 @@ enum TrainLiveLogic {
     /// „Umstieg Bochum Hbf: noch 1 min (geplant 7 min, nötig 5 min normal, 10 min persönlich) · Ankunft 16:23 (+6)“ wie `transferLine` in Trip.tsx.
     static func transferLine(_ t: TrainTransfer) -> String {
         let station = t.station ?? "?"
+        let next = nextText(t.alternatives)
+        if t.nextCancelled == true { return "⚠️ Umstieg \(station): Anschlusszug fällt aus\(next)" }
         let missed = t.level == "missed"
         let state = missed
             ? "nicht erreichbar (Ankunft \(FlightLiveLogic.clock(t.arrRevised) ?? "?"), Abfahrt \(FlightLiveLogic.clock(t.depRevised) ?? "?"))"
@@ -89,11 +100,20 @@ enum TrainLiveLogic {
         let needText = need != normal ? "\(normal) min normal, \(need) min persönlich" : "\(need) min"
         let arr = !missed && (t.arrDelay ?? 0) != 0 ? " · Ankunft \(FlightLiveLogic.clock(t.arrRevised) ?? "?") (+\(t.arrDelay ?? 0))" : ""
         let warn = isTransferAlert(t) ? "⚠️ " : ""
-        return "\(warn)Umstieg \(station): \(state) (geplant \(t.plannedMinutes ?? 0) min, nötig \(needText))\(arr)\(t.estimated == true ? ", geschätzt" : "")"
+        return "\(warn)Umstieg \(station): \(state) (geplant \(t.plannedMinutes ?? 0) min, nötig \(needText))\(arr)\(t.estimated == true ? ", geschätzt" : "")\(next)"
+    }
+
+    /// „. Nächster: ICE 517 um 17:02, Gl. 6; danach ICE 519 um 18:02“ oder leer.
+    static func nextText(_ list: [NextTrain]?) -> String {
+        guard let list, !list.isEmpty else { return "" }
+        let parts = list.map { n in
+            "\(n.train) um \(FlightLiveLogic.clock(n.time) ?? "?")" + ((n.platform ?? "").isEmpty ? "" : ", Gl. \(n.platform ?? "")")
+        }
+        return ". Nächster: " + parts.joined(separator: "; danach ")
     }
 
     static func isTransferAlert(_ t: TrainTransfer) -> Bool {
-        t.level == "tight" || t.level == "missed"
+        t.level == "tight" || t.level == "missed" || t.nextCancelled == true
     }
 
     /// Enthält der Ablauf einen Zug?

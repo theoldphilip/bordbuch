@@ -309,3 +309,5 @@ am Zug wie `trainLine` in Trip.tsx, rot ab 5 min/Ausfall, `has` nonisolated; `GE
 **Neu in 1.7.2** (Build 29, Server 1.7.2): Anleitung im Bereich Live-Zugstatus nennt zusätzlich „StaDa - Station Data“ (Bahnhofssuche des Servers).
 
 **Neu in 1.8.0** (Build 30, Server 1.9.0): Umstieg in den nächsten Zug. `TrainTransfer` und `TrainStatusResponse.connections` (optional), `TrainLiveLogic.transferLine`/`isTransferAlert` in `TrainLive.swift`, Zeile im Ablauf unter dem ersten Zug (rot bei knapp/verpasst), `TimelineContext.transfers`. Tests `V18Tests.swift`.
+
+**Neu in 1.9.0** (Build 31, Server 1.11.0, Philip 22.12.2026 „1-5“): `Journey.swift` (`LiveBuffer`, `LiveBufferLogic.line` wie `bufferLine` in Trip.tsx, `GET /trips/:id/live-buffers` alle 2 min; `Claim`, `ClaimsSection` im Reiter Kosten, auch im Ansichtsmodus), `Access.swift` (Einstellungen „Angemeldet und Zugänge“, `SettingsSection.access`), nächster Zug in `TrainLiveLogic.transferLine` (`alternatives`, `nextCancelled`). Tests `V19Tests.swift`.

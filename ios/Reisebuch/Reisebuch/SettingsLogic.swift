@@ -111,6 +111,8 @@ nonisolated struct TripCosts: Decodable {
     /// Ungefähre Summe in der eigenen Währung (EZB-Kurse, Server 1.6.0); fehlt bei älteren Servern.
     var converted: ConvertedCosts? = nil
     var convertError: String? = nil
+    /// Mögliche Entschädigungen (Server 1.11.0).
+    var claims: [Claim]? = nil
 }
 
 nonisolated struct ConvertedCosts: Decodable, Equatable {
@@ -183,12 +185,13 @@ enum ShareRights {
 // MARK: - Einstellungen
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case account, pace, reminders, device, family, ai, mail, flightStatus, trainStatus, homeAssistant, status, about
+    case account, access, pace, reminders, device, family, ai, mail, flightStatus, trainStatus, homeAssistant, status, about
     var id: String { rawValue }
 
     var icon: String {
         switch self {
         case .account: return "👤"
+        case .access: return "🔑"
         case .pace: return "⏱️"
         case .reminders: return "🔔"
         case .device: return "📱"
@@ -206,6 +209,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .account: return "Konto"
+        case .access: return "Angemeldet und Zugänge"
         case .pace: return "Zeitbedarf"
         case .reminders: return "Erinnerungen"
         case .device: return "Dieses Gerät"
@@ -223,6 +227,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     var subtitle: String {
         switch self {
         case .account: return "Name, Passwort, Server, Abmelden"
+        case .access: return "Geräte abmelden, Zugang für Programme"
         case .pace: return "Eigenes Tempo bei Mindestzeiten"
         case .reminders: return "Mitteilungen und Erinnerungen am Ort"
         case .device: return "Erlaubnisse, Offline-Daten, Zertifikat"

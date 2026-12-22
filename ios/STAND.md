@@ -72,3 +72,8 @@ Ergebnis: bestanden.
 ## Nachtrag 20.12.2026: 1.8.0 (Build 30)
 - Umstieg in den nächsten Zug (Server 1.9.0): Zeile „Umstieg Bochum Hbf: noch 1 min (geplant 7 min, nötig 5 min …)“ unter dem ersten Zug, rot bei knapp oder verpasst.
 - Neu `V18Tests.swift` (3 Tests). 165 Tests grün, keine Warnungen. Version 1.8.0 / 30 in allen 10 Vorkommen.
+
+## Nachtrag 22.12.2026: 1.9.0 (Build 31)
+- Zeile „Puffer bis Abflug …“ unter Zug und Flug, nächster Zug bei verpasstem Anschluss, Karte „Entschädigung“ unter Kosten, Einstellungen → „Angemeldet und Zugänge“ (Server 1.11.0).
+- Neu `V19Tests.swift` (4 Tests). 169 Tests grün, keine Warnungen. Version 1.9.0 / 31 in allen 10 Vorkommen.
+- IPA `ios/Installation/1.9.0-b31/`, SHA256 `1680170ebcb8b7c5199203d9358f565ac417d6c4843bb5a6555832f790caac6c`; 1.7.1-b28 entfernt.
