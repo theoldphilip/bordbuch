@@ -79,6 +79,9 @@ export function writeTrainConfig(db: DB, v: TrainConfig): void {
 /** "ICE 75", "ice75", "IC 8 (Richtung Bern)" → {category: "ICE", number: "75"}; null when there is no number. */
 export function parseTrainNumber(v: unknown): { category: string | null; number: string } | null {
   if (typeof v !== 'string') return null;
+  // "RE 6 (89726)" as in DB Navigator: line first, train number in brackets. The number identifies the train.
+  const line = v.toUpperCase().match(/\b([A-Z]{1,4})\s*\d{0,3}\s*\((?:ZUG(?:NR\.?|NUMMER)?\s*)?0*(\d{3,6})\)/);
+  if (line) return { category: line[1]!, number: line[2]! };
   const m = v.toUpperCase().match(/\b([A-Z]{1,4})?\s*0*(\d{1,6})\b/);
   if (!m) return null;
   return { category: m[1] ?? null, number: m[2]! };
@@ -298,8 +301,10 @@ export function stationWords(name: string): string[] {
     .replace(/ß/g, 'ss').replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
     .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/hauptbahnhof/g, ' hbf ')
+    .replace(/(fern|regional)bahnhof/g, ' $1bf ')
+    .replace(/\bfrankfurt\s*(\(\s*m\s*\)|a\.\s*m\.)/g, 'frankfurt main ')
     .split(/[^a-z0-9]+/)
-    .filter(Boolean)
+    .filter((w) => w && w !== 'am')
     .map((w) => (w === 'hb' ? 'hbf' : w));
 }
 
@@ -426,6 +431,84 @@ export async function checkTrain(
     return live ? { ...live, stationId: live.stationId ?? station.id, stopId: null } : null;
   }
   return null;
+}
+
+// ---------- next trains in the same direction (1.11.0) ----------
+
+export interface NextTrain {
+  /** "ICE 517" */
+  train: string;
+  /** Local departure time (current, else planned) */
+  time: string;
+  platform: string | null;
+}
+
+/**
+ * Trains of an OpenBoards /departures answer that go to `target`: its EVA number or name is the destination or one of
+ * the stops ("via"). `skip` is the missed train. The board may name only some stops, so a train can be left out.
+ */
+export function pickNextTrains(body: any, target: { id: string | null; name: string }, afterLocal: string, tz: string, skip: string | null, max = 2): NextTrain[] {
+  const names = new Map<string, string[]>();
+  for (const p of Array.isArray(body?.stopPlaces) ? body.stopPlaces : []) {
+    names.set(String(p?.evaNumber), (Array.isArray(p?.localizedNames) ? p.localizedNames : []).map((n: any) => String(n?.name ?? '')));
+  }
+  const fits = (n: string) => !!n && (stationScore(target.name, n) > 0 || stationScore(n, target.name) > 0);
+  const out: (NextTrain & { at: string })[] = [];
+  for (const e of Array.isArray(body?.departures) ? body.departures : []) {
+    if (e?.cancelled === true || e?.journeyInfo?.journeyCancelled === true || e?.noPassengerChange === true) continue;
+    const category = clean(e?.transport?.category);
+    const number = clean(e?.transport?.journeyNumber);
+    if (!number || number === skip || /^bus$/i.test(category ?? '')) continue;
+    const info = e.journeyInfo ?? {};
+    const stops: any[] = [...(Array.isArray(e.transport?.via) ? e.transport.via : []), info.differingDestination ?? info.destination].filter((s) => s && s.cancelled !== true);
+    const evas = [...stops.map((s) => String(s.evaNumber)), ...(info.differingDestination ? [] : (e.transport?.direction?.stopPlaces ?? []).map((s: any) => String(s?.evaNumber)))];
+    const texts: string[] = info.differingDestination ? [] : (e.transport?.direction?.texts ?? []).map(String);
+    if (!evas.some((id) => id === target.id || (names.get(id) ?? []).some(fits)) && !texts.some(fits)) continue;
+    const time = localAt(e.time, tz) ?? localAt(e.timeSchedule, tz);
+    if (!time || time < afterLocal) continue;
+    out.push({ train: `${category ? `${category} ` : ''}${number}`, time, at: time, platform: clean(e.platform?.name) ?? clean(e.platformSchedule?.name) });
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at)).slice(0, max).map(({ at: _a, ...t }) => t);
+}
+
+/** Direct trains of a transport.opendata.ch /connections answer. */
+export function pickSbbTrains(body: any, afterLocal: string, skip: string | null, max = 2): NextTrain[] {
+  const out: NextTrain[] = [];
+  for (const c of Array.isArray(body?.connections) ? body.connections : []) {
+    const rides = (Array.isArray(c?.sections) ? c.sections : []).filter((s: any) => s?.journey);
+    if (rides.length !== 1) continue;
+    const j = rides[0].journey;
+    const number = clean(j.number);
+    const dep = rides[0].departure ?? c.from;
+    const time = isoLocal(dep?.prognosis?.departure) ?? isoLocal(dep?.departure);
+    if (!time || time < afterLocal || (skip && number?.replace(/^0+/, '') === skip)) continue;
+    out.push({ train: [clean(j.category), number].filter(Boolean).join(' ') || 'Zug', time, platform: clean(dep?.prognosis?.platform) ?? clean(dep?.platform) });
+  }
+  return out.sort((a, b) => a.time.localeCompare(b.time)).slice(0, max);
+}
+
+/** The next direct trains from a station (German EVA number, else over the SBB data) towards `to`, leaving at or after `afterLocal`. */
+export async function findNextTrains(
+  { stationId, from, to, afterLocal, tz, skip }: { stationId: string | null; from: string; to: string; afterLocal: string; tz: string; skip: string | null },
+  cfg: TrainConfig,
+  fetchFn: FetchFn,
+): Promise<NextTrain[]> {
+  if (stationId?.startsWith('80')) {
+    if (!cfg.dbClientId || !cfg.dbApiKey) return [];
+    const target = await findStation(to, cfg, fetchFn).catch(() => null);
+    const board = await dbDepartures(cfg, stationId, toInstant(afterLocal, tz), 240, fetchFn);
+    return board ? pickNextTrains(board, { id: target?.id ?? null, name: to }, afterLocal, tz, skip) : [];
+  }
+  if (!stationId?.startsWith('85')) return [];
+  const url = `${SBB_BASE}/connections?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&date=${afterLocal.slice(0, 10)}&time=${afterLocal.slice(11, 16)}&limit=6&transportations[]=train`;
+  let res: Response;
+  try {
+    res = await fetchFn(url, { signal: AbortSignal.timeout(20_000) });
+  } catch (err) {
+    throw new TrainDataError(`Keine Verbindung zu transport.opendata.ch (${(err as Error).message}).`);
+  }
+  if (!res.ok) throw new TrainDataError(`transport.opendata.ch: Fehler ${res.status}.`);
+  return pickSbbTrains(await res.json().catch(() => null), afterLocal, skip);
 }
 
 // ---------- schedule and notifications ----------

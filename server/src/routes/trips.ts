@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Ctx } from '../app.ts';
 import { requireTripRole, requireUser } from '../auth.ts';
+import { claimsOf, setClaimStatus } from '../claims.ts';
 import { computeCosts } from '../costs.ts';
 import { convertCosts, currentFx } from '../fx.ts';
 import { tx } from '../db.ts';
@@ -108,12 +109,23 @@ export function registerTripRoutes(app: FastifyInstance, { db, config, uploadDir
   app.get<P>('/api/trips/:tripId/costs', async (req) => {
     const user = requireUser(req);
     requireTripRole(db, req.params.tripId, user.id, 'viewer');
-    const costs = computeCosts(loadItems(db, req.params.tripId), loadCruises(db, req.params.tripId));
+    const items = loadItems(db, req.params.tripId);
+    const costs = { ...computeCosts(items, loadCruises(db, req.params.tripId)), claims: claimsOf(db, items) };
     // Approximate total in the person's own currency (1.6.0), only when other currencies are in the trip.
     const { homeCurrency } = readSettings(db, user.id);
     if (!homeCurrency || !costs.currencies.some((c) => c.currency !== homeCurrency)) return { ...costs, converted: null };
     const fx = await currentFx(db, fxFetch);
     return { ...costs, converted: fx ? convertCosts(costs, homeCurrency, fx) : null, ...(fx ? {} : { convertError: 'Kurse der EZB nicht erreichbar.' }) };
+  });
+
+  /** Compensation after a late arrival (1.11.0): tick off, reopen or drop. */
+  app.put<{ Params: { tripId: string; itemId: string } }>('/api/trips/:tripId/claims/:itemId', async (req) => {
+    const user = requireUser(req);
+    requireTripRole(db, req.params.tripId, user.id, 'editor');
+    const { status } = z.object({ status: z.enum(['open', 'done', 'dismissed']) }).parse(req.body);
+    const items = loadItems(db, req.params.tripId);
+    if (!items.some((i) => i.id === req.params.itemId) || !setClaimStatus(db, req.params.itemId, status)) throw new HttpError(404, 'Keine Entschädigung zu diesem Eintrag.');
+    return { claims: claimsOf(db, items) };
   });
 
   app.patch<P>('/api/trips/:tripId', async (req) => {

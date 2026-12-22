@@ -11,13 +11,16 @@ import { readSettings } from './settings.ts';
 import { needOf, toInstant, type Need, type Pace } from './timeline.ts';
 import {
   dbArrivals,
+  findNextTrains,
   findStation,
+  minutesBetween,
   parseDbBoard,
   parseTrainNumber,
   readTrainConfig,
   readTrainStatus,
   stationScore,
   type FetchFn,
+  type NextTrain,
 } from './trainStatus.ts';
 
 const MIN = 60_000;
@@ -52,6 +55,10 @@ export interface ConnectionData {
   plannedMinutes: number;
   minutes: number;
   checkedAt: string;
+  /** EVA number of the transfer station, when known */
+  stationId?: string | null;
+  /** Transfer missed or next train cancelled (1.11.0): the next direct trains in the same direction */
+  alternatives?: NextTrain[];
   /** Last level each member was told about */
   notified: Record<string, ConnectionLevel>;
 }
@@ -95,10 +102,17 @@ const needText = (n: Need) => (n.personal === n.normal ? `${n.normal / MIN} min`
 const hhmm = (local: string | null) => (local ? local.slice(11, 16) : '?');
 const trainName = (i: Item) => text(i.details.trainNumber) || i.title;
 
+/** "Nächster: ICE 517 um 17:02, Gl. 6; danach ICE 519 um 18:02." or null */
+export function alternativesText(list: NextTrain[] | undefined): string | null {
+  if (!list?.length) return null;
+  const one = (t: NextTrain) => `${t.train} um ${hhmm(t.time)}${t.platform ? `, Gl. ${t.platform}` : ''}`;
+  return `Nächster: ${list.map(one).join('; danach ')}.`;
+}
+
 /** Notification when the level got worse, or back to ok after a warning. */
 export function connectionNotice(
   pair: Pick<ConnectionPair, 'from' | 'to'>,
-  d: Pick<ConnectionData, 'station' | 'arrRevised' | 'arrDelay' | 'estimated' | 'depRevised' | 'minutes'>,
+  d: Pick<ConnectionData, 'station' | 'arrRevised' | 'arrDelay' | 'estimated' | 'depRevised' | 'minutes' | 'alternatives'>,
   level: ConnectionLevel,
   before: ConnectionLevel,
   need: Need,
@@ -107,7 +121,7 @@ export function connectionNotice(
   const a = trainName(pair.from);
   const b = trainName(pair.to);
   const arr = `${a} kommt ${hhmm(d.arrRevised)} an${d.arrDelay && d.arrDelay > 0 ? ` (+${d.arrDelay} min)` : ''}${d.estimated ? ' (geschätzt aus der Abfahrt)' : ''}`;
-  if (level === 'missed') return { title: `❌ Anschluss in ${d.station} wird nicht erreicht`, body: `${arr}, ${b} fährt schon ${hhmm(d.depRevised)}. Bitte eine andere Verbindung suchen.` };
+  if (level === 'missed') return { title: `❌ Anschluss in ${d.station} wird nicht erreicht`, body: `${arr}, ${b} fährt schon ${hhmm(d.depRevised)}. ${alternativesText(d.alternatives) ?? 'Bitte eine andere Verbindung suchen.'}` };
   if (level === 'tight') return { title: `⚠️ Anschluss in Gefahr: ${d.station}`, body: `${arr}, ${b} fährt ${hhmm(d.depRevised)}. Nur noch ${d.minutes} min zum Umsteigen (nötig: ${needText(need)}).` };
   return { title: `✅ Anschluss in ${d.station} wieder sicher`, body: `${d.minutes} min zum Umsteigen in ${b} (Abfahrt ${hhmm(d.depRevised)}).` };
 }
@@ -133,7 +147,7 @@ export function connectionsForUser(db: DB, tripId: string, userId: string, defau
   for (const pair of findConnections(items, defaultTz)) {
     const c = readConnection(db, pair.from.id);
     if (!c || c.nextItemId !== pair.to.id) continue;
-    const { notified: _n, ...rest } = c;
+    const { notified: _n, stationId: _s, ...rest } = c;
     out[pair.from.id] = {
       ...rest,
       level: c.nextCancelled ? 'ok' : connectionLevel(c.minutes, c.plannedMinutes, need),
@@ -150,7 +164,6 @@ export async function runConnectionTick(
   now = Date.now(),
 ): Promise<number> {
   const cfg = readTrainConfig(db);
-  const dbReady = !!cfg.dbClientId && !!cfg.dbApiKey;
   const byTrip = new Map<string, Item[]>();
   for (const r of db.prepare("SELECT * FROM items WHERE type = 'train'").all() as Row[]) {
     const i = itemFromRow(r);
@@ -168,7 +181,7 @@ export async function runConnectionTick(
       const prev = state?.next_item_id === pair.to.id ? readConnection(db, pair.from.id) : null;
       let data: ConnectionData | null;
       try {
-        data = await checkConnection(pair, cfg, dbReady, db, defaultTz, fetchFn, now);
+        data = await checkConnection(pair, db, defaultTz, fetchFn, now);
       } catch (err) {
         saveRow(db, pair, null, now, now + 15 * MIN, (err as Error).message);
         continue;
@@ -178,6 +191,17 @@ export async function runConnectionTick(
         continue;
       }
       data.notified = { ...(prev?.notified ?? {}) };
+      if (data.minutes < 0 || data.nextCancelled) {
+        try {
+          const tz = tzOf(pair.from, true, defaultTz);
+          data.alternatives = await findNextTrains(
+            { stationId: data.stationId ?? null, from: pair.station, to: text(pair.to.details.to), afterLocal: addMin(data.arrRevised!, TRANSFER_MIN / MIN), tz, skip: parseTrainNumber(pair.to.details.trainNumber)?.number ?? null },
+            cfg, fetchFn,
+          );
+        } catch {
+          data.alternatives = prev?.alternatives;
+        }
+      }
       const members = db.prepare('SELECT user_id FROM trip_members WHERE trip_id = ?').all(tripId) as Row[];
       for (const { user_id: userId } of members) {
         const settings = readSettings(db, userId);
@@ -208,66 +232,66 @@ function saveRow(db: DB, pair: ConnectionPair, data: ConnectionData | null, now:
   ).run(pair.from.id, pair.to.id, data ? JSON.stringify(data) : null, new Date(now).toISOString(), next, error ? error.slice(0, 300) : null);
 }
 
-/** Live arrival of A at the transfer station and live departure of B. */
-async function checkConnection(
-  pair: ConnectionPair,
-  cfg: ReturnType<typeof readTrainConfig>,
-  dbReady: boolean,
-  db: DB,
-  defaultTz: string,
-  fetchFn: FetchFn,
-  now: number,
-): Promise<ConnectionData | null> {
-  const a = pair.from;
-  const tzA = tzOf(a, true, defaultTz);
-  const tzB = tzOf(pair.to, false, defaultTz);
-  const arrPlanned = a.endLocal!.slice(0, 16);
-  const depPlanned = pair.to.startLocal.slice(0, 16);
-  const want = parseTrainNumber(a.details.trainNumber)!;
+export interface TrainArrival {
+  scheduled: string;
+  revised: string;
+  cancelled: boolean;
+  /** true: planned arrival plus the departure delay (no arrival board) */
+  estimated: boolean;
+  stationId: string | null;
+}
 
-  let arrScheduled: string | null = arrPlanned;
-  let arrRevised: string | null = null;
-  let arrCancelled = false;
-  let estimated = false;
-
-  // 1. Arrival board of the transfer station (Deutsche Bahn only).
-  const statusB = readTrainStatus(db, pair.to.id);
-  let eva = statusB?.provider === 'db' && statusB.stationId ? statusB.stationId : null;
-  if (!eva && dbReady) eva = (await findStation(pair.station, cfg, fetchFn))?.id ?? null;
+/** Live arrival of a train at `station`: arrival board (Deutsche Bahn), otherwise planned time plus departure delay. null = unknown. */
+export async function trainArrival(
+  a: Item,
+  station: string,
+  knownId: string | null,
+  { db, defaultTz, fetchFn }: { db: DB; defaultTz: string; fetchFn: FetchFn },
+): Promise<TrainArrival | null> {
+  const cfg = readTrainConfig(db);
+  const dbReady = !!cfg.dbClientId && !!cfg.dbApiKey;
+  const tz = tzOf(a, true, defaultTz);
+  const planned = a.endLocal!.slice(0, 16);
+  const want = parseTrainNumber(a.details.trainNumber);
+  if (!want) return null;
+  const eva = knownId ?? (dbReady ? ((await findStation(station, cfg, fetchFn))?.id ?? null) : null);
   if (eva?.startsWith('80') && dbReady) {
-    const board = await dbArrivals(cfg, eva, pair.arrAt - 30 * MIN, 210, fetchFn);
-    const live = board ? parseDbBoard({ departures: board.arrivals, messages: board.messages }, want, arrPlanned, tzA, eva) : null;
+    const board = await dbArrivals(cfg, eva, toInstant(planned, tz) - 30 * MIN, 210, fetchFn);
+    const live = board ? parseDbBoard({ departures: board.arrivals, messages: board.messages }, want, planned, tz, eva) : null;
     if (live) {
-      arrScheduled = live.depScheduled ?? arrPlanned;
-      arrRevised = live.depRevised ?? arrScheduled;
-      arrCancelled = live.cancelled;
+      const scheduled = live.depScheduled ?? planned;
+      return { scheduled, revised: live.depRevised ?? scheduled, cancelled: live.cancelled, estimated: false, stationId: eva };
     }
   }
-  // 2. Otherwise: planned arrival plus A's departure delay.
-  if (!arrRevised) {
-    const statusA = readTrainStatus(db, a.id);
-    if (!statusA?.checkedAt || statusA.delayMinutes === null || statusA.delayMinutes === undefined) return null;
-    arrRevised = addMin(arrPlanned, statusA.delayMinutes);
-    arrCancelled = statusA.cancelled;
-    estimated = true;
-  }
+  const status = readTrainStatus(db, a.id);
+  if (!status?.checkedAt || status.delayMinutes === null || status.delayMinutes === undefined) return null;
+  return { scheduled: planned, revised: addMin(planned, status.delayMinutes), cancelled: status.cancelled, estimated: true, stationId: eva };
+}
+
+/** Live arrival of A at the transfer station and live departure of B. */
+async function checkConnection(pair: ConnectionPair, db: DB, defaultTz: string, fetchFn: FetchFn, now: number): Promise<ConnectionData | null> {
+  const tzA = tzOf(pair.from, true, defaultTz);
+  const tzB = tzOf(pair.to, false, defaultTz);
+  const depPlanned = pair.to.startLocal.slice(0, 16);
+  const statusB = readTrainStatus(db, pair.to.id);
+  const arr = await trainArrival(pair.from, pair.station, statusB?.stationId ?? null, { db, defaultTz, fetchFn });
+  if (!arr) return null;
   const depScheduled = statusB?.checkedAt ? (statusB.depScheduled ?? depPlanned) : depPlanned;
   const depRevised = statusB?.checkedAt ? (statusB.depRevised ?? depScheduled) : depPlanned;
-  const minutes = Math.round((toInstant(depRevised, tzB) - toInstant(arrRevised, tzA)) / MIN);
-  const plannedMinutes = Math.round((toInstant(depScheduled, tzB) - toInstant(arrScheduled ?? arrPlanned, tzA)) / MIN);
   return {
     station: pair.station,
-    arrScheduled,
-    arrRevised,
-    arrDelay: arrScheduled ? Math.round((Date.parse(`${arrRevised}:00Z`) - Date.parse(`${arrScheduled}:00Z`)) / MIN) : null,
-    estimated,
-    arrCancelled,
+    arrScheduled: arr.scheduled,
+    arrRevised: arr.revised,
+    arrDelay: minutesBetween(arr.scheduled, arr.revised),
+    estimated: arr.estimated,
+    arrCancelled: arr.cancelled,
     depScheduled,
     depRevised,
     nextCancelled: !!statusB?.cancelled,
-    plannedMinutes,
-    minutes,
+    plannedMinutes: Math.round((toInstant(depScheduled, tzB) - toInstant(arr.scheduled, tzA)) / MIN),
+    minutes: Math.round((toInstant(depRevised, tzB) - toInstant(arr.revised, tzA)) / MIN),
     checkedAt: new Date(now).toISOString(),
+    stationId: arr.stationId,
     notified: {},
   };
 }

@@ -70,6 +70,15 @@ function payment(cost: number | null, d: Record<string, string>) {
   };
 }
 
+/** Category and train number in one spelling: "ICE1013" → "ICE 1013", "RE6 (89726)" → "RE 89726"; anything else stays. */
+export function trainNumberText(v: string): string {
+  const t = v.trim();
+  const line = t.match(/^([A-Za-z]{1,4})\s*\d{0,3}\s*\((?:Zug(?:nr\.?|nummer)?\s*)?0*(\d{3,6})\)$/);
+  if (line) return `${line[1]} ${line[2]}`;
+  const plain = t.match(/^([A-Za-z]{1,4})\s*(\d{1,6})$/);
+  return plain ? `${plain[1]} ${plain[2]}` : t;
+}
+
 const tz = (v: string | null): string | null => {
   const t = clean(v);
   return t && isValidTimeZone(t) ? t : null;
@@ -83,6 +92,8 @@ export function normalizeExtraction(ai: AiResult, ctx: ExtractionContext, model:
       i.details.map((d) => [d.key.trim(), d.value.trim()] as const).filter(([k, v]) => k && v),
     );
     const details = Object.fromEntries(Object.entries(allDetails).filter(([k]) => !(PAYMENT_DETAIL_KEYS as readonly string[]).includes(k)));
+    // "RE6 (89726)" → "RE 89726": the live train status needs the train number, not the line (1.11.0).
+    if (i.type === 'train' && details.trainNumber) details.trainNumber = trainNumberText(details.trainNumber);
     // Deadlines (1.7.0) stay in details, but only as a real date (or date and time).
     for (const key of ['cancelUntil', 'bookBy']) {
       if (key in details) {

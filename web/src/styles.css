@@ -597,3 +597,6 @@ a.btn { text-decoration: none; }
 /* 1.8.0 Zugänge: Name links, Knopf rechts, lange Namen umbrechen */
 .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
 .row-between > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Compensation in the costs tab (1.11.0) */
+.claim + .claim { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }

@@ -325,6 +325,22 @@ const migrations: string[] = [
     error         TEXT
   );
   `,
+  // 23: live buffer of a journey (1.11.0): arrival of a train or flight against the next flight, train, ferry or the ship;
+  // and compensation claims after late arrivals (status: watch = still under way, none, open, done, dismissed)
+  `
+  CREATE TABLE live_buffers (
+    item_id       TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    target_id     TEXT NOT NULL,
+    data          TEXT NOT NULL,
+    next_check_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE claims (
+    item_id       TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+    status        TEXT NOT NULL,
+    data          TEXT NOT NULL,
+    next_check_at INTEGER NOT NULL DEFAULT 0
+  );
+  `,
 ];
 
 export function openDb(file: string): DB {

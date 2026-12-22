@@ -401,6 +401,7 @@ export interface CurrencyTotal {
 }
 
 export interface TripCosts {
+  claims?: Claim[];
   currencies: CurrencyTotal[];
   withoutCurrency: CostEntry[];
   missingPrice: { kind: CostKind; count: number; entryIds: string[] }[];
@@ -551,6 +552,43 @@ export interface TrainTransfer {
   level: 'ok' | 'tight' | 'missed';
   needMinutes: number;
   needNormalMinutes: number;
+  /** Next direct trains after a missed transfer or a cancelled next train (server 1.11.0) */
+  alternatives?: { train: string; time: string; platform: string | null }[];
+}
+
+/** Live buffer to the next flight, train, ferry or the ship (GET /api/trips/:id/live-buffers, server 1.11.0). */
+export interface LiveBuffer {
+  kind: 'flight' | 'train' | 'bus' | 'ferry' | 'ship';
+  targetId: string;
+  name: string;
+  /** "Abflug", "Abfahrt", "Alle an Bord" */
+  label: string;
+  arrRevised: string;
+  arrDelay: number;
+  estimated: boolean;
+  target: string;
+  plannedMinutes: number;
+  minutes: number;
+  rideMinutes: number;
+  checkedAt: string;
+  level: 'ok' | 'tight' | 'missed';
+  needMinutes: number;
+  needNormalMinutes: number;
+}
+
+/** Possible compensation after a late arrival (in GET /api/trips/:id/costs, server 1.11.0). */
+export interface Claim {
+  itemId: string;
+  status: 'open' | 'done' | 'dismissed';
+  date: string;
+  title: string;
+  name: string;
+  kind: 'train' | 'flight';
+  reason: 'late' | 'cancelled' | 'missed';
+  delayMinutes: number | null;
+  percent: 25 | 50 | null;
+  text: string;
+  deadline: string | null;
 }
 
 /** Live status of one flight (GET /api/trips/:id/flight-status). Local times "YYYY-MM-DDTHH:MM". */

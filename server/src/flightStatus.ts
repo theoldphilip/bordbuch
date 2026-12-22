@@ -92,7 +92,13 @@ export async function runFlightTick(
     const flightNumber = normalizeFlightNumber(item.details.flightNumber);
     if (!flightNumber || !/T\d{2}:\d{2}/.test(item.startLocal)) continue;
     const w = watchWindow(item, defaultTz);
-    if (now < w.from || now > w.until) continue;
+    if (now < w.from) continue;
+    // A late flight is watched until 45 min after its current arrival (1.11.0), so the final delay is known.
+    if (now > w.until) {
+      const arr = readStatus(db, item.id)?.arrRevised;
+      const late = arr ? toInstant(arr, item.endTz ?? item.startTz ?? defaultTz) + 45 * MIN : 0;
+      if (now > Math.min(late, w.depAt + 30 * HOUR)) continue;
+    }
     const state = db.prepare('SELECT next_check_at FROM flight_status WHERE item_id = ?').get(item.id) as Row | undefined;
     if (state && Number(state.next_check_at) > now) continue;
     if (usage(db, now).count + UNITS_PER_STATUS > monthlyLimit) {

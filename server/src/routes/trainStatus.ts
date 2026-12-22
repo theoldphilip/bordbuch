@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { Ctx } from '../app.ts';
 import { checkDb, readTrainConfig, readTrainStatus, writeTrainConfig } from '../trainStatus.ts';
 import { connectionsForUser } from '../trainConnections.ts';
+import { buffersForUser } from '../liveBuffer.ts';
 import { requireAdmin, requireTripRole, requireUser } from '../auth.ts';
 import { HttpError } from '../util.ts';
 
@@ -61,5 +62,12 @@ export function registerTrainStatusRoutes(app: FastifyInstance, { db, trainFetch
       }
     }
     return { enabled: true, db: view().dbConfigured, trains: out, connections: connectionsForUser(db, req.params.tripId, user.id, config.defaultTz) };
+  });
+
+  /** Live buffer of trains and flights to the next fixed time (1.11.0): {itemId: buffer}. */
+  app.get<{ Params: { tripId: string } }>('/api/trips/:tripId/live-buffers', async (req) => {
+    const user = requireUser(req);
+    requireTripRole(db, req.params.tripId, user.id, 'viewer');
+    return { buffers: buffersForUser(db, req.params.tripId, user.id, config.defaultTz) };
   });
 }

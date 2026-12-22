@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage } from '../api.ts';
 import { costKindInfo, fmtDate, fmtMoney, paymentLabel, todayIso } from '../format.ts';
-import type { Attachment, CostEntry, Cruise, Item, TripCosts, TripDetail, UserSettings } from '../types.ts';
+import type { Attachment, Claim, CostEntry, Cruise, Item, TripCosts, TripDetail, UserSettings } from '../types.ts';
 import { Empty, ErrorBox, Spinner } from './ui.tsx';
 
 interface Props {
@@ -10,6 +10,8 @@ interface Props {
   onOpenCruise: (cruise: Cruise) => void;
   /** Receipt photo (1.6.0): only for editors with AI. */
   canEdit?: boolean;
+  /** Compensation can be ticked off after the trip, when the view mode locks everything else. */
+  canClaim?: boolean;
   aiEnabled?: boolean;
   onReview?: (attachmentId: string) => void;
 }
@@ -21,7 +23,7 @@ const COMMON_CURRENCIES = ['CHF', 'EUR', 'USD', 'GBP', 'SEK', 'NOK', 'DKK', 'PLN
  * Cost overview of a trip. The numbers come from the server (GET /api/trips/:id/costs), so web and iOS agree.
  * Currencies are never added up or converted; amounts without currency are listed apart.
  */
-export function CostsTab({ detail, onOpenItem, onOpenCruise, canEdit, aiEnabled, onReview }: Props) {
+export function CostsTab({ detail, onOpenItem, onOpenCruise, canEdit, canClaim, aiEnabled, onReview }: Props) {
   const [costs, setCosts] = useState<TripCosts | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -57,10 +59,13 @@ export function CostsTab({ detail, onOpenItem, onOpenCruise, canEdit, aiEnabled,
   const byId = new Map(costs.entries.map((e) => [e.id, e]));
   const today = todayIso();
 
+  const claims = costs.claims?.length ? <Claims tripId={tripId} claims={costs.claims} canEdit={!!canClaim} onChanged={() => setReload((n) => n + 1)} /> : null;
+
   if (costs.entries.length === 0) {
     return (
       <div className="stack">
         {receipt}
+        {claims}
         <Empty icon="💶" title="Noch keine Preise erfasst">
           <p>Trage bei Einträgen und bei der Kreuzfahrt Kosten und Währung ein, dann erscheint hier die Übersicht je Währung und Art, mit bezahlt und offen.</p>
         </Empty>
@@ -72,6 +77,7 @@ export function CostsTab({ detail, onOpenItem, onOpenCruise, canEdit, aiEnabled,
   return (
     <div className="stack costs">
       {receipt}
+      {claims}
       {converter}
       {costs.currencies.map((c) => (
         <section className="card" key={c.currency}>
@@ -269,6 +275,44 @@ function HomeCurrency({ costs, onChanged }: { costs: TripCosts; onChanged: () =>
       ) : (
         <p className="muted small-print">Mehrere Währungen: Wähle eine Währung, dann zeigt die App die ungefähre Summe.</p>
       )}
+    </section>
+  );
+}
+
+/** Possible compensation after a late arrival (1.11.0): stays open until ticked off or dropped. */
+function Claims({ tripId, claims, canEdit, onChanged }: { tripId: string; claims: Claim[]; canEdit: boolean; onChanged: () => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const set = async (c: Claim, status: Claim['status']) => {
+    setError(null);
+    try {
+      await api.put(`/api/trips/${tripId}/claims/${c.itemId}`, { status });
+      onChanged();
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  };
+  return (
+    <section className="card">
+      <h3>Entschädigung</h3>
+      {claims.map((c) => (
+        <div key={c.itemId} className="claim">
+          <strong>{c.name}</strong> <span className="muted">{fmtDate(c.date)}</span> <span className={`badge small pay-${c.status === 'done' ? 'paid' : 'open'}`}>{c.status === 'done' ? 'erledigt' : 'offen'}</span>
+          {c.status !== 'done' && <p className="muted small-print">{c.text}{c.deadline ? ` Spätestens bis ${fmtDate(c.deadline)}.` : ''}</p>}
+          {canEdit && (
+            <div className="row-buttons">
+              {c.status === 'done' ? (
+                <button className="btn btn-ghost" onClick={() => set(c, 'open')}>Wieder öffnen</button>
+              ) : (
+                <>
+                  <button className="btn btn-primary" onClick={() => set(c, 'done')}>Erledigt</button>
+                  <button className="btn btn-ghost" onClick={() => confirm('Entschädigung nicht mehr anzeigen?') && set(c, 'dismissed')}>Kein Anspruch</button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      ))}
+      {error && <ErrorBox error={error} />}
     </section>
   );
 }

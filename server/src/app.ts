@@ -40,6 +40,8 @@ import { runFlightTick } from './flightStatus.ts';
 import { registerFlightStatusRoutes } from './routes/flightStatus.ts';
 import { runTrainTick } from './trainStatus.ts';
 import { runConnectionTick } from './trainConnections.ts';
+import { runBufferTick } from './liveBuffer.ts';
+import { runClaimTick } from './claims.ts';
 import { registerTrainStatusRoutes } from './routes/trainStatus.ts';
 import { runDeadlineTick } from './deadlines.ts';
 import { readHaConfig, sendHaState } from './homeassistant.ts';
@@ -369,6 +371,8 @@ export async function buildApp(config: AppConfig, opts: { logger?: boolean; dbFi
         trainTicking = true;
         runTrainTick({ db, defaultTz: config.defaultTz, senders: { sender, apns }, fetchFn: ctx.trainFetch })
           .then(() => runConnectionTick({ db, defaultTz: config.defaultTz, senders: { sender, apns }, fetchFn: ctx.trainFetch }))
+          .then(() => runBufferTick({ db, defaultTz: config.defaultTz, senders: { sender, apns }, fetchFn: ctx.trainFetch }))
+          .then(() => runClaimTick({ db, defaultTz: config.defaultTz, senders: { sender, apns }, fetchFn: ctx.trainFetch }))
           .catch((err) => app.log.warn({ err }, 'Live-Zugstatus fehlgeschlagen'))
           .finally(() => (trainTicking = false));
       }, 60_000)

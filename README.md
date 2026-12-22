@@ -317,6 +317,13 @@ nicht selbst; eine neue Fassung holen der `gh api`-Befehl und `--einrichten` obe
   ersten Zugs (Ankunftstafel der DB, sonst geschätzt aus der Abfahrtsverspätung) mit der Abfahrt des zweiten. Mitteilung „Anschluss in Gefahr“, wenn weniger
   als 5 min bleiben (mit persönlichem Zeitbedarf) und weniger als geplant, „wird nicht erreicht“ unter 0 min, „wieder sicher“ danach. Jeder Zug braucht einen
   eigenen Eintrag mit Ankunftszeit und „Nach“.
+- **Ersatzzug (seit 1.11.0):** Bei verpasstem Anschluss oder ausgefallenem Anschlusszug nennt die Mitteilung die nächsten höchstens zwei direkten Züge in
+  die gleiche Richtung.
+- **Puffer (seit 1.11.0):** Zug oder Flug gegen den nächsten Flug, Zug, Bus, die Fähre oder „Alle an Bord“. Mitteilung, wenn der Puffer durch eine
+  Verspätung unter die nötige Zeit fällt (Flug und Schiff 2 h, Anschlussflug 1 h, je mit persönlichem Zeitbedarf und Transferdauer).
+- **Entschädigung (seit 1.11.0):** Ab 60 min Verspätung am Ziel (Zug) bzw. 3 h oder Annullierung (Flug) kommt nach der Fahrt eine Mitteilung; unter
+  *Kosten* bleibt der Punkt offen, bis er abgehakt ist. Nur ein Hinweis, keine Rechtsprüfung.
+- **Bahnverbindung per Bildschirmfoto:** Foto aus DB Navigator, bahn.de oder SBB in die Reise teilen; die KI schlägt je Zug einen Eintrag vor.
 - **Fristen:** „Kostenlos stornierbar bis“ und „Buchen bis“ im Eintrag (die KI liest sie aus Buchungen). Mitteilung eine Woche und einen Tag vorher.
 - **Pass:** Im Einreise-Dialog nur das Ablaufdatum. Warnung, wenn er keine 6 Monate über das Reiseende hinaus gilt.
 
